@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#6366f1">
+    <title>Sign In — Dev-Box</title>
+    <link rel="icon" href="assets/uploads/branding/23b3304e2e29071cf315ef9d56c69f7b.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body class="min-h-full bg-gradient-to-br from-indigo-50 via-white to-purple-50 font-sans">
+    <div class="min-h-screen flex items-center justify-center p-4">
+        <div class="w-full max-w-md">
+            <div class="text-center mb-8">
+                <a href="index.html" class="inline-flex items-center justify-center gap-2 text-2xl font-extrabold text-indigo-600 transition hover:scale-105">
+                    <img id="auth-logo" src="assets/uploads/branding/96edb4f3a80fcf7dd101b003d522a4a9.png" alt="Dev-Box" class="h-12 object-contain">
+                </a>
+                <p class="mt-3 text-sm text-slate-500 font-medium">Professional code marketplace</p>
+            </div>
+
+            <div class="bg-white rounded-3xl shadow-xl border border-slate-100 p-6 sm:p-8">
+                <h1 class="text-2xl font-bold text-slate-800 mb-1">Welcome back</h1>
+                <p class="text-sm text-slate-500 mb-6">Sign in to your Dev-Box account</p>
+
+                <div id="login-error" class="hidden mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-600"></div>
+
+                <form id="login-form" class="space-y-5">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Username or Email</label>
+                        <input type="text" id="login-user" required autofocus placeholder="huzaifa or admin@dev-box.com"
+                            class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Password</label>
+                        <input type="password" id="login-pass" required placeholder="••••••••"
+                            class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition">
+                    </div>
+                    <button type="submit" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold shadow-lg shadow-indigo-500/30 hover:opacity-95 transition">
+                        Sign In
+                    </button>
+                </form>
+
+                <div class="mt-5 p-3.5 rounded-2xl bg-slate-50 border border-slate-100 text-xs text-slate-500">
+                    <p class="font-bold text-slate-700 mb-1">Quick Demo Sign-In:</p>
+                    <div class="flex flex-wrap gap-2 mt-2">
+                        <button type="button" onclick="quickLogin('huzaifa', 'user')" class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 font-semibold text-slate-700 hover:border-indigo-400">Demo User</button>
+                        <button type="button" onclick="quickLogin('admin', 'admin')" class="px-3 py-1.5 rounded-lg bg-indigo-50 border border-indigo-200 font-semibold text-indigo-700 hover:bg-indigo-100">Admin Account</button>
+                    </div>
+                </div>
+
+                <p class="text-center text-sm text-slate-500 mt-6">
+                    Don't have an account? <a href="register.html" class="font-bold text-indigo-600 hover:underline">Sign Up Free</a>
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <script src="assets/js/store.js"></script>
+    <script>
+        let loadedData = null;
+        (async function () {
+            loadedData = await window.DevBoxStore.loadData();
+            if (loadedData.branding && loadedData.branding.logoUrl) {
+                document.getElementById('auth-logo').src = loadedData.branding.logoUrl;
+            }
+        })();
+
+        function quickLogin(username, role) {
+            const found = (loadedData?.users || []).find(u => u.username === username) || {
+                id: Date.now(), username, email: `${username}@devgive.com`, role
+            };
+            window.DevBoxStore.setCurrentUser(found);
+            window.location.href = role === 'admin' ? 'admin.html' : 'index.html';
+        }
+
+        document.getElementById('login-form').addEventListener('submit', function (e) {
+            e.preventDefault();
+            const u = document.getElementById('login-user').value.trim().toLowerCase();
+            const p = document.getElementById('login-pass').value;
+            const errEl = document.getElementById('login-error');
+
+            const adminCfg = (loadedData && loadedData.adminConfig) || {};
+            if ((u === 'admin' || u === (adminCfg.adminEmail || '').toLowerCase()) && p === (adminCfg.adminPassword || 'admin123')) {
+                window.DevBoxStore.setCurrentUser({ id: 1, username: 'admin', email: adminCfg.adminEmail || 'admin@dev-box.com', role: 'admin' });
+                window.location.href = 'admin.html';
+                return;
+            }
+
+            const user = (loadedData?.users || []).find(x => x.username.toLowerCase() === u || (x.email || '').toLowerCase() === u);
+            if (user && (!user.password || user.password === p)) {
+                window.DevBoxStore.setCurrentUser(user);
+                window.location.href = 'index.html';
+                return;
+            }
+
+            errEl.textContent = 'Invalid credentials. Try Demo User or Admin (admin@dev-box.com / admin123).';
+            errEl.classList.remove('hidden');
+        });
+    </script>
+</body>
+</html>

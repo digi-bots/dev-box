@@ -1,0 +1,10 @@
+{
+  "name": "dev-box-hybrid",
+  "version": "1.0.0",
+  "description": "GitHub Pages ready clone of Dev-Box with Hybrid Dynamic Admin Panel",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "license": "MIT"
+}

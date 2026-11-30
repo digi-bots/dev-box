@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>My Profile — Dev-Box</title>
+    <meta name="theme-color" content="#6366f1">
+    <link rel="icon" href="assets/uploads/branding/23b3304e2e29071cf315ef9d56c69f7b.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body class="min-h-full bg-slate-50 text-slate-800 font-sans flex flex-col">
+
+    <header id="site-header"></header>
+
+    <main id="profile-main" class="flex-1 w-full max-w-5xl mx-auto px-4 md:px-6 pt-6 pb-28 md:pb-10"></main>
+
+    <div id="site-footer"></div>
+
+    <script src="assets/js/store.js"></script>
+    <script src="assets/js/layout.js"></script>
+    <script>
+        (async function () {
+            await window.DevBoxStore.checkHybridServer();
+            const data = await window.DevBoxStore.loadData();
+            const { escapeHtml, getCurrentUser, getUnlockedSlugs, logout } = window.DevBoxStore;
+
+            window.DevBoxLayout.renderHeader(data);
+            window.DevBoxLayout.renderFooter(data);
+
+            const user = getCurrentUser();
+            const main = document.getElementById('profile-main');
+
+            if (!user) {
+                main.innerHTML = `
+                    <div class="bg-white rounded-3xl border border-slate-200 p-8 md:p-12 text-center shadow-sm max-w-lg mx-auto mt-6">
+                        <div class="w-16 h-16 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center text-2xl mx-auto mb-4">
+                            <i class="fa-solid fa-user-lock"></i>
+                        </div>
+                        <h1 class="text-2xl font-extrabold text-slate-900 mb-2">Sign in to view your Profile</h1>
+                        <p class="text-sm text-slate-500 mb-6">Access your unlocked scripts, license keys, and community requests.</p>
+                        <div class="flex flex-col sm:flex-row gap-3 justify-center">
+                            <a href="login.html" class="px-6 py-3 rounded-xl bg-indigo-600 text-white font-bold text-sm hover:bg-indigo-700 transition">Log In</a>
+                            <a href="register.html" class="px-6 py-3 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm hover:bg-slate-200 transition">Create Account</a>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            const unlockedSlugs = getUnlockedSlugs();
+            const unlockedScripts = (data.scripts || []).filter(s => unlockedSlugs.includes(s.slug));
+
+            main.innerHTML = `
+                <div class="bg-white rounded-3xl border border-slate-200 p-6 md:p-8 shadow-sm mb-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+                    <div class="flex items-center gap-4">
+                        <div class="w-16 h-16 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-2xl font-extrabold flex items-center justify-center">
+                            ${escapeHtml(user.username.slice(0, 2).toUpperCase())}
+                        </div>
+                        <div>
+                            <h1 class="text-2xl font-extrabold text-slate-900">${escapeHtml(user.username)}</h1>
+                            <p class="text-sm text-slate-500">${escapeHtml(user.email || '')} • <span class="uppercase text-xs font-bold text-indigo-600">${escapeHtml(user.role || 'user')}</span></p>
+                        </div>
+                    </div>
+                    <div class="flex gap-2">
+                        <a href="admin.html" class="px-4 py-2.5 rounded-xl bg-indigo-50 text-indigo-600 font-bold text-sm hover:bg-indigo-100 transition">
+                            <i class="fa-solid fa-gauge-high mr-1"></i> Admin Panel
+                        </a>
+                        <button type="button" onclick="window.DevBoxStore.logout(); window.location.href='index.html';" class="px-4 py-2.5 rounded-xl bg-red-50 text-red-600 font-bold text-sm hover:bg-red-100 transition">
+                            Log Out
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-3xl border border-slate-200 p-6 md:p-8 shadow-sm">
+                    <h2 class="text-lg font-extrabold text-slate-900 mb-4">Unlocked Scripts (${unlockedScripts.length})</h2>
+                    ${unlockedScripts.length === 0 ? `
+                        <p class="text-sm text-slate-500">You haven't unlocked any scripts yet. <a href="scripts.html" class="text-indigo-600 font-bold hover:underline">Browse marketplace</a></p>
+                    ` : `
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            ${unlockedScripts.map(s => `
+                                <a href="script.html?slug=${encodeURIComponent(s.slug)}" class="flex items-center gap-3 p-3 rounded-2xl border border-slate-200 hover:border-indigo-400 transition">
+                                    <img src="${escapeHtml(s.thumbnail)}" class="w-16 h-12 rounded-xl object-cover">
+                                    <div class="min-w-0 flex-1">
+                                        <p class="text-sm font-bold text-slate-800 truncate">${escapeHtml(s.title)}</p>
+                                        <p class="text-xs text-emerald-600 font-semibold"><i class="fa-solid fa-unlock mr-1"></i> Unlocked</p>
+                                    </div>
+                                </a>
+                            `).join('')}
+                        </div>
+                    `}
+                </div>
+            `;
+        })();
+    </script>
+</body>
+</html>

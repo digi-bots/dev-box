@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Page — Dev-Box</title>
+    <meta name="theme-color" content="#6366f1">
+    <link rel="icon" href="assets/uploads/branding/23b3304e2e29071cf315ef9d56c69f7b.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body class="min-h-full bg-slate-50 text-slate-800 font-sans flex flex-col">
+
+    <header id="site-header"></header>
+
+    <main id="page-main" class="flex-1 w-full max-w-7xl mx-auto md:px-6 pb-28 md:pb-10 relative z-0"></main>
+
+    <div id="site-footer"></div>
+
+    <script src="assets/js/store.js"></script>
+    <script src="assets/js/layout.js"></script>
+    <script>
+        (async function () {
+            await window.DevBoxStore.checkHybridServer();
+            const data = await window.DevBoxStore.loadData();
+            const { escapeHtml } = window.DevBoxStore;
+
+            window.DevBoxLayout.renderHeader(data);
+            window.DevBoxLayout.renderFooter(data);
+
+            const params = new URLSearchParams(window.location.search);
+            const slug = params.get('slug') || 'privacy-policy';
+            const page = (data.pages && data.pages[slug]) || Object.values(data.pages || {})[0];
+
+            if (!page) {
+                document.getElementById('page-main').innerHTML = `<div class="max-w-4xl mx-auto p-10 text-center">Page not found.</div>`;
+                return;
+            }
+
+            document.title = `${page.title} — ${data.branding.siteName}`;
+            document.getElementById('page-main').innerHTML = `
+                <div class="px-4 md:px-0 pt-6 md:pt-10 max-w-4xl mx-auto mb-10">
+                    <div class="bg-white rounded-3xl border border-slate-200 p-6 md:p-10 shadow-sm">
+                        <div class="space-y-4 text-slate-600 leading-relaxed [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:text-slate-800 [&_h2]:mt-6 [&_h2]:mb-2 [&_h3]:text-lg [&_h3]:font-bold [&_h3]:text-slate-700 [&_h3]:mt-5 [&_ul]:list-disc [&_ul]:pl-6 [&_a]:text-indigo-600 [&_a]:underline">
+                            ${page.content}
+                        </div>
+                    </div>
+                    <div class="mt-6 text-center">
+                        <p class="text-sm text-slate-500">Last updated: ${escapeHtml(page.updated_at || 'October 26, 2026')}</p>
+                    </div>
+                </div>
+            `;
+        })();
+    </script>
+</body>
+</html>

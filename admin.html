@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Admin Panel — Dev-Box Hybrid CMS</title>
+    <meta name="theme-color" content="#6366f1">
+    <link rel="icon" href="assets/uploads/branding/23b3304e2e29071cf315ef9d56c69f7b.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body class="min-h-full bg-slate-50 text-slate-800 font-sans">
+
+    <!-- Admin Login Gate -->
+    <div id="admin-login-gate" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 hidden">
+        <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl p-6 sm:p-8 border border-slate-100">
+            <div class="text-center mb-6">
+                <div class="w-14 h-14 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white flex items-center justify-center text-2xl mx-auto mb-3 shadow-lg shadow-indigo-500/30">
+                    <i class="fa-solid fa-shield-halved"></i>
+                </div>
+                <h1 class="text-2xl font-extrabold text-slate-900">Dev-Box Admin</h1>
+                <p class="text-sm text-slate-500 mt-1">Hybrid Dynamic CMS & GitHub Sync</p>
+            </div>
+
+            <div id="admin-auth-err" class="hidden mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-600"></div>
+
+            <form id="admin-login-form" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Admin Email</label>
+                    <input type="text" id="adm-email" required placeholder="admin@dev-box.com"
+                        class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Password</label>
+                    <input type="password" id="adm-pass" required placeholder="••••••••"
+                        class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm">
+                </div>
+                <button type="submit" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold shadow-lg shadow-indigo-500/30 hover:opacity-95 transition">
+                    Sign In to Admin Panel
+                </button>
+            </form>
+
+            <div class="mt-5 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-center justify-between gap-2">
+                <div>
+                    <p class="font-bold text-slate-800">Default Admin Login:</p>
+                    <p>Email: <code class="font-mono text-indigo-600">admin@dev-box.com</code> • Pass: <code class="font-mono text-indigo-600">admin123</code></p>
+                </div>
+                <button type="button" id="demo-admin-btn" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white font-bold text-xs hover:bg-indigo-700 flex-shrink-0">
+                    Auto-Fill
+                </button>
+            </div>
+
+            <div class="mt-4 text-center">
+                <a href="index.html" class="text-xs font-semibold text-slate-400 hover:text-indigo-600">
+                    <i class="fa-solid fa-arrow-left mr-1"></i> Back to Public Storefront
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin Shell -->
+    <div id="admin-shell" class="min-h-screen flex hidden">
+        <!-- Mobile Sidebar Backdrop -->
+        <div id="sidebar-backdrop" onclick="window.DevBoxAdmin.toggleSidebar(false)" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 hidden lg:hidden"></div>
+
+        <!-- Sidebar -->
+        <aside id="admin-sidebar" class="fixed lg:sticky top-0 left-0 z-50 w-72 h-screen bg-slate-900 text-slate-200 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 flex-shrink-0">
+            <div class="h-16 px-5 border-b border-slate-800 flex items-center justify-between">
+                <a href="index.html" class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-500 flex items-center justify-center text-white font-extrabold shadow-md">
+                        <i class="fa-solid fa-bolt"></i>
+                    </div>
+                    <div>
+                        <p class="font-extrabold text-white text-sm leading-tight" id="sidebar-brand-name">Dev-Box</p>
+                        <p class="text-[10px] font-semibold text-indigo-400 uppercase tracking-wider">Hybrid CMS</p>
+                    </div>
+                </a>
+                <button type="button" onclick="window.DevBoxAdmin.toggleSidebar(false)" class="lg:hidden w-8 h-8 rounded-lg bg-slate-800 text-slate-400 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <nav id="admin-nav" class="flex-1 overflow-y-auto p-3 space-y-1 text-sm"></nav>
+
+            <div class="p-4 border-t border-slate-800 space-y-2">
+                <a href="index.html" target="_blank" class="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs transition">
+                    <i class="fa-solid fa-arrow-up-right-from-square"></i> View Live Site
+                </a>
+                <button type="button" onclick="window.DevBoxAdmin.adminLogout()" class="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 font-semibold text-xs transition">
+                    <i class="fa-solid fa-right-from-bracket"></i> Sign Out
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Workspace -->
+        <div class="flex-1 flex flex-col min-w-0">
+            <!-- Top Bar -->
+            <header class="sticky top-0 z-30 h-16 admin-card bg-white border-b border-slate-200 px-4 md:px-6 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <button type="button" onclick="window.DevBoxAdmin.toggleSidebar(true)" class="lg:hidden w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
+                        <i class="fa-solid fa-bars"></i>
+                    </button>
+                    <h2 id="admin-page-title" class="text-base md:text-lg font-extrabold truncate">Dashboard Overview</h2>
+                </div>
+
+                <div class="flex items-center gap-2 md:gap-3 flex-shrink-0">
+                    <span id="hybrid-status-pill" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-100">
+                        <i class="fa-solid fa-database"></i> <span>Static Hybrid</span>
+                    </span>
+                    <button type="button" onclick="window.DevBoxAdmin.toggleTheme()" title="Toggle Dark/Light Theme"
+                        class="w-9 h-9 rounded-xl border border-slate-200 admin-surface flex items-center justify-center text-slate-600 hover:text-indigo-600 transition">
+                        <i id="theme-icon" class="fa-solid fa-moon"></i>
+                    </button>
+                    <button type="button" onclick="window.DevBoxAdmin.switchTab('settings')"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-xs font-bold shadow-md shadow-indigo-500/25 hover:opacity-95 transition">
+                        <i class="fa-brands fa-github"></i> <span class="hidden sm:inline">GitHub Sync</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Content Container -->
+            <main id="admin-content" class="flex-1 p-4 md:p-6 pb-24 lg:pb-8 max-w-7xl w-full mx-auto"></main>
+        </div>
+
+        <!-- Mobile Quick Bottom Bar -->
+        <nav class="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white admin-card border-t border-slate-200 grid grid-cols-5 h-16 text-[10px] font-semibold">
+            <button type="button" onclick="window.DevBoxAdmin.switchTab('overview')" class="flex flex-col items-center justify-center gap-1 text-slate-600 hover:text-indigo-600">
+                <i class="fa-solid fa-chart-pie text-base"></i><span>Overview</span>
+            </button>
+            <button type="button" onclick="window.DevBoxAdmin.switchTab('scripts')" class="flex flex-col items-center justify-center gap-1 text-slate-600 hover:text-indigo-600">
+                <i class="fa-solid fa-code text-base"></i><span>Scripts</span>
+            </button>
+            <button type="button" onclick="window.DevBoxAdmin.switchTab('menus')" class="flex flex-col items-center justify-center gap-1 text-slate-600 hover:text-indigo-600">
+                <i class="fa-solid fa-bars-staggered text-base"></i><span>Menus</span>
+            </button>
+            <button type="button" onclick="window.DevBoxAdmin.switchTab('requests')" class="flex flex-col items-center justify-center gap-1 text-slate-600 hover:text-indigo-600">
+                <i class="fa-solid fa-lightbulb text-base"></i><span>Requests</span>
+            </button>
+            <button type="button" onclick="window.DevBoxAdmin.switchTab('settings')" class="flex flex-col items-center justify-center gap-1 text-slate-600 hover:text-indigo-600">
+                <i class="fa-brands fa-github text-base"></i><span>Sync</span>
+            </button>
+        </nav>
+    </div>
+
+    <!-- Reusable Modal -->
+    <div id="admin-modal" class="fixed inset-0 z-[10050] hidden flex items-center justify-center p-4">
+        <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onclick="window.DevBoxAdmin.closeModal()"></div>
+        <div id="admin-modal-card" class="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto admin-card bg-white rounded-3xl shadow-2xl border border-slate-200 p-6 z-10"></div>
+    </div>
+
+    <!-- Admin Toast -->
+    <div id="admin-toast" class="fixed top-20 right-4 z-[10060] transform translate-x-full opacity-0 transition-all duration-300 flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-slate-900 text-white text-sm font-semibold shadow-xl pointer-events-none">
+        <i class="fa-solid fa-circle-check text-emerald-400"></i>
+        <span id="admin-toast-msg">Saved!</span>
+    </div>
+
+    <script src="assets/js/store.js"></script>
+    <script src="assets/js/admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Support Chat — Dev-Box</title>
+    <meta name="theme-color" content="#6366f1">
+    <link rel="icon" href="assets/uploads/branding/23b3304e2e29071cf315ef9d56c69f7b.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body class="min-h-full bg-slate-50 text-slate-800 font-sans flex flex-col">
+
+    <header id="site-header"></header>
+
+    <main class="flex-1 w-full max-w-4xl mx-auto px-4 md:px-6 pt-6 pb-28 md:pb-10">
+        <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden flex flex-col h-[70vh] min-h-[460px]">
+            <div class="p-4 md:p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-2xl bg-indigo-600 text-white flex items-center justify-center font-bold">
+                        <i class="fa-solid fa-headset"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-bold text-slate-800">Developer Support Chat</h1>
+                        <p class="text-xs text-emerald-600 font-semibold"><i class="fa-solid fa-circle text-[8px] mr-1"></i> Synced with Admin Panel</p>
+                    </div>
+                </div>
+                <a id="tg-link" href="https://t.me/codetai" target="_blank" rel="noopener" class="px-3.5 py-2 rounded-xl bg-blue-50 text-blue-600 text-xs font-bold hover:bg-blue-100 transition">
+                    <i class="fa-brands fa-telegram mr-1"></i> Telegram
+                </a>
+            </div>
+
+            <div id="chat-messages" class="flex-1 overflow-y-auto p-4 md:p-6 space-y-4 bg-slate-50/40"></div>
+
+            <form id="chat-form" class="p-4 border-t border-slate-100 bg-white flex gap-2">
+                <input type="text" id="chat-input" required placeholder="Type your message to the developer..."
+                    class="flex-1 px-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm">
+                <button type="submit" class="px-5 py-3 rounded-xl bg-indigo-600 text-white font-bold text-sm hover:bg-indigo-700 transition">
+                    <i class="fa-solid fa-paper-plane"></i>
+                </button>
+            </form>
+        </div>
+    </main>
+
+    <div id="site-footer"></div>
+
+    <script src="assets/js/store.js"></script>
+    <script src="assets/js/layout.js"></script>
+    <script>
+        (async function () {
+            await window.DevBoxStore.checkHybridServer();
+            const data = await window.DevBoxStore.loadData();
+            const { escapeHtml, getCurrentUser, saveData } = window.DevBoxStore;
+
+            window.DevBoxLayout.renderHeader(data);
+            window.DevBoxLayout.renderFooter(data);
+            if (data.branding.telegramUrl) {
+                document.getElementById('tg-link').href = data.branding.telegramUrl;
+            }
+
+            const box = document.getElementById('chat-messages');
+
+            function renderMessages() {
+                const msgs = data.chatMessages || [];
+                box.innerHTML = msgs.map(m => {
+                    const isAdmin = m.role === 'admin';
+                    return `
+                        <div class="flex ${isAdmin ? 'justify-start' : 'justify-end'}">
+                            <div class="max-w-[80%] rounded-2xl px-4 py-3 ${isAdmin ? 'bg-white border border-slate-200 text-slate-700' : 'bg-indigo-600 text-white'} shadow-sm">
+                                <p class="text-[11px] font-bold mb-1 ${isAdmin ? 'text-indigo-600' : 'text-indigo-100'}">${escapeHtml(m.sender)} • ${escapeHtml(m.time || '')}</p>
+                                <p class="text-sm leading-relaxed">${escapeHtml(m.text)}</p>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+                box.scrollTop = box.scrollHeight;
+            }
+
+            document.getElementById('chat-form').addEventListener('submit', async function (e) {
+                e.preventDefault();
+                const input = document.getElementById('chat-input');
+                const text = input.value.trim();
+                if (!text) return;
+                const user = getCurrentUser();
+                data.chatMessages = data.chatMessages || [];
+                data.chatMessages.push({
+                    id: Date.now(),
+                    sender: user ? user.username : 'Guest Visitor',
+                    role: user && user.role === 'admin' ? 'admin' : 'user',
+                    text,
+                    time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                });
+                await saveData(data);
+                input.value = '';
+                renderMessages();
+            });
+
+            renderMessages();
+        })();
+    </script>
+</body>
+</html>

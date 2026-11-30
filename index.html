@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Dev-Box - Premium Source Code Marketplace</title>
+    <meta name="description" content="Download high-quality PHP scripts and web templates. Support the developer with a small donation — or get it completely FREE by completing a quick promotional task.">
+    <meta name="keywords" content="php scripts, source code, web templates, download scripts, free source code">
+    <meta name="theme-color" content="#6366f1">
+    <link rel="icon" href="assets/uploads/branding/23b3304e2e29071cf315ef9d56c69f7b.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body class="min-h-full bg-slate-50 text-slate-800 font-sans flex flex-col">
+
+    <header id="site-header"></header>
+
+    <main id="home-main" class="flex-1 w-full max-w-7xl mx-auto md:px-6 pb-28 md:pb-10 relative z-0">
+        <!-- Skeleton Loader while JSON initializes -->
+        <div class="px-4 md:px-0 pt-6 md:pt-10 animate-pulse space-y-8">
+            <div class="h-80 bg-slate-200 rounded-[2rem]"></div>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div class="h-20 bg-slate-200 rounded-2xl"></div>
+                <div class="h-20 bg-slate-200 rounded-2xl"></div>
+                <div class="h-20 bg-slate-200 rounded-2xl"></div>
+                <div class="h-20 bg-slate-200 rounded-2xl"></div>
+            </div>
+        </div>
+    </main>
+
+    <div id="site-footer"></div>
+
+    <script src="assets/js/store.js"></script>
+    <script src="assets/js/layout.js"></script>
+    <script>
+        (async function () {
+            await window.DevBoxStore.checkHybridServer();
+            const data = await window.DevBoxStore.loadData();
+            const { escapeHtml } = window.DevBoxStore;
+
+            document.title = `${data.branding.siteName} - ${data.branding.tagline}`;
+            window.DevBoxLayout.renderHeader(data);
+            window.DevBoxLayout.renderFooter(data);
+
+            const hero = data.hero || {};
+            const categories = (data.categories || []).filter(c => c.visible !== false);
+            const published = (data.scripts || []).filter(s => s.status !== 'draft');
+            const featuredScripts = published.filter(s => s.featured).slice(0, 6);
+            const latestScripts = featuredScripts.length >= 6 ? featuredScripts : published.slice(0, 6);
+
+            const trustHtml = (hero.trustBadges || []).map(b =>
+                `<div class="flex items-center gap-2"><i class="fa-solid fa-check-circle text-emerald-500"></i> ${escapeHtml(b)}</div>`
+            ).join('');
+
+            const categoriesHtml = categories.map(c => `
+                <a href="scripts.html?category=${encodeURIComponent(c.slug)}"
+                   class="group flex items-center gap-3 p-4 bg-white rounded-2xl border border-slate-200 shadow-sm hover:border-indigo-400 hover:shadow-md transition-all">
+                    <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center group-hover:bg-indigo-600 group-hover:text-white transition-colors">
+                        <i class="${escapeHtml(c.icon || 'fa-solid fa-folder')}"></i>
+                    </div>
+                    <span class="font-bold text-slate-700 group-hover:text-indigo-600 transition-colors">${escapeHtml(c.name)}</span>
+                </a>
+            `).join('');
+
+            const latestHtml = latestScripts.map(s => `
+                <a href="script.html?slug=${encodeURIComponent(s.slug)}"
+                   class="group bg-white rounded-3xl border border-slate-200 overflow-hidden hover:border-indigo-400 hover:shadow-xl transition-all duration-300 flex flex-col">
+                    <div class="aspect-video bg-slate-100 overflow-hidden relative">
+                        <img src="${escapeHtml(s.thumbnail)}" alt="${escapeHtml(s.title)}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" loading="lazy">
+                        <div class="absolute top-3 left-3 flex flex-col gap-1.5">
+                            <span class="text-[10px] uppercase tracking-wider font-bold text-slate-800 bg-white/90 backdrop-blur px-2.5 py-1 rounded-md shadow-sm">
+                                ${escapeHtml(s.category_name)}
+                            </span>
+                        </div>
+                        <div class="absolute top-3 right-3">
+                            ${s.free_via_tasks ? `
+                                <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-100/90 backdrop-blur px-2.5 py-1 rounded-md shadow-sm flex items-center gap-1">
+                                    <i class="fa-solid fa-gift"></i> Free Task
+                                </span>` : `
+                                <span class="text-[10px] font-bold uppercase tracking-wider text-indigo-700 bg-indigo-100/90 backdrop-blur px-2.5 py-1 rounded-md shadow-sm">
+                                    Premium
+                                </span>`}
+                        </div>
+                    </div>
+                    <div class="p-5 flex-1 flex flex-col">
+                        <h3 class="font-bold text-lg text-slate-800 line-clamp-2 leading-tight group-hover:text-indigo-600 transition">${escapeHtml(s.title)}</h3>
+                        <div class="mt-auto pt-5 flex items-center justify-between border-t border-slate-100">
+                            <div>
+                                <p class="text-[10px] text-slate-400 uppercase font-semibold tracking-wider">Min Donation</p>
+                                <p class="text-xl font-extrabold text-slate-800">$${Number(s.min_donation || 1).toFixed(2)}</p>
+                            </div>
+                            <div class="w-10 h-10 rounded-full bg-slate-50 text-slate-400 flex items-center justify-center group-hover:bg-indigo-600 group-hover:text-white transition-colors">
+                                <i class="fa-solid fa-arrow-right -rotate-45 group-hover:rotate-0 transition-transform duration-300"></i>
+                            </div>
+                        </div>
+                    </div>
+                </a>
+            `).join('');
+
+            const stepsHtml = (hero.steps || []).map(st => {
+                const colorMap = {
+                    indigo: 'bg-indigo-100 text-indigo-600',
+                    emerald: 'bg-emerald-100 text-emerald-600',
+                    purple: 'bg-purple-100 text-purple-600'
+                };
+                const cls = colorMap[st.color] || colorMap.indigo;
+                return `
+                    <div class="text-center bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+                        <div class="w-14 h-14 mx-auto ${cls} rounded-2xl flex items-center justify-center text-2xl mb-4 font-bold">${escapeHtml(st.num)}</div>
+                        <h3 class="font-bold text-slate-800 mb-2">${escapeHtml(st.title)}</h3>
+                        <p class="text-sm text-slate-500">${escapeHtml(st.desc)}</p>
+                    </div>
+                `;
+            }).join('');
+
+            document.getElementById('home-main').innerHTML = `
+                <!-- Hero Section -->
+                <section class="px-4 md:px-0 pt-6 md:pt-10 mb-12">
+                    <div class="relative bg-slate-900 rounded-[2rem] overflow-hidden shadow-2xl">
+                        <div class="absolute inset-0 bg-gradient-to-br from-indigo-600/30 via-slate-900 to-purple-600/30 pointer-events-none"></div>
+                        <div class="absolute inset-0 opacity-10 pointer-events-none" style="background-image: radial-gradient(rgba(255,255,255,0.22) 1px, transparent 1px); background-size: 24px 24px;"></div>
+
+                        <div class="relative z-10 px-6 py-16 md:px-16 md:py-24 flex flex-col items-center text-center">
+                            <span class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/10 border border-white/20 text-indigo-200 text-xs font-bold tracking-wide uppercase backdrop-blur-md mb-6">
+                                <i class="fa-solid fa-bolt text-yellow-400"></i> ${escapeHtml(hero.badge || 'Premium Code Marketplace')}
+                            </span>
+
+                            <h1 class="text-4xl md:text-6xl lg:text-7xl font-extrabold text-white leading-tight max-w-4xl tracking-tight mb-6">
+                                ${escapeHtml(hero.titlePrefix || 'Ship faster with')}
+                                <span class="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-purple-400">${escapeHtml(hero.titleHighlight || 'production-ready')}</span>
+                                ${escapeHtml(hero.titleSuffix || 'code.')}
+                            </h1>
+
+                            <p class="text-base md:text-xl text-slate-300 max-w-2xl mb-10 leading-relaxed">
+                                ${escapeHtml(hero.subtitle || '')}
+                            </p>
+
+                            <div class="flex flex-col sm:flex-row gap-4 w-full sm:w-auto">
+                                <a href="${escapeHtml(hero.primaryBtnUrl || 'scripts.html')}" class="px-8 py-4 bg-indigo-600 text-white font-bold rounded-2xl hover:bg-indigo-500 transition shadow-lg shadow-indigo-500/30 flex items-center justify-center gap-2">
+                                    <i class="fa-solid fa-compass"></i> ${escapeHtml(hero.primaryBtnText || 'Explore Marketplace')}
+                                </a>
+                                <a href="${escapeHtml(hero.secondaryBtnUrl || 'scripts.html')}" class="px-8 py-4 bg-white/10 backdrop-blur border border-white/20 text-white font-bold rounded-2xl hover:bg-white/20 transition flex items-center justify-center gap-2">
+                                    <i class="fa-solid fa-gift text-emerald-400 text-lg"></i> ${escapeHtml(hero.secondaryBtnText || 'Get it for Free')}
+                                </a>
+                            </div>
+
+                            <div class="mt-12 flex flex-wrap items-center justify-center gap-6 md:gap-12 text-sm text-slate-400 font-medium">
+                                ${trustHtml}
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                ${hero.showCategories !== false ? `
+                <!-- Category Section -->
+                <section class="mt-8 px-4 md:px-0 mb-10">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-xl md:text-2xl font-extrabold text-slate-800">Browse by Category</h2>
+                    </div>
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
+                        ${categoriesHtml}
+                    </div>
+                </section>
+                ` : ''}
+
+                ${hero.showLatestReleases !== false ? `
+                <!-- Script Grid -->
+                <section class="mt-12 px-4 md:px-0">
+                    <div class="flex items-end justify-between mb-6">
+                        <div>
+                            <h2 class="text-2xl md:text-3xl font-extrabold text-slate-800">Latest Releases</h2>
+                            <p class="text-sm text-slate-500 mt-1">Freshly added scripts from our developers.</p>
+                        </div>
+                        <a href="scripts.html" class="text-sm font-bold text-indigo-600 hover:text-indigo-800 flex items-center gap-1">
+                            View All <i class="fa-solid fa-arrow-right"></i>
+                        </a>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                        ${latestHtml}
+                    </div>
+
+                    <div class="mt-10 text-center">
+                        <a href="scripts.html" class="inline-flex items-center gap-2 px-8 py-3 rounded-full bg-slate-900 text-white font-bold hover:bg-slate-800 transition shadow-lg">
+                            Browse All Scripts <i class="fa-solid fa-arrow-right"></i>
+                        </a>
+                    </div>
+                </section>
+                ` : ''}
+
+                ${hero.showHowItWorks !== false ? `
+                <!-- How it works -->
+                <section class="mt-16 px-4 md:px-0 mb-10">
+                    <div class="bg-indigo-50 rounded-[2rem] p-8 md:p-12 border border-indigo-100">
+                        <div class="text-center max-w-2xl mx-auto mb-10">
+                            <h2 class="text-2xl md:text-3xl font-extrabold text-slate-800 mb-3">${escapeHtml(hero.howItWorksTitle || 'How Dev-Box Works')}</h2>
+                            <p class="text-slate-600">${escapeHtml(hero.howItWorksSubtitle || 'Get premium quality code in three simple steps.')}</p>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                            ${stepsHtml}
+                        </div>
+                    </div>
+                </section>
+                ` : ''}
+            `;
+        })();
+    </script>
+</body>
+</html>

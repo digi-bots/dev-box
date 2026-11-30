@@ -1,0 +1,1401 @@
+/**
+ * Dev-Box Hybrid & Dynamic Admin Panel Controller
+ */
+(function (window) {
+    const Store = window.DevBoxStore;
+    const ADMIN_SESSION_KEY = 'devgive_admin_authed';
+    const THEME_KEY = 'devgive_admin_theme';
+
+    let state = {
+        data: null,
+        activeTab: 'overview',
+        scriptSearch: '',
+        scriptCat: '',
+        scriptStatus: 'all',
+        scriptPage: 1,
+        menuSubTab: 'header',
+        reqFilter: 'all',
+        userSubTab: 'users',
+        selectedPageSlug: 'privacy-policy',
+        dark: localStorage.getItem(THEME_KEY) === 'dark'
+    };
+
+    const NAV_ITEMS = [
+        { id: 'overview', label: 'Dashboard Overview', icon: 'fa-solid fa-gauge-high' },
+        { id: 'scripts', label: 'Scripts Manager', icon: 'fa-solid fa-code' },
+        { id: 'categories', label: 'Categories', icon: 'fa-solid fa-folder-tree' },
+        { id: 'menus', label: 'Menus & Sub-Menus', icon: 'fa-solid fa-bars-staggered' },
+        { id: 'homepage', label: 'Homepage & Hero', icon: 'fa-solid fa-wand-magic-sparkles' },
+        { id: 'requests', label: 'Community Requests', icon: 'fa-solid fa-lightbulb' },
+        { id: 'pages', label: 'Pages & Legal', icon: 'fa-solid fa-file-lines' },
+        { id: 'users', label: 'Users, Logs & Chat', icon: 'fa-solid fa-users' },
+        { id: 'settings', label: 'Hybrid Sync & Settings', icon: 'fa-brands fa-github' }
+    ];
+
+    function toast(msg) {
+        const el = document.getElementById('admin-toast');
+        const txt = document.getElementById('admin-toast-msg');
+        if (!el || !txt) return;
+        txt.textContent = msg;
+        el.classList.remove('translate-x-full', 'opacity-0');
+        setTimeout(() => el.classList.add('translate-x-full', 'opacity-0'), 2800);
+    }
+
+    function applyTheme() {
+        document.body.classList.toggle('admin-dark', state.dark);
+        const icon = document.getElementById('theme-icon');
+        if (icon) icon.className = state.dark ? 'fa-solid fa-sun text-amber-400' : 'fa-solid fa-moon';
+    }
+
+    function toggleTheme() {
+        state.dark = !state.dark;
+        localStorage.setItem(THEME_KEY, state.dark ? 'dark' : 'light');
+        applyTheme();
+    }
+
+    function toggleSidebar(open) {
+        const sb = document.getElementById('admin-sidebar');
+        const bd = document.getElementById('sidebar-backdrop');
+        if (!sb || !bd) return;
+        if (open) {
+            sb.classList.remove('-translate-x-full');
+            bd.classList.remove('hidden');
+        } else {
+            sb.classList.add('-translate-x-full');
+            bd.classList.add('hidden');
+        }
+    }
+
+    function updateHybridPill() {
+        const pill = document.getElementById('hybrid-status-pill');
+        if (!pill) return;
+        if (Store.isHybridServer()) {
+            pill.className = 'hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
+            pill.innerHTML = '<i class="fa-solid fa-server"></i> <span>Node Hybrid Live</span>';
+        } else if (Store.hasLocalChanges()) {
+            pill.className = 'hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200';
+            pill.innerHTML = '<i class="fa-solid fa-circle-dot animate-pulse"></i> <span>Local Edits Active</span>';
+        } else {
+            pill.className = 'hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-100';
+            pill.innerHTML = '<i class="fa-solid fa-database"></i> <span>GitHub Static Mode</span>';
+        }
+    }
+
+    async function persist(msg = 'Changes saved!') {
+        await Store.saveData(state.data);
+        updateHybridPill();
+        toast(msg);
+    }
+
+    function openModal(html) {
+        document.getElementById('admin-modal-card').innerHTML = html;
+        document.getElementById('admin-modal').classList.remove('hidden');
+    }
+
+    function closeModal() {
+        document.getElementById('admin-modal').classList.add('hidden');
+    }
+
+    function renderNav() {
+        const nav = document.getElementById('admin-nav');
+        nav.innerHTML = NAV_ITEMS.map(item => {
+            const active = state.activeTab === item.id;
+            return `
+                <button type="button" onclick="window.DevBoxAdmin.switchTab('${item.id}')"
+                    class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold transition ${active ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}">
+                    <i class="${item.icon} w-5 text-center"></i>
+                    <span class="truncate">${item.label}</span>
+                </button>
+            `;
+        }).join('');
+    }
+
+    function switchTab(tabId) {
+        state.activeTab = tabId;
+        const found = NAV_ITEMS.find(n => n.id === tabId);
+        document.getElementById('admin-page-title').textContent = found ? found.label : 'Admin';
+        renderNav();
+        toggleSidebar(false);
+        renderContent();
+    }
+
+    function renderContent() {
+        const el = document.getElementById('admin-content');
+        switch (state.activeTab) {
+            case 'overview': el.innerHTML = renderOverview(); break;
+            case 'scripts': el.innerHTML = renderScriptsTab(); break;
+            case 'categories': el.innerHTML = renderCategoriesTab(); break;
+            case 'menus': el.innerHTML = renderMenusTab(); break;
+            case 'homepage': el.innerHTML = renderHomepageTab(); bindHomepageForm(); break;
+            case 'requests': el.innerHTML = renderRequestsTab(); break;
+            case 'pages': el.innerHTML = renderPagesTab(); bindPageForm(); break;
+            case 'users': el.innerHTML = renderUsersTab(); break;
+            case 'settings': el.innerHTML = renderSettingsTab(); bindSettingsForms(); break;
+        }
+    }
+
+    // 1. OVERVIEW
+    function renderOverview() {
+        const { escapeHtml } = Store;
+        const d = state.data;
+        const scripts = d.scripts || [];
+        const cats = d.categories || [];
+        const reqs = d.requests || [];
+        const totalDownloads = scripts.reduce((sum, s) => sum + (Number(s.downloads) || 0), 0);
+        const freeCount = scripts.filter(s => s.free_via_tasks).length;
+
+        const catStats = cats.map(c => ({
+            name: c.name,
+            count: scripts.filter(s => s.category === c.slug).length
+        })).sort((a, b) => b.count - a.count);
+        const maxCat = Math.max(1, ...catStats.map(c => c.count));
+
+        const topScripts = [...scripts].sort((a, b) => (b.downloads || 0) - (a.downloads || 0)).slice(0, 5);
+
+        return `
+            <div class="space-y-6">
+                <!-- KPI Grid -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="admin-card bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-xs font-bold uppercase admin-muted text-slate-400">Total Scripts</span>
+                            <span class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center"><i class="fa-solid fa-code"></i></span>
+                        </div>
+                        <p class="text-3xl font-extrabold">${scripts.length}</p>
+                        <p class="text-xs text-emerald-600 font-semibold mt-1">${freeCount} Free via Task</p>
+                    </div>
+                    <div class="admin-card bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-xs font-bold uppercase admin-muted text-slate-400">Categories</span>
+                            <span class="w-9 h-9 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center"><i class="fa-solid fa-folder-tree"></i></span>
+                        </div>
+                        <p class="text-3xl font-extrabold">${cats.length}</p>
+                        <p class="text-xs admin-muted text-slate-500 mt-1">All cloned & dynamic</p>
+                    </div>
+                    <div class="admin-card bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-xs font-bold uppercase admin-muted text-slate-400">Requests</span>
+                            <span class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center"><i class="fa-solid fa-lightbulb"></i></span>
+                        </div>
+                        <p class="text-3xl font-extrabold">${reqs.length}</p>
+                        <p class="text-xs text-blue-600 font-semibold mt-1">${reqs.filter(r => r.status === 'in progress').length} In Progress</p>
+                    </div>
+                    <div class="admin-card bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-xs font-bold uppercase admin-muted text-slate-400">Total Unlocks</span>
+                            <span class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i class="fa-solid fa-download"></i></span>
+                        </div>
+                        <p class="text-3xl font-extrabold">${totalDownloads.toLocaleString()}</p>
+                        <p class="text-xs text-emerald-600 font-semibold mt-1">${(d.users || []).length} Registered Users</p>
+                    </div>
+                </div>
+
+                <!-- Charts & Top Scripts -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="lg:col-span-2 admin-card bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                        <div class="flex items-center justify-between mb-5">
+                            <h3 class="font-extrabold text-base">Scripts by Category</h3>
+                            <button type="button" onclick="window.DevBoxAdmin.switchTab('categories')" class="text-xs font-bold text-indigo-600 hover:underline">Manage</button>
+                        </div>
+                        <div class="space-y-3">
+                            ${catStats.map(cs => `
+                                <div class="flex items-center gap-3">
+                                    <span class="w-28 text-xs font-semibold truncate">${escapeHtml(cs.name)}</span>
+                                    <div class="flex-1 h-3 rounded-full bg-slate-100 admin-surface overflow-hidden">
+                                        <div class="h-full rounded-full bg-gradient-to-r from-indigo-500 to-purple-500" style="width:${Math.round((cs.count / maxCat) * 100)}%"></div>
+                                    </div>
+                                    <span class="w-8 text-right text-xs font-bold">${cs.count}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+
+                    <div class="admin-card bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                        <div class="flex items-center justify-between mb-5">
+                            <h3 class="font-extrabold text-base">Top Scripts</h3>
+                            <button type="button" onclick="window.DevBoxAdmin.switchTab('scripts')" class="text-xs font-bold text-indigo-600 hover:underline">View All</button>
+                        </div>
+                        <div class="space-y-3">
+                            ${topScripts.map(s => `
+                                <div class="flex items-center gap-3 p-2 rounded-xl hover:bg-slate-50 admin-surface transition">
+                                    <img src="${escapeHtml(s.thumbnail)}" class="w-12 h-9 rounded-lg object-cover flex-shrink-0">
+                                    <div class="min-w-0 flex-1">
+                                        <p class="text-xs font-bold truncate">${escapeHtml(s.title)}</p>
+                                        <p class="text-[11px] admin-muted text-slate-500">${escapeHtml(s.category_name)} • ${s.downloads || 0} unlocks</p>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Quick Actions Banner -->
+                <div class="bg-gradient-to-r from-indigo-600 to-purple-600 rounded-3xl p-6 text-white flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-lg">
+                    <div>
+                        <h3 class="text-lg font-extrabold">Ready to publish updates to GitHub Pages?</h3>
+                        <p class="text-sm text-indigo-100 mt-1">All edits apply immediately in your local browser preview. Push to GitHub or export <code class="font-mono bg-white/15 px-1.5 py-0.5 rounded">data/site-data.json</code> to go live globally.</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" onclick="window.DevBoxAdmin.openScriptModal()" class="px-4 py-2.5 rounded-xl bg-white text-indigo-700 font-bold text-xs hover:bg-indigo-50 transition">
+                            <i class="fa-solid fa-plus mr-1"></i> Add Script
+                        </button>
+                        <button type="button" onclick="window.DevBoxAdmin.switchTab('settings')" class="px-4 py-2.5 rounded-xl bg-white/15 border border-white/30 text-white font-bold text-xs hover:bg-white/25 transition">
+                            <i class="fa-brands fa-github mr-1"></i> Publish to GitHub
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    // 2. SCRIPTS MANAGER
+    function renderScriptsTab() {
+        const { escapeHtml } = Store;
+        const cats = state.data.categories || [];
+        const q = state.scriptSearch.trim().toLowerCase();
+        const filtered = (state.data.scripts || []).filter(s => {
+            if (state.scriptCat && s.category !== state.scriptCat) return false;
+            if (state.scriptStatus === 'free' && !s.free_via_tasks) return false;
+            if (state.scriptStatus === 'featured' && !s.featured) return false;
+            if (state.scriptStatus === 'draft' && s.status !== 'draft') return false;
+            if (state.scriptStatus === 'published' && s.status === 'draft') return false;
+            if (q && !`${s.title} ${s.category_name} ${s.slug}`.toLowerCase().includes(q)) return false;
+            return true;
+        });
+
+        const perPage = 10;
+        const totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
+        if (state.scriptPage > totalPages) state.scriptPage = totalPages;
+        const pageItems = filtered.slice((state.scriptPage - 1) * perPage, state.scriptPage * perPage);
+
+        return `
+            <div class="space-y-5">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                    <div class="flex flex-wrap items-center gap-2 flex-1">
+                        <div class="relative flex-1 min-w-[200px]">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                            <input type="text" value="${escapeHtml(state.scriptSearch)}" oninput="window.DevBoxAdmin.onScriptSearch(this.value)" placeholder="Search 69+ scripts..."
+                                class="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 admin-input text-sm outline-none focus:border-indigo-500">
+                        </div>
+                        <select onchange="window.DevBoxAdmin.onScriptCat(this.value)" class="px-3 py-2.5 rounded-xl border border-slate-200 admin-input text-sm outline-none">
+                            <option value="">All Categories</option>
+                            ${cats.map(c => `<option value="${escapeHtml(c.slug)}" ${state.scriptCat === c.slug ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
+                        </select>
+                        <select onchange="window.DevBoxAdmin.onScriptStatus(this.value)" class="px-3 py-2.5 rounded-xl border border-slate-200 admin-input text-sm outline-none">
+                            <option value="all" ${state.scriptStatus === 'all' ? 'selected' : ''}>All Status</option>
+                            <option value="published" ${state.scriptStatus === 'published' ? 'selected' : ''}>Published</option>
+                            <option value="featured" ${state.scriptStatus === 'featured' ? 'selected' : ''}>Featured on Home</option>
+                            <option value="free" ${state.scriptStatus === 'free' ? 'selected' : ''}>Free via Task</option>
+                            <option value="draft" ${state.scriptStatus === 'draft' ? 'selected' : ''}>Draft</option>
+                        </select>
+                    </div>
+                    <button type="button" onclick="window.DevBoxAdmin.openScriptModal()" class="px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-bold hover:bg-indigo-700 transition shadow-md shadow-indigo-500/20 flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-plus"></i> Add New Script
+                    </button>
+                </div>
+
+                <!-- Desktop Table -->
+                <div class="hidden md:block admin-card bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-50 admin-surface text-xs uppercase text-slate-500 border-b border-slate-200">
+                            <tr>
+                                <th class="px-4 py-3">Script</th>
+                                <th class="px-4 py-3">Category</th>
+                                <th class="px-4 py-3">Price / Mode</th>
+                                <th class="px-4 py-3">Flags</th>
+                                <th class="px-4 py-3 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            ${pageItems.map(s => `
+                                <tr class="hover:bg-slate-50/60 transition">
+                                    <td class="px-4 py-3">
+                                        <div class="flex items-center gap-3">
+                                            <img src="${escapeHtml(s.thumbnail)}" class="w-14 h-10 rounded-lg object-cover bg-slate-100 flex-shrink-0">
+                                            <div class="min-w-0 max-w-xs">
+                                                <p class="font-bold truncate">${escapeHtml(s.title)}</p>
+                                                <p class="text-[11px] admin-muted text-slate-400 truncate">${escapeHtml(s.slug)}</p>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="px-4 py-3"><span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold">${escapeHtml(s.category_name)}</span></td>
+                                    <td class="px-4 py-3">
+                                        <span class="font-bold">$${Number(s.min_donation || 1).toFixed(2)}</span>
+                                        ${s.free_via_tasks ? '<span class="ml-1 text-[10px] px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold">Free Task</span>' : ''}
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        <div class="flex items-center gap-1.5">
+                                            <button type="button" onclick="window.DevBoxAdmin.toggleScriptFlag(${s.id}, 'featured')" title="Toggle Featured on Homepage"
+                                                class="px-2 py-1 rounded-lg text-xs font-bold ${s.featured ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-400'}">
+                                                <i class="fa-solid fa-star"></i>
+                                            </button>
+                                            <button type="button" onclick="window.DevBoxAdmin.toggleScriptStatus(${s.id})"
+                                                class="px-2 py-1 rounded-lg text-xs font-bold ${s.status === 'draft' ? 'bg-slate-200 text-slate-600' : 'bg-emerald-100 text-emerald-700'}">
+                                                ${s.status === 'draft' ? 'Draft' : 'Live'}
+                                            </button>
+                                        </div>
+                                    </td>
+                                    <td class="px-4 py-3 text-right whitespace-nowrap">
+                                        <a href="script.html?slug=${encodeURIComponent(s.slug)}" target="_blank" class="p-2 text-slate-400 hover:text-indigo-600" title="View"><i class="fa-solid fa-eye"></i></a>
+                                        <button type="button" onclick="window.DevBoxAdmin.openScriptModal(${s.id})" class="p-2 text-slate-400 hover:text-indigo-600" title="Edit"><i class="fa-solid fa-pen-to-square"></i></button>
+                                        <button type="button" onclick="window.DevBoxAdmin.deleteScript(${s.id})" class="p-2 text-slate-400 hover:text-red-600" title="Delete"><i class="fa-solid fa-trash"></i></button>
+                                    </td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Mobile Cards -->
+                <div class="md:hidden space-y-3">
+                    ${pageItems.map(s => `
+                        <div class="admin-card bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+                            <div class="flex items-center gap-3">
+                                <img src="${escapeHtml(s.thumbnail)}" class="w-16 h-12 rounded-xl object-cover flex-shrink-0">
+                                <div class="min-w-0 flex-1">
+                                    <p class="font-bold text-sm line-clamp-2">${escapeHtml(s.title)}</p>
+                                    <p class="text-xs text-indigo-600 font-semibold mt-0.5">${escapeHtml(s.category_name)} • $${Number(s.min_donation || 1).toFixed(2)}</p>
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+                                <div class="flex gap-1.5">
+                                    <button type="button" onclick="window.DevBoxAdmin.toggleScriptFlag(${s.id}, 'featured')" class="px-2.5 py-1 rounded-lg text-xs font-bold ${s.featured ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-500'}"><i class="fa-solid fa-star mr-1"></i>Featured</button>
+                                    <button type="button" onclick="window.DevBoxAdmin.toggleScriptStatus(${s.id})" class="px-2.5 py-1 rounded-lg text-xs font-bold ${s.status === 'draft' ? 'bg-slate-200 text-slate-700' : 'bg-emerald-100 text-emerald-700'}">${s.status === 'draft' ? 'Draft' : 'Live'}</button>
+                                </div>
+                                <div class="flex gap-2">
+                                    <button type="button" onclick="window.DevBoxAdmin.openScriptModal(${s.id})" class="px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-600 text-xs font-bold">Edit</button>
+                                    <button type="button" onclick="window.DevBoxAdmin.deleteScript(${s.id})" class="px-3 py-1.5 rounded-lg bg-red-50 text-red-600 text-xs font-bold">Delete</button>
+                                </div>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+
+                <!-- Pagination -->
+                <div class="flex items-center justify-between text-xs font-semibold">
+                    <span class="admin-muted text-slate-500">Showing ${pageItems.length} of ${filtered.length} scripts</span>
+                    <div class="flex gap-1">
+                        ${Array.from({ length: totalPages }, (_, i) => i + 1).map(p => `
+                            <button type="button" onclick="window.DevBoxAdmin.setScriptPage(${p})" class="w-8 h-8 rounded-lg border ${p === state.scriptPage ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-slate-200 admin-card bg-white'}">${p}</button>
+                        `).join('')}
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    function openScriptModal(id = null) {
+        const { escapeHtml } = Store;
+        const cats = state.data.categories || [];
+        const existing = id ? (state.data.scripts || []).find(s => s.id === id) : null;
+        const s = existing || {
+            id: null, title: '', slug: '', category: cats[0]?.slug || 'saas',
+            thumbnail: 'assets/uploads/thumbnails/c4d0e1bbfafb8278ccde4932f02a5294.jpg',
+            min_donation: 1.00, free_via_tasks: true, license_api: true, featured: false,
+            status: 'published', demo_url: '', download_url: '#', zip_password: 'dev-box-open-source',
+            description: '', features: ['Fully Responsive Design (Mobile & Desktop)', 'Clean & Well-Documented Source Code']
+        };
+
+        openModal(`
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-extrabold">${existing ? 'Edit Script' : 'Add New Script'}</h3>
+                <button type="button" onclick="window.DevBoxAdmin.closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="script-form" class="space-y-4 text-sm">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="md:col-span-2">
+                        <label class="block text-xs font-bold uppercase mb-1">Title</label>
+                        <input type="text" id="sf-title" required value="${escapeHtml(s.title)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase mb-1">Slug</label>
+                        <input type="text" id="sf-slug" value="${escapeHtml(s.slug)}" placeholder="auto-generated-from-title" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase mb-1">Category</label>
+                        <select id="sf-cat" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                            ${cats.map(c => `<option value="${escapeHtml(c.slug)}" ${s.category === c.slug ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase mb-1">Min Donation ($)</label>
+                        <input type="number" step="0.01" min="0" id="sf-price" value="${Number(s.min_donation || 1)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase mb-1">Status</label>
+                        <select id="sf-status" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                            <option value="published" ${s.status !== 'draft' ? 'selected' : ''}>Published</option>
+                            <option value="draft" ${s.status === 'draft' ? 'selected' : ''}>Draft</option>
+                        </select>
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block text-xs font-bold uppercase mb-1">Thumbnail URL or Upload</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="sf-thumb" value="${escapeHtml(s.thumbnail)}" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                            <label class="px-3.5 py-2.5 rounded-xl bg-slate-100 admin-surface text-xs font-bold cursor-pointer flex items-center">
+                                Upload <input type="file" accept="image/*" class="hidden" onchange="window.DevBoxAdmin.handleImageUpload(this, 'sf-thumb')">
+                            </label>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase mb-1">Demo Video URL</label>
+                        <input type="text" id="sf-demo" value="${escapeHtml(s.demo_url || '')}" placeholder="https://youtu.be/..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase mb-1">Download URL</label>
+                        <input type="text" id="sf-dl" value="${escapeHtml(s.download_url || '#')}" placeholder="https://..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block text-xs font-bold uppercase mb-1">ZIP Password</label>
+                        <input type="text" id="sf-pass" value="${escapeHtml(s.zip_password || '')}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                    </div>
+                    <div class="md:col-span-2 flex flex-wrap gap-4 py-1">
+                        <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="sf-free" ${s.free_via_tasks ? 'checked' : ''}> Free via Task</label>
+                        <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="sf-lic" ${s.license_api ? 'checked' : ''}> License API Badge</label>
+                        <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="sf-feat" ${s.featured ? 'checked' : ''}> Featured on Homepage</label>
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block text-xs font-bold uppercase mb-1">Description</label>
+                        <textarea id="sf-desc" rows="3" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">${escapeHtml(s.description || '')}</textarea>
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block text-xs font-bold uppercase mb-1">Key Features (one per line)</label>
+                        <textarea id="sf-featlist" rows="3" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">${escapeHtml((s.features || []).join('\n'))}</textarea>
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="window.DevBoxAdmin.closeModal()" class="px-4 py-2.5 rounded-xl border border-slate-200 font-bold">Cancel</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white font-bold hover:bg-indigo-700">Save Script</button>
+                </div>
+            </form>
+        `);
+
+        document.getElementById('script-form').onsubmit = async function (e) {
+            e.preventDefault();
+            const title = document.getElementById('sf-title').value.trim();
+            const catSlug = document.getElementById('sf-cat').value;
+            const catObj = cats.find(c => c.slug === catSlug);
+            const rawSlug = document.getElementById('sf-slug').value.trim();
+            const slug = rawSlug || title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+            const features = document.getElementById('sf-featlist').value.split('\n').map(x => x.trim()).filter(Boolean);
+
+            const payload = {
+                id: existing ? existing.id : Date.now(),
+                slug,
+                title,
+                category: catSlug,
+                category_name: catObj ? catObj.name : catSlug,
+                thumbnail: document.getElementById('sf-thumb').value.trim(),
+                min_donation: parseFloat(document.getElementById('sf-price').value || '1'),
+                free_via_tasks: document.getElementById('sf-free').checked,
+                license_api: document.getElementById('sf-lic').checked,
+                featured: document.getElementById('sf-feat').checked,
+                status: document.getElementById('sf-status').value,
+                demo_url: document.getElementById('sf-demo').value.trim(),
+                download_url: document.getElementById('sf-dl').value.trim() || '#',
+                zip_password: document.getElementById('sf-pass').value.trim(),
+                description: document.getElementById('sf-desc').value.trim(),
+                features,
+                updated_at: Store.formatDate(new Date()),
+                downloads: existing ? existing.downloads : 0
+            };
+
+            if (existing) {
+                const idx = state.data.scripts.findIndex(x => x.id === existing.id);
+                state.data.scripts[idx] = payload;
+            } else {
+                state.data.scripts.unshift(payload);
+            }
+            closeModal();
+            await persist(existing ? 'Script updated!' : 'New script added!');
+            renderContent();
+        };
+    }
+
+    function handleImageUpload(input, targetId) {
+        const file = input.files && input.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function (ev) {
+            document.getElementById(targetId).value = ev.target.result;
+            toast('Image loaded into field!');
+        };
+        reader.readAsDataURL(file);
+    }
+
+    // 3. CATEGORIES
+    function renderCategoriesTab() {
+        const { escapeHtml } = Store;
+        const cats = state.data.categories || [];
+        return `
+            <div class="space-y-5">
+                <div class="flex items-center justify-between">
+                    <p class="text-sm admin-muted text-slate-500">Manage marketplace categories and icons.</p>
+                    <button type="button" onclick="window.DevBoxAdmin.openCategoryModal()" class="px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-bold hover:bg-indigo-700">
+                        <i class="fa-solid fa-plus mr-1"></i> Add Category
+                    </button>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    ${cats.map((c, idx) => {
+                        const cnt = (state.data.scripts || []).filter(s => s.category === c.slug).length;
+                        return `
+                            <div class="admin-card bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between gap-3">
+                                <div class="flex items-center gap-3 min-w-0">
+                                    <div class="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-lg flex-shrink-0">
+                                        <i class="${escapeHtml(c.icon || 'fa-solid fa-folder')}"></i>
+                                    </div>
+                                    <div class="min-w-0">
+                                        <p class="font-bold truncate">${escapeHtml(c.name)}</p>
+                                        <p class="text-xs admin-muted text-slate-500">${escapeHtml(c.slug)} • ${cnt} scripts</p>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-1">
+                                    <button type="button" onclick="window.DevBoxAdmin.openCategoryModal(${idx})" class="p-2 text-slate-400 hover:text-indigo-600"><i class="fa-solid fa-pen"></i></button>
+                                    <button type="button" onclick="window.DevBoxAdmin.deleteCategory(${idx})" class="p-2 text-slate-400 hover:text-red-600"><i class="fa-solid fa-trash"></i></button>
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            </div>
+        `;
+    }
+
+    function openCategoryModal(idx = null) {
+        const { escapeHtml } = Store;
+        const existing = idx !== null ? state.data.categories[idx] : null;
+        const c = existing || { name: '', slug: '', icon: 'fa-solid fa-folder', visible: true };
+        openModal(`
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-extrabold">${existing ? 'Edit Category' : 'Add Category'}</h3>
+                <button type="button" onclick="window.DevBoxAdmin.closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="cat-form" class="space-y-4 text-sm">
+                <div>
+                    <label class="block text-xs font-bold uppercase mb-1">Category Name</label>
+                    <input type="text" id="cf-name" required value="${escapeHtml(c.name)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase mb-1">Slug</label>
+                    <input type="text" id="cf-slug" value="${escapeHtml(c.slug)}" placeholder="auto-generated" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase mb-1">FontAwesome Icon Class</label>
+                    <input type="text" id="cf-icon" value="${escapeHtml(c.icon)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                </div>
+                <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="cf-vis" ${c.visible !== false ? 'checked' : ''}> Visible on Storefront</label>
+                <div class="flex justify-end gap-2">
+                    <button type="button" onclick="window.DevBoxAdmin.closeModal()" class="px-4 py-2.5 rounded-xl border border-slate-200 font-bold">Cancel</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white font-bold">Save Category</button>
+                </div>
+            </form>
+        `);
+        document.getElementById('cat-form').onsubmit = async function (e) {
+            e.preventDefault();
+            const name = document.getElementById('cf-name').value.trim();
+            const slug = document.getElementById('cf-slug').value.trim() || name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+            const item = {
+                id: slug,
+                slug,
+                name,
+                icon: document.getElementById('cf-icon').value.trim() || 'fa-solid fa-folder',
+                visible: document.getElementById('cf-vis').checked
+            };
+            if (existing) state.data.categories[idx] = item;
+            else state.data.categories.push(item);
+            closeModal();
+            await persist('Category saved!');
+            renderContent();
+        };
+    }
+
+    // 4. MENUS & SUB-MENUS BUILDER
+    function renderMenusTab() {
+        const { escapeHtml } = Store;
+        const menus = state.data.menus || { header: [], mobileBottom: [], footer: [] };
+        const sub = state.menuSubTab;
+
+        let bodyHtml = '';
+        if (sub === 'header') {
+            bodyHtml = `
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <p class="text-xs admin-muted text-slate-500">Manage Desktop Header items and nested dropdown Sub-Menus.</p>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="window.DevBoxAdmin.syncBrowseSubmenu()" class="px-3.5 py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold hover:bg-emerald-100">
+                            <i class="fa-solid fa-rotate mr-1"></i> Sync Browse Sub-Menus
+                        </button>
+                        <button type="button" onclick="window.DevBoxAdmin.openMenuModal('header')" class="px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700">
+                            <i class="fa-solid fa-plus mr-1"></i> Add Top Menu
+                        </button>
+                    </div>
+                </div>
+                <div class="space-y-4">
+                    ${(menus.header || []).map((m, idx) => `
+                        <div class="admin-card bg-white rounded-2xl border border-slate-200 p-4">
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                <div class="flex items-center gap-3">
+                                    <span class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center"><i class="${escapeHtml(m.icon || 'fa-solid fa-link')}"></i></span>
+                                    <div>
+                                        <p class="font-extrabold text-sm">${escapeHtml(m.label)} ${m.visible === false ? '<span class="text-[10px] bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded ml-1">Hidden</span>' : ''}</p>
+                                        <p class="text-xs admin-muted text-slate-400">${escapeHtml(m.url)} • ${(m.children || []).length} sub-items</p>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-1">
+                                    <button type="button" onclick="window.DevBoxAdmin.moveMenu('header', ${idx}, -1)" class="p-2 text-slate-400 hover:text-indigo-600" title="Move Up"><i class="fa-solid fa-arrow-up"></i></button>
+                                    <button type="button" onclick="window.DevBoxAdmin.moveMenu('header', ${idx}, 1)" class="p-2 text-slate-400 hover:text-indigo-600" title="Move Down"><i class="fa-solid fa-arrow-down"></i></button>
+                                    <button type="button" onclick="window.DevBoxAdmin.openMenuModal('submenu', ${idx})" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-600 text-xs font-bold">+ Sub-Menu</button>
+                                    <button type="button" onclick="window.DevBoxAdmin.openMenuModal('header', ${idx})" class="p-2 text-slate-400 hover:text-indigo-600"><i class="fa-solid fa-pen"></i></button>
+                                    <button type="button" onclick="window.DevBoxAdmin.deleteMenu('header', ${idx})" class="p-2 text-slate-400 hover:text-red-600"><i class="fa-solid fa-trash"></i></button>
+                                </div>
+                            </div>
+                            ${(m.children || []).length > 0 ? `
+                                <div class="mt-3 pl-4 md:pl-10 space-y-1.5 border-l-2 border-indigo-100">
+                                    ${m.children.map((c, cidx) => `
+                                        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 admin-surface text-xs">
+                                            <div class="flex items-center gap-2 min-w-0">
+                                                <i class="${escapeHtml(c.icon || 'fa-solid fa-angle-right')} text-indigo-500"></i>
+                                                <span class="font-bold truncate">${escapeHtml(c.label)}</span>
+                                                <span class="admin-muted text-slate-400 truncate hidden sm:inline">${escapeHtml(c.url)}</span>
+                                                ${c.badge ? `<span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[10px] font-bold">${escapeHtml(c.badge)}</span>` : ''}
+                                            </div>
+                                            <div class="flex items-center gap-1 flex-shrink-0">
+                                                <button type="button" onclick="window.DevBoxAdmin.moveSubMenu(${idx}, ${cidx}, -1)" class="p-1 text-slate-400 hover:text-indigo-600"><i class="fa-solid fa-arrow-up"></i></button>
+                                                <button type="button" onclick="window.DevBoxAdmin.moveSubMenu(${idx}, ${cidx}, 1)" class="p-1 text-slate-400 hover:text-indigo-600"><i class="fa-solid fa-arrow-down"></i></button>
+                                                <button type="button" onclick="window.DevBoxAdmin.openMenuModal('submenu', ${idx}, ${cidx})" class="p-1 text-slate-400 hover:text-indigo-600"><i class="fa-solid fa-pen"></i></button>
+                                                <button type="button" onclick="window.DevBoxAdmin.deleteSubMenu(${idx}, ${cidx})" class="p-1 text-slate-400 hover:text-red-600"><i class="fa-solid fa-trash"></i></button>
+                                            </div>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            ` : ''}
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        } else {
+            const listKey = sub === 'mobile' ? 'mobileBottom' : 'footer';
+            const list = menus[listKey] || [];
+            bodyHtml = `
+                <div class="flex items-center justify-between mb-4">
+                    <p class="text-xs admin-muted text-slate-500">${sub === 'mobile' ? '5-slot Mobile Bottom Navigation bar' : 'Footer Legal & Info links'}</p>
+                    <button type="button" onclick="window.DevBoxAdmin.openMenuModal('${listKey}')" class="px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700">
+                        <i class="fa-solid fa-plus mr-1"></i> Add Item
+                    </button>
+                </div>
+                <div class="space-y-2.5">
+                    ${list.map((m, idx) => `
+                        <div class="admin-card bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between gap-3">
+                            <div class="flex items-center gap-3">
+                                ${m.icon ? `<span class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center"><i class="${escapeHtml(m.icon)}"></i></span>` : ''}
+                                <div>
+                                    <p class="font-bold text-sm">${escapeHtml(m.label)}</p>
+                                    <p class="text-xs admin-muted text-slate-400">${escapeHtml(m.url)}</p>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-1">
+                                <button type="button" onclick="window.DevBoxAdmin.moveMenu('${listKey}', ${idx}, -1)" class="p-2 text-slate-400 hover:text-indigo-600"><i class="fa-solid fa-arrow-up"></i></button>
+                                <button type="button" onclick="window.DevBoxAdmin.moveMenu('${listKey}', ${idx}, 1)" class="p-2 text-slate-400 hover:text-indigo-600"><i class="fa-solid fa-arrow-down"></i></button>
+                                <button type="button" onclick="window.DevBoxAdmin.openMenuModal('${listKey}', ${idx})" class="p-2 text-slate-400 hover:text-indigo-600"><i class="fa-solid fa-pen"></i></button>
+                                <button type="button" onclick="window.DevBoxAdmin.deleteMenu('${listKey}', ${idx})" class="p-2 text-slate-400 hover:text-red-600"><i class="fa-solid fa-trash"></i></button>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        return `
+            <div class="space-y-5">
+                <div class="flex flex-wrap gap-2 bg-slate-200/70 admin-surface p-1 rounded-2xl w-fit">
+                    <button type="button" onclick="window.DevBoxAdmin.setMenuSubTab('header')" class="px-4 py-2 rounded-xl text-xs font-bold ${sub === 'header' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600'}">Header & Sub-Menus</button>
+                    <button type="button" onclick="window.DevBoxAdmin.setMenuSubTab('mobile')" class="px-4 py-2 rounded-xl text-xs font-bold ${sub === 'mobile' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600'}">Mobile Bottom Nav</button>
+                    <button type="button" onclick="window.DevBoxAdmin.setMenuSubTab('footer')" class="px-4 py-2 rounded-xl text-xs font-bold ${sub === 'footer' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600'}">Footer Links</button>
+                </div>
+                ${bodyHtml}
+            </div>
+        `;
+    }
+
+    function openMenuModal(target, idx = null, subIdx = null) {
+        const { escapeHtml } = Store;
+        let existing = null;
+        if (target === 'submenu') {
+            if (subIdx !== null) existing = state.data.menus.header[idx].children[subIdx];
+        } else if (idx !== null) {
+            existing = state.data.menus[target][idx];
+        }
+        const m = existing || { label: '', url: '', icon: 'fa-solid fa-link', badge: '', visible: true, newTab: false };
+
+        openModal(`
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-extrabold">${existing ? 'Edit Menu Item' : 'Add Menu Item'}</h3>
+                <button type="button" onclick="window.DevBoxAdmin.closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="menu-form" class="space-y-4 text-sm">
+                <div>
+                    <label class="block text-xs font-bold uppercase mb-1">Label</label>
+                    <input type="text" id="mf-label" required value="${escapeHtml(m.label)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase mb-1">URL / Link</label>
+                    <input type="text" id="mf-url" required value="${escapeHtml(m.url)}" placeholder="scripts.html?category=saas" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold uppercase mb-1">Icon Class</label>
+                        <input type="text" id="mf-icon" value="${escapeHtml(m.icon || '')}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase mb-1">Badge (Optional)</label>
+                        <input type="text" id="mf-badge" value="${escapeHtml(m.badge || '')}" placeholder="NEW / FREE" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                    </div>
+                </div>
+                <div class="flex gap-4">
+                    <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="mf-vis" ${m.visible !== false ? 'checked' : ''}> Visible</label>
+                    <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="mf-tab" ${m.newTab ? 'checked' : ''}> Open in New Tab</label>
+                </div>
+                <div class="flex justify-end gap-2">
+                    <button type="button" onclick="window.DevBoxAdmin.closeModal()" class="px-4 py-2.5 rounded-xl border border-slate-200 font-bold">Cancel</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white font-bold">Save Item</button>
+                </div>
+            </form>
+        `);
+
+        document.getElementById('menu-form').onsubmit = async function (e) {
+            e.preventDefault();
+            const item = {
+                id: existing?.id || 'm-' + Date.now(),
+                label: document.getElementById('mf-label').value.trim(),
+                url: document.getElementById('mf-url').value.trim(),
+                icon: document.getElementById('mf-icon').value.trim(),
+                badge: document.getElementById('mf-badge').value.trim(),
+                visible: document.getElementById('mf-vis').checked,
+                newTab: document.getElementById('mf-tab').checked
+            };
+            if (target === 'submenu') {
+                state.data.menus.header[idx].children = state.data.menus.header[idx].children || [];
+                if (subIdx !== null) state.data.menus.header[idx].children[subIdx] = item;
+                else state.data.menus.header[idx].children.push(item);
+            } else {
+                if (target === 'header') item.children = existing?.children || [];
+                if (idx !== null) state.data.menus[target][idx] = item;
+                else state.data.menus[target].push(item);
+            }
+            closeModal();
+            await persist('Menu updated!');
+            renderContent();
+        };
+    }
+
+    // 5. HOMEPAGE & HERO
+    function renderHomepageTab() {
+        const { escapeHtml } = Store;
+        const h = state.data.hero || {};
+        return `
+            <form id="homepage-form" class="admin-card bg-white rounded-2xl border border-slate-200 p-6 space-y-5 max-w-4xl">
+                <h3 class="font-extrabold text-base border-b border-slate-100 pb-3">Hero Section & Homepage Layout</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                    <div class="md:col-span-2">
+                        <label class="block text-xs font-bold uppercase mb-1">Top Badge</label>
+                        <input type="text" id="hf-badge" value="${escapeHtml(h.badge)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase mb-1">Headline Prefix</label>
+                        <input type="text" id="hf-pre" value="${escapeHtml(h.titlePrefix)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase mb-1">Gradient Highlight</label>
+                        <input type="text" id="hf-hi" value="${escapeHtml(h.titleHighlight)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block text-xs font-bold uppercase mb-1">Headline Suffix</label>
+                        <input type="text" id="hf-suf" value="${escapeHtml(h.titleSuffix)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block text-xs font-bold uppercase mb-1">Subtitle</label>
+                        <textarea id="hf-sub" rows="2" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">${escapeHtml(h.subtitle)}</textarea>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase mb-1">Primary CTA Label</label>
+                        <input type="text" id="hf-cta1" value="${escapeHtml(h.primaryBtnText)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase mb-1">Secondary CTA Label</label>
+                        <input type="text" id="hf-cta2" value="${escapeHtml(h.secondaryBtnText)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block text-xs font-bold uppercase mb-1">Trust Badges (comma-separated)</label>
+                        <input type="text" id="hf-trust" value="${escapeHtml((h.trustBadges || []).join(', '))}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                    </div>
+                    <div class="md:col-span-2 flex flex-wrap gap-6 pt-2">
+                        <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="hf-showcats" ${h.showCategories !== false ? 'checked' : ''}> Show Browse by Category</label>
+                        <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="hf-showlatest" ${h.showLatestReleases !== false ? 'checked' : ''}> Show Latest Releases</label>
+                        <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="hf-showhow" ${h.showHowItWorks !== false ? 'checked' : ''}> Show How Dev-Box Works</label>
+                    </div>
+                </div>
+                <div class="pt-2">
+                    <button type="submit" class="px-6 py-3 rounded-xl bg-indigo-600 text-white font-bold text-sm hover:bg-indigo-700">Save Homepage Layout</button>
+                </div>
+            </form>
+        `;
+    }
+
+    function bindHomepageForm() {
+        const form = document.getElementById('homepage-form');
+        if (!form) return;
+        form.onsubmit = async function (e) {
+            e.preventDefault();
+            const h = state.data.hero;
+            h.badge = document.getElementById('hf-badge').value.trim();
+            h.titlePrefix = document.getElementById('hf-pre').value.trim();
+            h.titleHighlight = document.getElementById('hf-hi').value.trim();
+            h.titleSuffix = document.getElementById('hf-suf').value.trim();
+            h.subtitle = document.getElementById('hf-sub').value.trim();
+            h.primaryBtnText = document.getElementById('hf-cta1').value.trim();
+            h.secondaryBtnText = document.getElementById('hf-cta2').value.trim();
+            h.trustBadges = document.getElementById('hf-trust').value.split(',').map(x => x.trim()).filter(Boolean);
+            h.showCategories = document.getElementById('hf-showcats').checked;
+            h.showLatestReleases = document.getElementById('hf-showlatest').checked;
+            h.showHowItWorks = document.getElementById('hf-showhow').checked;
+            await persist('Homepage layout saved!');
+        };
+    }
+
+    // 6. REQUESTS MODERATION
+    function renderRequestsTab() {
+        const { escapeHtml } = Store;
+        const reqs = (state.data.requests || []).filter(r => state.reqFilter === 'all' || (r.status || '').toLowerCase() === state.reqFilter);
+        return `
+            <div class="space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex flex-wrap gap-2">
+                        ${['all', 'pending', 'in progress', 'completed', 'rejected'].map(st => `
+                            <button type="button" onclick="window.DevBoxAdmin.setReqFilter('${st}')"
+                                class="px-3.5 py-1.5 rounded-xl text-xs font-bold capitalize ${state.reqFilter === st ? 'bg-indigo-600 text-white' : 'admin-card bg-white border border-slate-200'}">${st}</button>
+                        `).join('')}
+                    </div>
+                </div>
+                <div class="space-y-3">
+                    ${reqs.map(r => `
+                        <div class="admin-card bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+                            <div class="flex flex-col md:flex-row md:items-center justify-between gap-2">
+                                <div>
+                                    <h4 class="font-extrabold text-base">${escapeHtml(r.title)}</h4>
+                                    <p class="text-xs admin-muted text-slate-400">By <strong>${escapeHtml(r.author)}</strong> • ${escapeHtml(r.date)} • <strong>${r.votes || 0} votes</strong></p>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <select onchange="window.DevBoxAdmin.updateRequestStatus(${r.id}, this.value)" class="px-3 py-1.5 rounded-xl border border-slate-200 admin-input text-xs font-bold">
+                                        ${['pending', 'in progress', 'completed', 'rejected'].map(opt => `<option value="${opt}" ${(r.status || '').toLowerCase() === opt ? 'selected' : ''}>${opt}</option>`).join('')}
+                                    </select>
+                                    <button type="button" onclick="window.DevBoxAdmin.deleteRequest(${r.id})" class="p-2 text-slate-400 hover:text-red-600"><i class="fa-solid fa-trash"></i></button>
+                                </div>
+                            </div>
+                            <p class="text-sm admin-muted text-slate-600">${escapeHtml(r.description)}</p>
+                            <div class="flex gap-2">
+                                <input type="text" id="req-note-${r.id}" value="${escapeHtml(r.admin_note || '')}" placeholder="Add official developer note..."
+                                    class="flex-1 px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">
+                                <button type="button" onclick="window.DevBoxAdmin.saveRequestNote(${r.id})" class="px-3.5 py-2 rounded-xl bg-indigo-50 text-indigo-600 text-xs font-bold hover:bg-indigo-100">Save Note</button>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>
+        `;
+    }
+
+    // 7. PAGES EDITOR
+    function renderPagesTab() {
+        const { escapeHtml } = Store;
+        const pages = state.data.pages || {};
+        const slugs = Object.keys(pages);
+        const cur = pages[state.selectedPageSlug] || pages[slugs[0]];
+        return `
+            <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+                <div class="admin-card bg-white rounded-2xl border border-slate-200 p-4 space-y-2 h-fit">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold uppercase admin-muted text-slate-400">Static Pages</span>
+                        <button type="button" onclick="window.DevBoxAdmin.createNewPage()" class="text-xs font-bold text-indigo-600">+ New</button>
+                    </div>
+                    ${slugs.map(sl => `
+                        <button type="button" onclick="window.DevBoxAdmin.selectPage('${escapeHtml(sl)}')"
+                            class="w-full text-left px-3 py-2 rounded-xl text-sm font-semibold ${cur?.slug === sl ? 'bg-indigo-600 text-white' : 'hover:bg-slate-100 admin-surface'}">
+                            ${escapeHtml(pages[sl].title)}
+                        </button>
+                    `).join('')}
+                </div>
+                <form id="page-editor-form" class="lg:col-span-3 admin-card bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold uppercase mb-1">Page Title</label>
+                            <input type="text" id="pf-title" value="${escapeHtml(cur?.title || '')}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input text-sm outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase mb-1">URL Slug</label>
+                            <input type="text" id="pf-slug" readonly value="${escapeHtml(cur?.slug || '')}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input text-sm opacity-70">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase mb-1">HTML Content</label>
+                        <textarea id="pf-content" rows="12" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input text-xs font-mono outline-none">${escapeHtml(cur?.content || '')}</textarea>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <a href="page.html?slug=${encodeURIComponent(cur?.slug || '')}" target="_blank" class="text-xs font-bold text-indigo-600 hover:underline">Preview Page <i class="fa-solid fa-arrow-up-right-from-square ml-1"></i></a>
+                        <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-bold">Save Page</button>
+                    </div>
+                </form>
+            </div>
+        `;
+    }
+
+    function bindPageForm() {
+        const form = document.getElementById('page-editor-form');
+        if (!form) return;
+        form.onsubmit = async function (e) {
+            e.preventDefault();
+            const slug = document.getElementById('pf-slug').value;
+            state.data.pages[slug] = {
+                slug,
+                title: document.getElementById('pf-title').value.trim(),
+                content: document.getElementById('pf-content').value,
+                updated_at: Store.formatDate(new Date())
+            };
+            await persist('Page saved!');
+        };
+    }
+
+    // 8. USERS, LOGS & CHAT
+    function renderUsersTab() {
+        const { escapeHtml } = Store;
+        const sub = state.userSubTab;
+        let body = '';
+        if (sub === 'users') {
+            body = `
+                <div class="admin-card bg-white rounded-2xl border border-slate-200 overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-50 admin-surface text-xs uppercase text-slate-500 border-b border-slate-200">
+                            <tr><th class="px-4 py-3">User</th><th class="px-4 py-3">Email</th><th class="px-4 py-3">Role</th><th class="px-4 py-3">Joined</th></tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            ${(state.data.users || []).map(u => `
+                                <tr>
+                                    <td class="px-4 py-3 font-bold">${escapeHtml(u.username)}</td>
+                                    <td class="px-4 py-3 admin-muted text-slate-500">${escapeHtml(u.email)}</td>
+                                    <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-md text-xs font-bold uppercase ${u.role === 'admin' ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-600'}">${escapeHtml(u.role)}</span></td>
+                                    <td class="px-4 py-3 text-xs admin-muted text-slate-500">${escapeHtml(u.joined || '')}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        } else if (sub === 'logs') {
+            body = `
+                <div class="admin-card bg-white rounded-2xl border border-slate-200 overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-50 admin-surface text-xs uppercase text-slate-500 border-b border-slate-200">
+                            <tr><th class="px-4 py-3">User</th><th class="px-4 py-3">Script</th><th class="px-4 py-3">Method</th><th class="px-4 py-3">Amount</th><th class="px-4 py-3">Date</th></tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            ${(state.data.unlockLogs || []).map(l => `
+                                <tr>
+                                    <td class="px-4 py-3 font-bold">${escapeHtml(l.username)}</td>
+                                    <td class="px-4 py-3 max-w-xs truncate">${escapeHtml(l.scriptTitle)}</td>
+                                    <td class="px-4 py-3 text-xs font-semibold">${escapeHtml(l.method)}</td>
+                                    <td class="px-4 py-3 font-bold text-emerald-600">$${Number(l.amount || 0).toFixed(2)}</td>
+                                    <td class="px-4 py-3 text-xs admin-muted text-slate-500">${escapeHtml(l.date)}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        } else {
+            const msgs = state.data.chatMessages || [];
+            body = `
+                <div class="admin-card bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+                    <div class="max-h-80 overflow-y-auto space-y-3">
+                        ${msgs.map(m => `
+                            <div class="p-3 rounded-xl ${m.role === 'admin' ? 'bg-indigo-50 text-indigo-900 ml-8' : 'bg-slate-100 admin-surface mr-8'} text-sm">
+                                <p class="text-[11px] font-bold mb-0.5">${escapeHtml(m.sender)} • ${escapeHtml(m.time || '')}</p>
+                                <p>${escapeHtml(m.text)}</p>
+                            </div>
+                        `).join('')}
+                    </div>
+                    <div class="flex gap-2">
+                        <input type="text" id="admin-chat-reply" placeholder="Reply to support chat..." class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input text-sm outline-none">
+                        <button type="button" onclick="window.DevBoxAdmin.sendChatReply()" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-bold">Reply</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        return `
+            <div class="space-y-4">
+                <div class="flex gap-2 bg-slate-200/70 admin-surface p-1 rounded-2xl w-fit">
+                    <button type="button" onclick="window.DevBoxAdmin.setUserSubTab('users')" class="px-4 py-2 rounded-xl text-xs font-bold ${sub === 'users' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600'}">Users</button>
+                    <button type="button" onclick="window.DevBoxAdmin.setUserSubTab('logs')" class="px-4 py-2 rounded-xl text-xs font-bold ${sub === 'logs' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600'}">Unlock Logs</button>
+                    <button type="button" onclick="window.DevBoxAdmin.setUserSubTab('chat')" class="px-4 py-2 rounded-xl text-xs font-bold ${sub === 'chat' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600'}">Chat Inbox</button>
+                </div>
+                ${body}
+            </div>
+        `;
+    }
+
+    // 9. SETTINGS & HYBRID GITHUB SYNC
+    function renderSettingsTab() {
+        const { escapeHtml } = Store;
+        const b = state.data.branding || {};
+        const adm = state.data.adminConfig || {};
+        const gh = adm.github || {};
+        const token = Store.getGitHubToken();
+
+        return `
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- GitHub Live Sync -->
+                <div class="admin-card bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+                    <div class="flex items-center gap-3 border-b border-slate-100 pb-3">
+                        <div class="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center text-lg"><i class="fa-brands fa-github"></i></div>
+                        <div>
+                            <h3 class="font-extrabold text-base">Hybrid GitHub Repository Sync</h3>
+                            <p class="text-xs admin-muted text-slate-500">Commit <code class="font-mono">data/site-data.json</code> straight to GitHub Pages</p>
+                        </div>
+                    </div>
+                    <form id="github-sync-form" class="space-y-3 text-sm">
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-bold uppercase mb-1">GitHub Username / Org</label>
+                                <input type="text" id="gh-owner" value="${escapeHtml(gh.owner || '')}" placeholder="e.g. yourname" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold uppercase mb-1">Repository Name</label>
+                                <input type="text" id="gh-repo" value="${escapeHtml(gh.repo || '')}" placeholder="e.g. dev-box" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold uppercase mb-1">Branch</label>
+                                <input type="text" id="gh-branch" value="${escapeHtml(gh.branch || 'main')}" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold uppercase mb-1">Data File Path</label>
+                                <input type="text" id="gh-path" value="${escapeHtml(gh.filePath || 'data/site-data.json')}" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase mb-1">GitHub Personal Access Token (stored locally only)</label>
+                            <input type="password" id="gh-token" value="${escapeHtml(token)}" placeholder="ghp_xxxxxxxxxxxx" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none">
+                        </div>
+                        <div id="gh-sync-status" class="hidden p-3 rounded-xl text-xs font-semibold"></div>
+                        <div class="flex flex-wrap gap-2 pt-1">
+                            <button type="submit" class="px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 flex items-center gap-1.5">
+                                <i class="fa-solid fa-cloud-arrow-up"></i> Push & Publish to GitHub
+                            </button>
+                            <button type="button" onclick="window.DevBoxAdmin.exportJson()" class="px-4 py-2.5 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-bold hover:bg-indigo-100">
+                                <i class="fa-solid fa-download mr-1"></i> Export JSON
+                            </button>
+                            <label class="px-4 py-2.5 rounded-xl bg-slate-100 admin-surface text-xs font-bold cursor-pointer">
+                                <i class="fa-solid fa-upload mr-1"></i> Import JSON
+                                <input type="file" accept=".json,application/json" class="hidden" onchange="window.DevBoxAdmin.importJson(this)">
+                            </label>
+                            <button type="button" onclick="window.DevBoxAdmin.resetFactory()" class="px-4 py-2.5 rounded-xl bg-red-50 text-red-600 text-xs font-bold hover:bg-red-100">
+                                Reset Local Edits
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Branding & Security -->
+                <form id="branding-form" class="admin-card bg-white rounded-2xl border border-slate-200 p-6 space-y-3 text-sm">
+                    <h3 class="font-extrabold text-base border-b border-slate-100 pb-3">Site Branding & Admin Security</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold uppercase mb-1">Site Name</label>
+                            <input type="text" id="bf-name" value="${escapeHtml(b.siteName || 'Dev-Box')}" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase mb-1">Tagline</label>
+                            <input type="text" id="bf-tag" value="${escapeHtml(b.tagline || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase mb-1">Logo URL</label>
+                            <input type="text" id="bf-logo" value="${escapeHtml(b.logoUrl || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase mb-1">Telegram URL</label>
+                            <input type="text" id="bf-tg" value="${escapeHtml(b.telegramUrl || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase mb-1">YouTube URL</label>
+                            <input type="text" id="bf-yt" value="${escapeHtml(b.youtubeUrl || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase mb-1">Copyright</label>
+                            <input type="text" id="bf-copy" value="${escapeHtml(b.copyright || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-bold uppercase mb-1">Footer Bio</label>
+                            <textarea id="bf-bio" rows="2" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none">${escapeHtml(b.footerBio || '')}</textarea>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase mb-1">Admin Email</label>
+                            <input type="email" id="bf-admemail" value="${escapeHtml(adm.adminEmail || 'admin@dev-box.com')}" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase mb-1">Admin Password</label>
+                            <input type="text" id="bf-admpass" value="${escapeHtml(adm.adminPassword || 'admin123')}" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none">
+                        </div>
+                    </div>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700">Save Branding & Security</button>
+                </form>
+            </div>
+        `;
+    }
+
+    function bindSettingsForms() {
+        const ghForm = document.getElementById('github-sync-form');
+        if (ghForm) {
+            ghForm.onsubmit = async function (e) {
+                e.preventDefault();
+                const owner = document.getElementById('gh-owner').value.trim();
+                const repo = document.getElementById('gh-repo').value.trim();
+                const branch = document.getElementById('gh-branch').value.trim() || 'main';
+                const filePath = document.getElementById('gh-path').value.trim() || 'data/site-data.json';
+                const token = document.getElementById('gh-token').value.trim();
+                const statusEl = document.getElementById('gh-sync-status');
+
+                state.data.adminConfig = state.data.adminConfig || {};
+                state.data.adminConfig.github = { owner, repo, branch, filePath };
+                Store.setGitHubToken(token);
+                await Store.saveData(state.data);
+
+                statusEl.className = 'p-3 rounded-xl text-xs font-semibold bg-indigo-50 text-indigo-700';
+                statusEl.textContent = 'Publishing site-data.json to GitHub...';
+                statusEl.classList.remove('hidden');
+
+                try {
+                    await Store.pushToGitHub({ token, owner, repo, branch, filePath, data: state.data });
+                    statusEl.className = 'p-3 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700';
+                    statusEl.textContent = `Published to ${owner}/${repo}@${branch}! GitHub Pages will update shortly.`;
+                    updateHybridPill();
+                    toast('Published to GitHub!');
+                } catch (err) {
+                    statusEl.className = 'p-3 rounded-xl text-xs font-semibold bg-red-50 text-red-700';
+                    statusEl.textContent = err.message;
+                }
+            };
+        }
+
+        const bForm = document.getElementById('branding-form');
+        if (bForm) {
+            bForm.onsubmit = async function (e) {
+                e.preventDefault();
+                state.data.branding.siteName = document.getElementById('bf-name').value.trim();
+                state.data.branding.tagline = document.getElementById('bf-tag').value.trim();
+                state.data.branding.logoUrl = document.getElementById('bf-logo').value.trim();
+                state.data.branding.telegramUrl = document.getElementById('bf-tg').value.trim();
+                state.data.branding.youtubeUrl = document.getElementById('bf-yt').value.trim();
+                state.data.branding.copyright = document.getElementById('bf-copy').value.trim();
+                state.data.branding.footerBio = document.getElementById('bf-bio').value.trim();
+                state.data.adminConfig.adminEmail = document.getElementById('bf-admemail').value.trim();
+                state.data.adminConfig.adminPassword = document.getElementById('bf-admpass').value;
+                document.getElementById('sidebar-brand-name').textContent = state.data.branding.siteName;
+                await persist('Branding & settings saved!');
+            };
+        }
+    }
+
+    // Boot
+    async function init() {
+        applyTheme();
+        await Store.checkHybridServer();
+        state.data = await Store.loadData();
+        updateHybridPill();
+
+        const isAuthed = sessionStorage.getItem(ADMIN_SESSION_KEY) === 'true' || Store.getCurrentUser()?.role === 'admin';
+        if (!isAuthed) {
+            document.getElementById('admin-login-gate').classList.remove('hidden');
+            document.getElementById('demo-admin-btn').onclick = () => {
+                document.getElementById('adm-email').value = state.data.adminConfig?.adminEmail || 'admin@dev-box.com';
+                document.getElementById('adm-pass').value = state.data.adminConfig?.adminPassword || 'admin123';
+            };
+            document.getElementById('admin-login-form').onsubmit = (e) => {
+                e.preventDefault();
+                const em = document.getElementById('adm-email').value.trim().toLowerCase();
+                const pw = document.getElementById('adm-pass').value;
+                const cfg = state.data.adminConfig || {};
+                if ((em === (cfg.adminEmail || 'admin@dev-box.com').toLowerCase() || em === 'admin') && pw === (cfg.adminPassword || 'admin123')) {
+                    sessionStorage.setItem(ADMIN_SESSION_KEY, 'true');
+                    document.getElementById('admin-login-gate').classList.add('hidden');
+                    document.getElementById('admin-shell').classList.remove('hidden');
+                    document.getElementById('sidebar-brand-name').textContent = state.data.branding?.siteName || 'Dev-Box';
+                    renderNav();
+                    renderContent();
+                } else {
+                    const err = document.getElementById('admin-auth-err');
+                    err.textContent = 'Invalid admin email or password.';
+                    err.classList.remove('hidden');
+                }
+            };
+            return;
+        }
+
+        document.getElementById('admin-shell').classList.remove('hidden');
+        document.getElementById('sidebar-brand-name').textContent = state.data.branding?.siteName || 'Dev-Box';
+        renderNav();
+        renderContent();
+    }
+
+    window.DevBoxAdmin = {
+        switchTab,
+        toggleSidebar,
+        toggleTheme,
+        closeModal,
+        openScriptModal,
+        handleImageUpload,
+        openCategoryModal,
+        openMenuModal,
+        onScriptSearch: (v) => { state.scriptSearch = v; state.scriptPage = 1; renderContent(); },
+        onScriptCat: (v) => { state.scriptCat = v; state.scriptPage = 1; renderContent(); },
+        onScriptStatus: (v) => { state.scriptStatus = v; state.scriptPage = 1; renderContent(); },
+        setScriptPage: (p) => { state.scriptPage = p; renderContent(); },
+        toggleScriptFlag: async (id, key) => {
+            const s = state.data.scripts.find(x => x.id === id);
+            if (s) { s[key] = !s[key]; await persist('Updated!'); renderContent(); }
+        },
+        toggleScriptStatus: async (id) => {
+            const s = state.data.scripts.find(x => x.id === id);
+            if (s) { s.status = s.status === 'draft' ? 'published' : 'draft'; await persist('Status updated!'); renderContent(); }
+        },
+        deleteScript: async (id) => {
+            if (!confirm('Delete this script?')) return;
+            state.data.scripts = state.data.scripts.filter(x => x.id !== id);
+            await persist('Script deleted!');
+            renderContent();
+        },
+        deleteCategory: async (idx) => {
+            if (!confirm('Delete this category?')) return;
+            state.data.categories.splice(idx, 1);
+            await persist('Category deleted!');
+            renderContent();
+        },
+        setMenuSubTab: (t) => { state.menuSubTab = t; renderContent(); },
+        moveMenu: async (key, idx, dir) => {
+            const arr = state.data.menus[key];
+            const n = idx + dir;
+            if (n < 0 || n >= arr.length) return;
+            [arr[idx], arr[n]] = [arr[n], arr[idx]];
+            await persist('Menu reordered!');
+            renderContent();
+        },
+        deleteMenu: async (key, idx) => {
+            state.data.menus[key].splice(idx, 1);
+            await persist('Menu item removed!');
+            renderContent();
+        },
+        moveSubMenu: async (pIdx, cIdx, dir) => {
+            const arr = state.data.menus.header[pIdx].children;
+            const n = cIdx + dir;
+            if (n < 0 || n >= arr.length) return;
+            [arr[cIdx], arr[n]] = [arr[n], arr[cIdx]];
+            await persist('Sub-menu reordered!');
+            renderContent();
+        },
+        deleteSubMenu: async (pIdx, cIdx) => {
+            state.data.menus.header[pIdx].children.splice(cIdx, 1);
+            await persist('Sub-menu removed!');
+            renderContent();
+        },
+        syncBrowseSubmenu: async () => {
+            const browse = state.data.menus.header.find(m => m.id === 'menu-browse' || m.label.toLowerCase() === 'browse');
+            if (!browse) return;
+            const sub = [
+                { id: 'sub-all', label: 'All Scripts', url: 'scripts.html', icon: 'fa-solid fa-layer-group', badge: String(state.data.scripts.length), visible: true },
+                { id: 'sub-free', label: 'Free via Task', url: 'scripts.html?filter=free', icon: 'fa-solid fa-gift', badge: 'FREE', visible: true }
+            ];
+            state.data.categories.forEach(c => {
+                const cnt = state.data.scripts.filter(s => s.category === c.slug).length;
+                sub.push({ id: `sub-${c.slug}`, label: c.name, url: `scripts.html?category=${c.slug}`, icon: c.icon, badge: String(cnt), visible: true });
+            });
+            browse.children = sub;
+            await persist('Browse sub-menus synced from categories!');
+            renderContent();
+        },
+        setReqFilter: (f) => { state.reqFilter = f; renderContent(); },
+        updateRequestStatus: async (id, status) => {
+            const r = state.data.requests.find(x => x.id === id);
+            if (r) { r.status = status; await persist('Request status updated!'); renderContent(); }
+        },
+        saveRequestNote: async (id) => {
+            const r = state.data.requests.find(x => x.id === id);
+            const inp = document.getElementById(`req-note-${id}`);
+            if (r && inp) { r.admin_note = inp.value.trim(); await persist('Developer note saved!'); }
+        },
+        deleteRequest: async (id) => {
+            state.data.requests = state.data.requests.filter(x => x.id !== id);
+            await persist('Request deleted!');
+            renderContent();
+        },
+        selectPage: (sl) => { state.selectedPageSlug = sl; renderContent(); },
+        createNewPage: async () => {
+            const title = prompt('New Page Title (e.g. Refund Policy):');
+            if (!title) return;
+            const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+            state.data.pages[slug] = { slug, title, content: `<h2>${title}</h2><p>Edit this page content in Admin Panel.</p>`, updated_at: Store.formatDate(new Date()) };
+            state.selectedPageSlug = slug;
+            await persist('New page created!');
+            renderContent();
+        },
+        setUserSubTab: (t) => { state.userSubTab = t; renderContent(); },
+        sendChatReply: async () => {
+            const inp = document.getElementById('admin-chat-reply');
+            const text = inp?.value.trim();
+            if (!text) return;
+            state.data.chatMessages = state.data.chatMessages || [];
+            state.data.chatMessages.push({
+                id: Date.now(),
+                sender: 'Dev-Box Support',
+                role: 'admin',
+                text,
+                time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            });
+            await persist('Reply sent!');
+            renderContent();
+        },
+        exportJson: () => {
+            const blob = new Blob([JSON.stringify(state.data, null, 2)], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'site-data.json';
+            a.click();
+            toast('Exported site-data.json!');
+        },
+        importJson: (input) => {
+            const file = input.files && input.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async (ev) => {
+                try {
+                    const parsed = JSON.parse(ev.target.result);
+                    state.data = parsed;
+                    await persist('Imported JSON data!');
+                    renderContent();
+                } catch {
+                    toast('Invalid JSON file!');
+                }
+            };
+            reader.readAsText(file);
+        },
+        resetFactory: async () => {
+            if (!confirm('Discard local browser edits and reload original data/site-data.json?')) return;
+            state.data = await Store.resetToDefault();
+            updateHybridPill();
+            toast('Reset to cloned default!');
+            renderContent();
+        },
+        adminLogout: () => {
+            sessionStorage.removeItem(ADMIN_SESSION_KEY);
+            Store.logout();
+            window.location.reload();
+        }
+    };
+
+    init();
+})(window);

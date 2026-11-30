@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Request a Project — Dev-Box</title>
+    <meta name="theme-color" content="#6366f1">
+    <link rel="icon" href="assets/uploads/branding/23b3304e2e29071cf315ef9d56c69f7b.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body class="min-h-full bg-slate-50 text-slate-800 font-sans flex flex-col">
+
+    <header id="site-header"></header>
+
+    <main class="flex-1 w-full max-w-7xl mx-auto md:px-6 pb-28 md:pb-10 relative z-0">
+        <div class="px-4 md:px-0 pt-6 max-w-5xl mx-auto pb-10">
+            <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+                <div>
+                    <h1 class="text-2xl font-extrabold text-slate-900 flex items-center gap-2">
+                        <i class="fa-solid fa-lightbulb text-yellow-500"></i> Request a Project
+                    </h1>
+                    <p class="text-sm text-slate-500 mt-1">What should the developer build next? Share your idea below.</p>
+                </div>
+            </div>
+
+            <!-- Submit Request Area -->
+            <div id="submit"></div>
+
+            <!-- Filters and Sorting -->
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
+                <h2 class="text-lg font-bold text-slate-800">Community Requests</h2>
+                <div class="flex bg-slate-100 p-1 rounded-xl" id="filter-buttons">
+                    <button data-sort="popular" class="sort-btn px-4 py-1.5 text-xs font-bold rounded-lg transition bg-white text-indigo-600 shadow-sm">Popular</button>
+                    <button data-sort="newest" class="sort-btn px-4 py-1.5 text-xs font-bold rounded-lg transition text-slate-500 hover:text-slate-800">Newest</button>
+                    <button data-sort="oldest" class="sort-btn px-4 py-1.5 text-xs font-bold rounded-lg transition text-slate-500 hover:text-slate-800">Oldest</button>
+                </div>
+            </div>
+
+            <div id="requests-container" class="space-y-4"></div>
+            <div id="requests-pagination" class="mt-8"></div>
+        </div>
+    </main>
+
+    <div id="site-footer"></div>
+
+    <script src="assets/js/store.js"></script>
+    <script src="assets/js/layout.js"></script>
+    <script>
+        (async function () {
+            await window.DevBoxStore.checkHybridServer();
+            const data = await window.DevBoxStore.loadData();
+            const { escapeHtml, getCurrentUser, getVotedRequests, toggleVote, saveData } = window.DevBoxStore;
+
+            document.title = `Request a Project — ${data.branding.siteName}`;
+            window.DevBoxLayout.renderHeader(data);
+            window.DevBoxLayout.renderFooter(data);
+
+            const params = new URLSearchParams(window.location.search);
+            let currentSort = params.get('sort') || 'popular';
+            let currentPage = 1;
+            const perPage = 10;
+
+            function renderSubmitBox() {
+                const user = getCurrentUser();
+                const box = document.getElementById('submit');
+                if (user) {
+                    box.innerHTML = `
+                        <form id="new-request-form" class="bg-white border border-slate-200 rounded-3xl p-6 md:p-8 mb-10 shadow-sm space-y-4">
+                            <h2 class="text-lg font-bold text-slate-800">Submit Your Project Idea</h2>
+                            <div>
+                                <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Project Title</label>
+                                <input type="text" id="req-title" required placeholder="e.g. Multi-Vendor Digital Marketplace Script"
+                                    class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Description & Features</label>
+                                <textarea id="req-desc" rows="3" required placeholder="Describe what features, payment gateways, or stack you need..."
+                                    class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm"></textarea>
+                            </div>
+                            <button type="submit" class="px-6 py-3 bg-indigo-600 text-white text-sm font-bold rounded-xl hover:bg-indigo-700 transition shadow-lg shadow-indigo-500/30">
+                                <i class="fa-solid fa-paper-plane mr-2"></i> Submit Request
+                            </button>
+                        </form>
+                    `;
+                    document.getElementById('new-request-form').addEventListener('submit', async function (e) {
+                        e.preventDefault();
+                        const title = document.getElementById('req-title').value.trim();
+                        const desc = document.getElementById('req-desc').value.trim();
+                        if (!title || !desc) return;
+                        data.requests = data.requests || [];
+                        data.requests.unshift({
+                            id: Date.now(),
+                            votes: 1,
+                            status: 'pending',
+                            author: user.username,
+                            date: window.DevBoxStore.formatDate(new Date()),
+                            title,
+                            description: desc,
+                            admin_note: ''
+                        });
+                        await saveData(data);
+                        document.getElementById('req-title').value = '';
+                        document.getElementById('req-desc').value = '';
+                        window.showToast('Project request submitted!');
+                        renderRequests();
+                    });
+                } else {
+                    box.innerHTML = `
+                        <div class="bg-indigo-50 border border-indigo-100 rounded-3xl p-8 mb-10 text-center shadow-sm">
+                            <div class="w-16 h-16 bg-white rounded-full flex items-center justify-center mx-auto mb-4 shadow-sm text-indigo-600 text-2xl">
+                                <i class="fa-solid fa-lock"></i>
+                            </div>
+                            <h2 class="text-lg font-bold text-slate-800 mb-2">Login to Submit a Request</h2>
+                            <p class="text-sm text-slate-500 max-w-md mx-auto mb-6">You can browse the community requests below. To submit your own idea or upvote existing ones, please log in to your account.</p>
+                            <a href="login.html" class="inline-block px-8 py-3 bg-indigo-600 text-white text-sm font-bold rounded-xl hover:bg-indigo-700 transition shadow-lg shadow-indigo-500/30">
+                                Log In Now
+                            </a>
+                        </div>
+                    `;
+                }
+            }
+
+            function statusBadgeClass(status) {
+                const s = (status || '').toLowerCase();
+                if (s === 'completed') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+                if (s === 'in progress') return 'bg-blue-50 text-blue-700 border-blue-200';
+                if (s === 'rejected') return 'bg-red-50 text-red-700 border-red-200';
+                return 'bg-amber-50 text-amber-700 border-amber-200';
+            }
+
+            function renderRequests() {
+                const voted = getVotedRequests();
+                const list = [...(data.requests || [])];
+                if (currentSort === 'popular') list.sort((a, b) => (b.votes || 0) - (a.votes || 0));
+                else if (currentSort === 'newest') list.sort((a, b) => new Date(b.date) - new Date(a.date));
+                else if (currentSort === 'oldest') list.sort((a, b) => new Date(a.date) - new Date(b.date));
+
+                const totalPages = Math.max(1, Math.ceil(list.length / perPage));
+                if (currentPage > totalPages) currentPage = totalPages;
+                const items = list.slice((currentPage - 1) * perPage, currentPage * perPage);
+
+                document.getElementById('requests-container').innerHTML = items.map(r => {
+                    const isVoted = voted.includes(Number(r.id));
+                    return `
+                        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col md:flex-row gap-5 items-start relative overflow-hidden">
+                            <div class="w-full md:w-24 flex-shrink-0 flex flex-row md:flex-col items-center md:border-r border-slate-100 pr-0 md:pr-4 mr-0 md:mr-2 pb-3 md:pb-0 border-b md:border-b-0">
+                                <button type="button" data-vote-id="${r.id}" class="vote-btn w-full py-2 md:py-3 rounded-xl border-2 flex flex-col items-center justify-center gap-1 transition ${isVoted ? 'bg-indigo-50 border-indigo-500 text-indigo-600' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-400 hover:text-indigo-600'}">
+                                    <i class="fa-solid fa-arrow-up text-xl"></i>
+                                    <span class="text-lg font-extrabold">${r.votes || 0}</span>
+                                </button>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <div class="flex flex-wrap items-center gap-2 mb-2">
+                                    <span class="text-[10px] px-2.5 py-1 rounded-md font-bold uppercase tracking-wider border ${statusBadgeClass(r.status)}">
+                                        ${escapeHtml(r.status || 'pending')}
+                                    </span>
+                                    <span class="text-xs text-slate-400">Requested by <strong>${escapeHtml(r.author)}</strong> on ${escapeHtml(r.date)}</span>
+                                </div>
+                                <h3 class="text-lg font-bold text-slate-900 mb-2 leading-tight">${escapeHtml(r.title)}</h3>
+                                <p class="text-sm text-slate-600 leading-relaxed whitespace-pre-line">${escapeHtml(r.description)}</p>
+                                ${r.admin_note ? `
+                                    <div class="mt-3 p-3 rounded-xl bg-indigo-50 border border-indigo-100 text-xs text-indigo-800">
+                                        <strong><i class="fa-solid fa-shield-halved mr-1"></i> Developer Note:</strong> ${escapeHtml(r.admin_note)}
+                                    </div>
+                                ` : ''}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                document.querySelectorAll('.vote-btn').forEach(btn => {
+                    btn.addEventListener('click', function () {
+                        const id = this.getAttribute('data-vote-id');
+                        const res = toggleVote(id, data);
+                        window.showToast(res.voted ? 'Upvoted request!' : 'Vote removed');
+                        renderRequests();
+                    });
+                });
+
+                const pagEl = document.getElementById('requests-pagination');
+                if (totalPages <= 1) { pagEl.innerHTML = ''; return; }
+                let btns = '';
+                for (let i = 1; i <= totalPages; i++) {
+                    btns += `<button type="button" data-page="${i}" class="req-page-btn w-10 h-10 rounded-lg border text-sm font-bold transition ${i === currentPage ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}">${i}</button>`;
+                }
+                pagEl.innerHTML = `<div class="flex justify-center gap-2">${btns}</div>`;
+                pagEl.querySelectorAll('.req-page-btn').forEach(b => {
+                    b.addEventListener('click', () => {
+                        currentPage = parseInt(b.getAttribute('data-page'), 10);
+                        renderRequests();
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                    });
+                });
+            }
+
+            document.querySelectorAll('.sort-btn').forEach(btn => {
+                const s = btn.getAttribute('data-sort');
+                if (s === currentSort) {
+                    document.querySelectorAll('.sort-btn').forEach(x => {
+                        x.classList.remove('bg-white', 'text-indigo-600', 'shadow-sm');
+                        x.classList.add('text-slate-500');
+                    });
+                    btn.classList.add('bg-white', 'text-indigo-600', 'shadow-sm');
+                    btn.classList.remove('text-slate-500');
+                }
+                btn.addEventListener('click', function () {
+                    currentSort = this.getAttribute('data-sort');
+                    currentPage = 1;
+                    document.querySelectorAll('.sort-btn').forEach(x => {
+                        x.classList.remove('bg-white', 'text-indigo-600', 'shadow-sm');
+                        x.classList.add('text-slate-500');
+                    });
+                    this.classList.add('bg-white', 'text-indigo-600', 'shadow-sm');
+                    this.classList.remove('text-slate-500');
+                    renderRequests();
+                });
+            });
+
+            renderSubmitBox();
+            renderRequests();
+        })();
+    </script>
+</body>
+</html>

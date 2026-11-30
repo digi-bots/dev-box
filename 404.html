@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Redirecting — Dev-Box</title>
+    <script>
+        // GitHub Pages Clean-URL Smart Router
+        (function () {
+            var path = window.location.pathname;
+            var parts = path.split('/').filter(Boolean);
+            // Detect repo base if hosted on username.github.io/repo-name/
+            var scriptsIdx = parts.indexOf('scripts');
+            var pageIdx = parts.indexOf('page');
+            var adminIdx = parts.indexOf('admin');
+            var reqIdx = parts.indexOf('requests');
+
+            if (scriptsIdx !== -1) {
+                var base = '/' + parts.slice(0, scriptsIdx).join('/');
+                if (base === '/') base = '';
+                if (parts[scriptsIdx + 1]) {
+                    window.location.replace(base + '/script.html?slug=' + encodeURIComponent(parts[scriptsIdx + 1]));
+                    return;
+                }
+                window.location.replace(base + '/scripts.html' + window.location.search);
+                return;
+            }
+            if (pageIdx !== -1 && parts[pageIdx + 1]) {
+                var pbase = '/' + parts.slice(0, pageIdx).join('/');
+                if (pbase === '/') pbase = '';
+                window.location.replace(pbase + '/page.html?slug=' + encodeURIComponent(parts[pageIdx + 1]));
+                return;
+            }
+            if (adminIdx !== -1) {
+                var abase = '/' + parts.slice(0, adminIdx).join('/');
+                if (abase === '/') abase = '';
+                window.location.replace(abase + '/admin.html');
+                return;
+            }
+            if (reqIdx !== -1) {
+                var rbase = '/' + parts.slice(0, reqIdx).join('/');
+                if (rbase === '/') rbase = '';
+                window.location.replace(rbase + '/requests.html');
+                return;
+            }
+            window.location.replace('./index.html');
+        })();
+    </script>
+</head>
+<body>
+    <p style="font-family:sans-serif;padding:2rem;">Redirecting...</p>
+</body>
+</html>

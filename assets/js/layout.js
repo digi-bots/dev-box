@@ -1,0 +1,435 @@
+/**
+ * Dev-Box Dynamic Layout Renderer (Header, Menus & Submenus, Live Search, Mobile Nav, Footer, Toast)
+ */
+(function (window) {
+    const { escapeHtml, getCurrentUser, logout } = window.DevBoxStore;
+
+    function isActivePath(url) {
+        const path = window.location.pathname.split('/').pop() || 'index.html';
+        const target = (url || '').split('?')[0].split('#')[0];
+        if (target === '' || target === './') return path === 'index.html' || path === '';
+        return path === target;
+    }
+
+    function renderHeader(data, containerId = 'site-header') {
+        const el = document.getElementById(containerId);
+        if (!el) return;
+
+        const branding = data.branding || {};
+        const headerMenus = (data.menus && data.menus.header) || [];
+        const user = getCurrentUser();
+
+        // Update page meta/favicon dynamically
+        if (branding.faviconUrl) {
+            let link = document.querySelector("link[rel='icon']");
+            if (!link) {
+                link = document.createElement('link');
+                link.rel = 'icon';
+                document.head.appendChild(link);
+            }
+            link.href = branding.faviconUrl;
+        }
+
+        // Build Desktop Navigation + Sub-menus
+        const navHtml = headerMenus
+            .filter(m => m.visible !== false)
+            .map(m => {
+                const active = isActivePath(m.url);
+                const children = (m.children || []).filter(c => c.visible !== false);
+                if (children.length > 0) {
+                    const useTwoCol = children.length > 6;
+                    const subItemsHtml = children.map(c => {
+                        const targetAttr = c.newTab ? 'target="_blank" rel="noopener"' : '';
+                        const badgeHtml = c.badge
+                            ? `<span class="ml-auto text-[10px] font-bold px-2 py-0.5 rounded-full ${c.badge === 'FREE' || c.badge === 'Live' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'}">${escapeHtml(c.badge)}</span>`
+                            : '';
+                        return `
+                            <a href="${escapeHtml(c.url)}" ${targetAttr}
+                               class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-indigo-50 hover:text-indigo-600 transition">
+                                <i class="${escapeHtml(c.icon || 'fa-solid fa-folder')} w-4 text-center text-indigo-500"></i>
+                                <span class="truncate">${escapeHtml(c.label)}</span>
+                                ${badgeHtml}
+                            </a>
+                        `;
+                    }).join('');
+
+                    return `
+                        <div class="relative nav-item-group">
+                            <a href="${escapeHtml(m.url)}" ${m.newTab ? 'target="_blank" rel="noopener"' : ''}
+                               class="inline-flex items-center gap-1.5 py-2 ${active ? 'text-indigo-600' : 'text-slate-600 hover:text-slate-900'} transition">
+                                <span>${escapeHtml(m.label)}</span>
+                                <i class="fa-solid fa-chevron-down text-[10px] opacity-60 transition-transform group-hover:rotate-180"></i>
+                            </a>
+                            <div class="nav-dropdown-menu absolute left-0 top-full pt-2 z-[10000] ${useTwoCol ? 'w-[420px]' : 'w-64'}">
+                                <div class="bg-white rounded-2xl shadow-2xl border border-slate-100 p-2.5">
+                                    <div class="grid ${useTwoCol ? 'grid-cols-2' : 'grid-cols-1'} gap-1 max-h-[65vh] overflow-y-auto">
+                                        ${subItemsHtml}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }
+                return `
+                    <a href="${escapeHtml(m.url)}" ${m.newTab ? 'target="_blank" rel="noopener"' : ''}
+                       class="py-2 ${active ? 'text-indigo-600' : 'text-slate-600 hover:text-slate-900'} transition">
+                        ${escapeHtml(m.label)}
+                    </a>
+                `;
+            }).join('');
+
+        // User Actions / Profile Dropdown
+        let userActionsHtml = '';
+        if (user) {
+            const initials = (user.username || 'U').slice(0, 2).toUpperCase();
+            userActionsHtml = `
+                <div class="relative" id="profile-dropdown-container">
+                    <button type="button" onclick="window.DevBoxLayout.toggleProfileDropdown()"
+                        class="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 transition text-sm font-semibold text-slate-700">
+                        <span class="w-7 h-7 rounded-full bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-xs font-bold flex items-center justify-center">${escapeHtml(initials)}</span>
+                        <span class="hidden sm:inline max-w-[100px] truncate">${escapeHtml(user.username)}</span>
+                        <i class="fa-solid fa-chevron-down text-[10px] text-slate-400"></i>
+                    </button>
+                    <div id="profile-dropdown" class="hidden absolute right-0 top-full mt-2 w-56 bg-white rounded-2xl shadow-xl border border-slate-100 p-2 z-[10000]">
+                        <div class="px-3 py-2 border-b border-slate-100 mb-1">
+                            <p class="text-xs font-bold text-slate-800 truncate">${escapeHtml(user.username)}</p>
+                            <p class="text-[11px] text-slate-400 truncate">${escapeHtml(user.email || '')}</p>
+                        </div>
+                        <a href="profile.html" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-slate-600 hover:bg-indigo-50 hover:text-indigo-600 transition">
+                            <i class="fa-solid fa-user w-4 text-center"></i> My Profile
+                        </a>
+                        <a href="chat.html" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-slate-600 hover:bg-indigo-50 hover:text-indigo-600 transition">
+                            <i class="fa-solid fa-comment-dots w-4 text-center"></i> Support Chat
+                        </a>
+                        <a href="admin.html" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-semibold text-indigo-600 hover:bg-indigo-50 transition">
+                            <i class="fa-solid fa-gauge-high w-4 text-center"></i> Admin Panel
+                        </a>
+                        <div class="h-px bg-slate-100 my-1"></div>
+                        <button type="button" onclick="window.DevBoxLayout.handleLogout()"
+                            class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-red-600 hover:bg-red-50 transition text-left">
+                            <i class="fa-solid fa-right-from-bracket w-4 text-center"></i> Log out
+                        </button>
+                    </div>
+                </div>
+            `;
+        } else {
+            userActionsHtml = `
+                <a href="admin.html" title="Admin Panel" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-full border border-slate-200 text-xs font-bold text-slate-600 hover:border-indigo-400 hover:text-indigo-600 transition">
+                    <i class="fa-solid fa-sliders"></i> Admin
+                </a>
+                <a href="login.html" class="hidden md:block text-sm font-semibold text-slate-600 hover:text-indigo-600 transition">Log in</a>
+                <a href="register.html" class="px-4 md:px-5 py-2 md:py-2.5 rounded-full bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-xs md:text-sm font-bold shadow-lg shadow-indigo-500/30 hover:scale-105 transition-transform">Sign Up Free</a>
+            `;
+        }
+
+        // Mobile Drawer Menu (cloned + submenus)
+        const mobileDrawerHtml = headerMenus
+            .filter(m => m.visible !== false)
+            .map((m, idx) => {
+                const children = (m.children || []).filter(c => c.visible !== false);
+                if (children.length > 0) {
+                    const subHtml = children.map(c => `
+                        <a href="${escapeHtml(c.url)}" ${c.newTab ? 'target="_blank" rel="noopener"' : ''}
+                           class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-indigo-50 hover:text-indigo-600">
+                            <i class="${escapeHtml(c.icon || 'fa-solid fa-folder')} w-4 text-center text-indigo-500"></i>
+                            <span>${escapeHtml(c.label)}</span>
+                            ${c.badge ? `<span class="ml-auto text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${escapeHtml(c.badge)}</span>` : ''}
+                        </a>
+                    `).join('');
+                    return `
+                        <div class="border-b border-slate-100 pb-2">
+                            <button type="button" onclick="document.getElementById('mob-sub-${idx}').classList.toggle('hidden')"
+                                class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-bold text-slate-800 hover:bg-slate-50">
+                                <span class="flex items-center gap-2.5">
+                                    <i class="${escapeHtml(m.icon || 'fa-solid fa-circle')} w-4 text-center text-indigo-600"></i>
+                                    ${escapeHtml(m.label)}
+                                </span>
+                                <i class="fa-solid fa-chevron-down text-xs text-slate-400"></i>
+                            </button>
+                            <div id="mob-sub-${idx}" class="hidden pl-4 mt-1 space-y-0.5">
+                                ${subHtml}
+                            </div>
+                        </div>
+                    `;
+                }
+                return `
+                    <a href="${escapeHtml(m.url)}" ${m.newTab ? 'target="_blank" rel="noopener"' : ''}
+                       class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold text-slate-800 hover:bg-slate-50 border-b border-slate-100">
+                        <i class="${escapeHtml(m.icon || 'fa-solid fa-circle')} w-4 text-center text-indigo-600"></i>
+                        ${escapeHtml(m.label)}
+                    </a>
+                `;
+            }).join('');
+
+        el.className = 'sticky top-0 z-[9999] bg-white border-b border-slate-200 shadow-sm isolate';
+        el.innerHTML = `
+            <div class="max-w-7xl mx-auto px-4 md:px-6 h-16 flex items-center justify-between gap-3 md:gap-4">
+                <div class="flex items-center gap-2.5">
+                    <button type="button" onclick="window.DevBoxLayout.toggleMobileDrawer(true)"
+                        class="md:hidden w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center hover:bg-slate-200 transition" aria-label="Open menu">
+                        <i class="fa-solid fa-bars"></i>
+                    </button>
+                    <a href="index.html" class="flex items-center gap-2 text-xl font-extrabold text-indigo-600 flex-shrink-0">
+                        <img src="${escapeHtml(branding.logoUrl || 'assets/uploads/branding/96edb4f3a80fcf7dd101b003d522a4a9.png')}" alt="${escapeHtml(branding.siteName || 'Dev-Box')}" class="h-8 object-contain">
+                    </a>
+                </div>
+
+                <!-- Desktop Navigation & Search -->
+                <div class="hidden md:flex items-center flex-1 max-w-3xl px-4 lg:px-6 gap-6">
+                    <nav class="flex items-center gap-5 text-sm font-semibold text-slate-600 flex-shrink-0">
+                        ${navHtml}
+                    </nav>
+
+                    <div class="relative flex-1 max-w-md">
+                        <div class="flex items-center w-full bg-slate-100 hover:bg-slate-50 border border-slate-200 focus-within:bg-white focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-100 rounded-full transition-all cursor-text overflow-hidden">
+                            <div class="pl-4 pr-2 text-slate-400">
+                                <i class="fa-solid fa-magnifying-glass text-sm"></i>
+                            </div>
+                            <input type="text" id="search-input" autocomplete="off" placeholder="Search scripts..."
+                                class="w-full py-2 pr-4 bg-transparent border-none outline-none focus:ring-0 text-sm text-slate-700">
+                        </div>
+                        <div id="search-results" class="absolute top-full left-0 right-0 mt-2 bg-white rounded-2xl shadow-xl border border-slate-100 overflow-hidden hidden z-[10000]">
+                            <div id="search-loading" class="hidden p-4 text-center text-sm text-slate-500"><i class="fa-solid fa-spinner fa-spin mr-2"></i> Searching...</div>
+                            <div id="search-list" class="max-h-[60vh] overflow-y-auto divide-y divide-slate-50"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- User Actions -->
+                <div class="flex items-center gap-2 md:gap-3 flex-shrink-0">
+                    ${userActionsHtml}
+                </div>
+            </div>
+
+            <!-- Mobile Search -->
+            <div class="md:hidden px-4 pb-3 relative z-50">
+                <div class="relative w-full">
+                    <div class="flex items-center w-full bg-slate-100 border border-slate-200 focus-within:bg-white focus-within:border-indigo-500 rounded-full transition-all overflow-hidden">
+                        <div class="pl-4 pr-2 text-slate-400">
+                            <i class="fa-solid fa-magnifying-glass text-sm"></i>
+                        </div>
+                        <input type="text" id="mobile-search-input" autocomplete="off" placeholder="Search scripts..."
+                            class="w-full py-2.5 pr-4 bg-transparent border-none outline-none focus:ring-0 text-sm text-slate-700">
+                    </div>
+                </div>
+                <div id="mobile-search-results" class="absolute top-full left-4 right-4 mt-2 bg-white rounded-2xl shadow-xl border border-slate-100 overflow-hidden hidden z-[10000]">
+                    <div id="mobile-search-list" class="max-h-[60vh] overflow-y-auto divide-y divide-slate-50"></div>
+                </div>
+            </div>
+
+            <!-- Mobile Slide-over Drawer with Menus & Sub-Menus -->
+            <div id="mobile-menu-drawer" class="fixed inset-0 z-[10050] hidden">
+                <div class="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" onclick="window.DevBoxLayout.toggleMobileDrawer(false)"></div>
+                <div class="relative w-80 max-w-[85vw] h-full bg-white shadow-2xl flex flex-col">
+                    <div class="p-4 border-b border-slate-100 flex items-center justify-between">
+                        <img src="${escapeHtml(branding.logoUrl || 'assets/uploads/branding/96edb4f3a80fcf7dd101b003d522a4a9.png')}" alt="Dev-Box" class="h-7 object-contain">
+                        <button type="button" onclick="window.DevBoxLayout.toggleMobileDrawer(false)" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+                    <div class="flex-1 overflow-y-auto p-3 space-y-1">
+                        ${mobileDrawerHtml}
+                        <a href="admin.html" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold text-indigo-600 bg-indigo-50 mt-3">
+                            <i class="fa-solid fa-gauge-high w-4 text-center"></i>
+                            Hybrid Admin Panel
+                        </a>
+                    </div>
+                    <div class="p-4 border-t border-slate-100 flex gap-2">
+                        <a href="login.html" class="flex-1 py-2.5 text-center rounded-xl border border-slate-200 text-sm font-bold text-slate-700">Log in</a>
+                        <a href="register.html" class="flex-1 py-2.5 text-center rounded-xl bg-indigo-600 text-white text-sm font-bold">Sign Up</a>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        bindLiveSearch(data);
+    }
+
+    function bindLiveSearch(data) {
+        const searchInput = document.getElementById('search-input');
+        const mobileSearchInput = document.getElementById('mobile-search-input');
+        const searchResults = document.getElementById('search-results');
+        const searchList = document.getElementById('search-list');
+        const searchLoading = document.getElementById('search-loading');
+        const mobileSearchResults = document.getElementById('mobile-search-results');
+        const mobileSearchList = document.getElementById('mobile-search-list');
+        let searchTimeout;
+
+        function performSearch(query, isMobile) {
+            const q = query.trim().toLowerCase();
+            if (q.length < 2) {
+                if (isMobile) mobileSearchResults.classList.add('hidden');
+                else searchResults.classList.add('hidden');
+                return;
+            }
+            if (!isMobile) {
+                searchResults.classList.remove('hidden');
+                searchLoading.classList.add('hidden');
+            } else {
+                mobileSearchResults.classList.remove('hidden');
+            }
+
+            const matches = (data.scripts || [])
+                .filter(s => s.status !== 'draft' && (
+                    s.title.toLowerCase().includes(q) ||
+                    (s.category_name || '').toLowerCase().includes(q) ||
+                    (s.description || '').toLowerCase().includes(q)
+                ))
+                .slice(0, 8);
+
+            let html = '';
+            if (matches.length === 0) {
+                html = `<div class="p-6 text-center text-sm text-slate-500">No scripts found for "<strong>${escapeHtml(query)}</strong>"</div>`;
+            } else {
+                html = matches.map(item => {
+                    const thumb = item.thumbnail
+                        ? `<img src="${escapeHtml(item.thumbnail)}" class="w-10 h-10 rounded object-cover flex-shrink-0">`
+                        : `<div class="w-10 h-10 rounded bg-slate-100 flex items-center justify-center text-slate-400 flex-shrink-0"><i class="fa-solid fa-image"></i></div>`;
+                    const badge = item.free_via_tasks
+                        ? `<span class="text-[9px] bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded font-bold uppercase tracking-wider ml-2 flex-shrink-0">Free</span>`
+                        : `<span class="text-[9px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-bold ml-2 flex-shrink-0">$${Number(item.min_donation || 1).toFixed(2)}</span>`;
+                    return `<a href="script.html?slug=${encodeURIComponent(item.slug)}" class="flex items-center gap-3 p-3 hover:bg-slate-50 transition">${thumb}<div class="flex-1 min-w-0"><p class="text-sm font-semibold text-slate-800 truncate">${escapeHtml(item.title)}</p><p class="text-xs text-slate-500">${escapeHtml(item.category_name)}</p></div>${badge}</a>`;
+                }).join('');
+            }
+            if (isMobile) mobileSearchList.innerHTML = html;
+            else searchList.innerHTML = html;
+        }
+
+        if (searchInput) {
+            searchInput.addEventListener('input', function () {
+                clearTimeout(searchTimeout);
+                searchTimeout = setTimeout(() => performSearch(this.value, false), 180);
+            });
+        }
+        if (mobileSearchInput) {
+            mobileSearchInput.addEventListener('input', function () {
+                clearTimeout(searchTimeout);
+                searchTimeout = setTimeout(() => performSearch(this.value, true), 180);
+            });
+        }
+
+        document.addEventListener('click', function (e) {
+            if (searchResults && !searchResults.contains(e.target) && e.target !== searchInput) {
+                searchResults.classList.add('hidden');
+            }
+            if (mobileSearchResults && !mobileSearchResults.contains(e.target) && e.target !== mobileSearchInput) {
+                mobileSearchResults.classList.add('hidden');
+            }
+            const pdContainer = document.getElementById('profile-dropdown-container');
+            const pd = document.getElementById('profile-dropdown');
+            if (pdContainer && pd && !pdContainer.contains(e.target)) {
+                pd.classList.add('hidden');
+            }
+        });
+    }
+
+    function renderFooter(data, containerId = 'site-footer') {
+        const el = document.getElementById(containerId);
+        if (!el) return;
+
+        const branding = data.branding || {};
+        const footerLinks = (data.menus && data.menus.footer) || [];
+        const mobileNav = (data.menus && data.menus.mobileBottom) || [];
+
+        const linksHtml = footerLinks
+            .filter(l => l.visible !== false)
+            .map(l => `<a href="${escapeHtml(l.url)}" class="hover:text-indigo-600 transition">${escapeHtml(l.label)}</a>`)
+            .join('');
+
+        const mobileNavItems = mobileNav
+            .filter(m => m.visible !== false)
+            .slice(0, 5)
+            .map(m => {
+                const active = isActivePath(m.url);
+                return `
+                    <a href="${escapeHtml(m.url)}" class="flex flex-col items-center justify-center gap-1 text-[10px] font-medium ${active ? 'text-indigo-600' : 'text-slate-500'}">
+                        <i class="${escapeHtml(m.icon)} text-lg"></i>
+                        <span>${escapeHtml(m.label)}</span>
+                    </a>
+                `;
+            }).join('');
+
+        el.innerHTML = `
+            <footer class="bg-white border-t border-slate-200 mt-auto pb-24 md:pb-0">
+                <div class="max-w-4xl mx-auto px-4 py-12 text-center">
+                    <a href="index.html" class="inline-flex items-center gap-2 text-2xl font-extrabold text-slate-800 mb-4">
+                        <img src="${escapeHtml(branding.logoUrl || 'assets/uploads/branding/96edb4f3a80fcf7dd101b003d522a4a9.png')}" alt="${escapeHtml(branding.siteName || 'Dev-Box')}" class="h-10 object-contain">
+                    </a>
+
+                    <p class="text-sm text-slate-500 leading-relaxed max-w-2xl mx-auto mb-8">
+                        ${escapeHtml(branding.footerBio || '')}
+                    </p>
+
+                    <div class="flex items-center justify-center gap-4 mb-8">
+                        ${branding.telegramUrl ? `<a href="${escapeHtml(branding.telegramUrl)}" target="_blank" rel="noopener" class="w-10 h-10 rounded-full bg-blue-500 text-white flex items-center justify-center hover:bg-blue-600 transition shadow-sm"><i class="fa-brands fa-telegram text-lg"></i></a>` : ''}
+                        ${branding.youtubeUrl ? `<a href="${escapeHtml(branding.youtubeUrl)}" target="_blank" rel="noopener" class="w-10 h-10 rounded-full bg-red-500 text-white flex items-center justify-center hover:bg-red-600 transition shadow-sm"><i class="fa-brands fa-youtube text-lg"></i></a>` : ''}
+                    </div>
+
+                    <div class="h-px bg-slate-100 w-full mb-6"></div>
+
+                    <div class="flex flex-col md:flex-row items-center justify-between gap-4 text-sm text-slate-500">
+                        <p>${escapeHtml(branding.copyright || '© 2026 Dev-Box. All rights reserved.')}</p>
+                        <div class="flex flex-wrap justify-center gap-4">
+                            ${linksHtml}
+                        </div>
+                    </div>
+                </div>
+            </footer>
+
+            <!-- Mobile Bottom Navigation (5 Items) -->
+            <nav class="md:hidden fixed bottom-0 left-0 right-0 z-[100] bg-white border-t border-slate-200 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]" style="padding-bottom: env(safe-area-inset-bottom, 0px);">
+                <div class="grid grid-cols-5 h-16">
+                    ${mobileNavItems}
+                </div>
+            </nav>
+
+            <!-- Global Toast Notification -->
+            <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-[10000] transform -translate-y-20 opacity-0 transition-all duration-300 ease-out flex items-center gap-3 px-5 py-3 rounded-full bg-slate-900 text-white shadow-xl pointer-events-none">
+                <div class="w-6 h-6 rounded-full bg-emerald-500 flex items-center justify-center flex-shrink-0">
+                    <i class="fa-solid fa-check text-xs text-white"></i>
+                </div>
+                <span id="toast-message" class="text-sm font-medium">Copied to clipboard!</span>
+            </div>
+        `;
+    }
+
+    function showToast(message) {
+        const toast = document.getElementById('toast');
+        const msgEl = document.getElementById('toast-message');
+        if (!toast || !msgEl) return;
+        msgEl.innerText = message;
+        toast.classList.remove('-translate-y-20', 'opacity-0');
+        toast.classList.add('translate-y-0', 'opacity-100');
+        setTimeout(() => {
+            toast.classList.remove('translate-y-0', 'opacity-100');
+            toast.classList.add('-translate-y-20', 'opacity-0');
+        }, 3000);
+    }
+
+    function toggleProfileDropdown() {
+        const pd = document.getElementById('profile-dropdown');
+        if (pd) pd.classList.toggle('hidden');
+    }
+
+    function toggleMobileDrawer(open) {
+        const drawer = document.getElementById('mobile-menu-drawer');
+        if (!drawer) return;
+        if (open) drawer.classList.remove('hidden');
+        else drawer.classList.add('hidden');
+    }
+
+    function handleLogout() {
+        logout();
+        window.location.href = 'index.html';
+    }
+
+    window.showToast = showToast;
+    window.DevBoxLayout = {
+        renderHeader,
+        renderFooter,
+        showToast,
+        toggleProfileDropdown,
+        toggleMobileDrawer,
+        handleLogout
+    };
+})(window);
