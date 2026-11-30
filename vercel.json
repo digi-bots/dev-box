@@ -1,0 +1,8 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "cleanUrls": true,
+  "redirects": [
+    { "source": "/scripts/:slug", "destination": "/script.html?slug=:slug", "permanent": false },
+    { "source": "/page/:slug", "destination": "/page.html?slug=:slug", "permanent": false }
+  ]
+}
