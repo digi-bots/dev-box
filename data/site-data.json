@@ -56,7 +56,10 @@
         "desc": "Get instant access to the full source code, ZIP password, and license API.",
         "color": "purple"
       }
-    ]
+    ],
+    "categoriesHeading": "Browse by Category",
+    "latestTitle": "Latest Releases",
+    "latestSubtitle": "Freshly added scripts from our developers."
   },
   "menus": {
     "header": [
@@ -2359,14 +2362,14 @@
       "id": "paypal",
       "name": "PayPal",
       "icon": "fa-brands fa-paypal",
-      "details": "donate@devgive.com",
+      "details": "donate@dev-box.com",
       "enabled": true
     },
     {
       "id": "crypto",
       "name": "USDT (TRC20 / BEP20)",
       "icon": "fa-solid fa-coins",
-      "details": "TX9k...DevGiveWallet",
+      "details": "TX9k...DevBoxWallet",
       "enabled": true
     },
     {
@@ -2472,5 +2475,11 @@
       "branch": "main",
       "filePath": "data/site-data.json"
     }
+  },
+  "pageCopy": {
+    "scriptsTitle": "Explore Scripts",
+    "requestsTitle": "Request a Project",
+    "requestsSubtitle": "What should the developer build next? Share your idea below.",
+    "authTagline": "Professional code marketplace"
   }
 }

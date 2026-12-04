@@ -54,9 +54,15 @@
             const data = await window.DevBoxStore.loadData();
             const { escapeHtml, getCurrentUser, getVotedRequests, toggleVote, saveData } = window.DevBoxStore;
 
-            document.title = `Request a Project — ${data.branding.siteName}`;
             window.DevBoxLayout.renderHeader(data);
             window.DevBoxLayout.renderFooter(data);
+            const rTitle = (data.pageCopy && data.pageCopy.requestsTitle) || 'Request a Project';
+            const rSub = (data.pageCopy && data.pageCopy.requestsSubtitle) || 'What should the developer build next? Share your idea below.';
+            window.DevBoxLayout.syncSeoMeta(data, `${rTitle} — ${data.branding.siteName}`, rSub);
+            const h1El = document.querySelector('h1');
+            if (h1El) h1El.innerHTML = `<i class="fa-solid fa-lightbulb text-yellow-500"></i> ${escapeHtml(rTitle)}`;
+            const subEl = h1El && h1El.nextElementSibling;
+            if (subEl) subEl.textContent = rSub;
 
             const params = new URLSearchParams(window.location.search);
             let currentSort = params.get('sort') || 'popular';

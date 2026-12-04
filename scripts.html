@@ -56,6 +56,9 @@
             document.title = `Explore Scripts — ${data.branding.siteName}`;
             window.DevBoxLayout.renderHeader(data);
             window.DevBoxLayout.renderFooter(data);
+            window.DevBoxLayout.syncSeoMeta(data, `${(data.pageCopy && data.pageCopy.scriptsTitle) || 'Explore Scripts'} — ${data.branding.siteName}`);
+            const h1El = document.querySelector('h1');
+            if (h1El && data.pageCopy && data.pageCopy.scriptsTitle) h1El.textContent = data.pageCopy.scriptsTitle;
 
             const params = new URLSearchParams(window.location.search);
             let currentCategory = params.get('category') || '';

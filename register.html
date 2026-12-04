@@ -12,26 +12,27 @@
     <link rel="stylesheet" href="assets/css/app.css">
 </head>
 <body class="min-h-full bg-gradient-to-br from-indigo-50 via-white to-purple-50 font-sans">
-    <div class="min-h-screen flex items-center justify-center p-4">
+    <div class="min-h-screen flex items-center justify-center p-4" style="padding-top: max(1rem, env(safe-area-inset-top, 0px)); padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));">
         <div class="w-full max-w-md">
             <div class="text-center mb-8">
                 <a href="index.html" class="inline-flex items-center justify-center gap-2 text-2xl font-extrabold text-indigo-600 transition hover:scale-105">
                     <img id="auth-logo" src="assets/uploads/branding/96edb4f3a80fcf7dd101b003d522a4a9.png" alt="Dev-Box" class="h-12 object-contain">
                 </a>
-                <p class="mt-3 text-sm text-slate-500 font-medium">Professional code marketplace</p>
+                <p id="auth-tagline" class="mt-3 text-sm text-slate-500 font-medium">Professional code marketplace</p>
             </div>
 
             <div class="bg-white rounded-3xl shadow-xl border border-slate-100 p-6 sm:p-8">
                 <h1 class="text-2xl font-bold text-slate-800 mb-1">Create account</h1>
-                <p class="text-sm text-slate-500 mb-6">Join Dev-Box and start downloading</p>
+                <p id="auth-subtitle" class="text-sm text-slate-500 mb-6">Join Dev-Box and start downloading</p>
 
                 <div id="reg-error" class="hidden mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-600"></div>
 
                 <form id="register-form" class="space-y-4">
                     <div>
                         <label class="block text-sm font-medium text-slate-700 mb-1">Username</label>
-                        <input type="text" id="reg-username" required autocomplete="off" placeholder="developer_pro"
+                        <input type="text" id="reg-username" required autocomplete="off" pattern="[a-z0-9_]{5,}" placeholder="developer_pro"
                             class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition">
+                        <p class="text-[11px] text-slate-400 mt-1">Min 5 chars, lowercase letters, numbers &amp; underscores only.</p>
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-slate-700 mb-1">Email</label>
@@ -40,40 +41,49 @@
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-slate-700 mb-1">Password</label>
-                        <input type="password" id="reg-password" required minlength="4" placeholder="Create password"
+                        <input type="password" id="reg-password" required minlength="6" placeholder="Create password"
                             class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition">
+                        <p class="text-[11px] text-slate-400 mt-1">At least 6 characters.</p>
                     </div>
                     <button type="submit" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold shadow-lg shadow-indigo-500/30 hover:opacity-95 transition">
-                        Sign Up Free
+                        Create Account
                     </button>
                 </form>
 
                 <p class="text-center text-sm text-slate-500 mt-6">
-                    Already have an account? <a href="login.html" class="font-bold text-indigo-600 hover:underline">Log in</a>
+                    Already have an account? <a href="login.html" class="font-bold text-indigo-600 hover:underline">Sign in</a>
                 </p>
             </div>
+
+            <p id="auth-copyright" class="text-center text-xs text-slate-400 mt-6">© 2026 Dev-Box. All rights reserved.</p>
         </div>
     </div>
 
     <script src="assets/js/store.js"></script>
+    <script src="assets/js/layout.js"></script>
     <script>
         let loadedData = null;
         (async function () {
             loadedData = await window.DevBoxStore.loadData();
-            if (loadedData.branding && loadedData.branding.logoUrl) {
-                document.getElementById('auth-logo').src = loadedData.branding.logoUrl;
-            }
+            const b = loadedData.branding || {};
+            const pc = loadedData.pageCopy || {};
+            window.DevBoxLayout.syncSeoMeta(loadedData, `Create Account — ${b.siteName || 'Dev-Box'}`);
+            if (b.logoUrl) document.getElementById('auth-logo').src = b.logoUrl;
+            document.getElementById('auth-logo').alt = b.siteName || 'Dev-Box';
+            document.getElementById('auth-tagline').textContent = pc.authTagline || 'Professional code marketplace';
+            document.getElementById('auth-subtitle').textContent = `Join ${b.siteName || 'Dev-Box'} and start downloading`;
+            if (b.copyright) document.getElementById('auth-copyright').textContent = b.copyright;
         })();
 
         document.getElementById('register-form').addEventListener('submit', async function (e) {
             e.preventDefault();
-            const username = document.getElementById('reg-username').value.trim();
+            const username = document.getElementById('reg-username').value.trim().toLowerCase();
             const email = document.getElementById('reg-email').value.trim();
             const password = document.getElementById('reg-password').value;
             const errEl = document.getElementById('reg-error');
 
             loadedData.users = loadedData.users || [];
-            if (loadedData.users.some(u => u.username.toLowerCase() === username.toLowerCase())) {
+            if (loadedData.users.some(u => u.username.toLowerCase() === username)) {
                 errEl.textContent = 'Username already exists. Please choose another.';
                 errEl.classList.remove('hidden');
                 return;

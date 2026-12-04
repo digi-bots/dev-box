@@ -175,7 +175,7 @@
                 return;
             }
 
-            document.title = `${currentScript.title} — ${currentData.branding.siteName}`;
+            window.DevBoxLayout.syncSeoMeta(currentData, `${currentScript.title} — ${currentData.branding.siteName}`, currentScript.description, currentScript.thumbnail);
 
             const related = scripts
                 .filter(s => s.slug !== currentScript.slug && s.status !== 'draft')

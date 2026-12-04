@@ -11,15 +11,35 @@
         return path === target;
     }
 
-    function renderHeader(data, containerId = 'site-header') {
-        const el = document.getElementById(containerId);
-        if (!el) return;
+    function setMetaTag(attrName, attrVal, content) {
+        if (!content) return;
+        let el = document.querySelector(`meta[${attrName}="${attrVal}"]`);
+        if (!el) {
+            el = document.createElement('meta');
+            el.setAttribute(attrName, attrVal);
+            document.head.appendChild(el);
+        }
+        el.setAttribute('content', content);
+    }
 
-        const branding = data.branding || {};
-        const headerMenus = (data.menus && data.menus.header) || [];
-        const user = getCurrentUser();
+    function syncSeoMeta(data, customTitle, customDesc, customImg) {
+        const branding = (data && data.branding) || {};
+        const title = customTitle || `${branding.siteName || 'Dev-Box'} - ${branding.tagline || 'Premium Source Code Marketplace'}`;
+        const desc = customDesc || branding.metaDescription || '';
+        const kw = branding.metaKeywords || '';
+        const img = customImg || branding.logoUrl || '';
+        const theme = branding.themeColor || '#6366f1';
 
-        // Update page meta/favicon dynamically
+        document.title = title;
+        setMetaTag('name', 'description', desc);
+        setMetaTag('name', 'keywords', kw);
+        setMetaTag('name', 'theme-color', theme);
+        setMetaTag('property', 'og:type', 'website');
+        setMetaTag('property', 'og:url', window.location.href);
+        setMetaTag('property', 'og:title', title);
+        setMetaTag('property', 'og:description', desc);
+        setMetaTag('property', 'og:image', img);
+
         if (branding.faviconUrl) {
             let link = document.querySelector("link[rel='icon']");
             if (!link) {
@@ -29,6 +49,20 @@
             }
             link.href = branding.faviconUrl;
         }
+        if (theme) {
+            document.documentElement.style.setProperty('--brand-primary', theme);
+        }
+    }
+
+    function renderHeader(data, containerId = 'site-header') {
+        const el = document.getElementById(containerId);
+        if (!el) return;
+
+        const branding = data.branding || {};
+        const headerMenus = (data.menus && data.menus.header) || [];
+        const user = getCurrentUser();
+
+        syncSeoMeta(data);
 
         // Build Desktop Navigation + Sub-menus
         const navHtml = headerMenus
@@ -425,6 +459,7 @@
 
     window.showToast = showToast;
     window.DevBoxLayout = {
+        syncSeoMeta,
         renderHeader,
         renderFooter,
         showToast,
