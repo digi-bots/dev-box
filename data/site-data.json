@@ -2470,7 +2470,7 @@
     "adminPassword": "admin123",
     "requireLogin": true,
     "github": {
-      "owner": "",
+      "owner": "digi-bots",
       "repo": "dev-box",
       "branch": "main",
       "filePath": "data/site-data.json"
