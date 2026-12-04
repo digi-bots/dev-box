@@ -1,0 +1,71 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // Public marketplace config (branding, hero, menus, gateways, tasks, pages)
+    match /config/site {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Admin-only config (GitHub sync metadata)
+    match /config/admin {
+      allow read, write: if isAdmin();
+    }
+
+    // Scripts catalog: public read, admin write; signed-in users can increment downloads count
+    match /scripts/{slug} {
+      allow read: if true;
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (
+        isSignedIn() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['downloads'])
+      );
+    }
+
+    // Community requests: public read, signed-in users can create or vote, admin can moderate
+    match /requests/{reqId} {
+      allow read: if true;
+      allow create: if isSignedIn();
+      allow delete: if isAdmin();
+      allow update: if isAdmin() || (
+        isSignedIn() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votes'])
+      );
+    }
+
+    // User profiles: readable for username lookup at login, writable by owner or admin
+    match /users/{uid} {
+      allow read: if true;
+      allow create: if isSignedIn() && request.auth.uid == uid && request.resource.data.role == 'user';
+      allow update: if isAdmin() || (
+        isSignedIn() && request.auth.uid == uid &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'status'])
+      );
+      allow delete: if isAdmin();
+    }
+
+    // Orders & task proof submissions: owner or admin read, signed-in create, admin approve/reject
+    match /orders/{orderId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if isAdmin();
+    }
+
+    // Support chat messages
+    match /chats/{msgId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isSignedIn();
+      allow update, delete: if isAdmin();
+    }
+  }
+}

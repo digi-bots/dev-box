@@ -43,7 +43,7 @@
                     </button>
                 </form>
 
-                <div class="mt-5 p-3.5 rounded-2xl bg-slate-50 border border-slate-100 text-xs text-slate-500">
+                <div id="demo-login-box" class="mt-5 p-3.5 rounded-2xl bg-slate-50 border border-slate-100 text-xs text-slate-500">
                     <p class="font-bold text-slate-700 mb-1">Quick Demo Sign-In:</p>
                     <div class="flex flex-wrap gap-2 mt-2">
                         <button type="button" onclick="quickLogin('demo', 'user')" class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 font-semibold text-slate-700 hover:border-indigo-400">Demo User</button>
@@ -60,6 +60,7 @@
         </div>
     </div>
 
+    <script src="assets/js/firebase-bridge.js"></script>
     <script src="assets/js/store.js"></script>
     <script src="assets/js/layout.js"></script>
     <script>
@@ -89,9 +90,14 @@
             document.getElementById('auth-tagline').textContent = pc.authTagline || 'Professional code marketplace';
             document.getElementById('auth-subtitle').textContent = `Sign in to your ${b.siteName || 'Dev-Box'} account`;
             if (b.copyright) document.getElementById('auth-copyright').textContent = b.copyright;
+            if (window.DevBoxStore.isFirebaseMode()) {
+                const demoBox = document.getElementById('demo-login-box');
+                if (demoBox) demoBox.classList.add('hidden');
+            }
         })();
 
         function quickLogin(username, role) {
+            if (window.DevBoxStore.isFirebaseMode()) return;
             const found = (loadedData?.users || []).find(u => u.username === username) || {
                 id: Date.now(), username, email: `${username}@dev-box.com`, role
             };
@@ -99,11 +105,25 @@
             window.location.href = getSafeRedirect(role === 'admin' ? 'admin.html' : 'dashboard.html');
         }
 
-        document.getElementById('login-form').addEventListener('submit', function (e) {
+        document.getElementById('login-form').addEventListener('submit', async function (e) {
             e.preventDefault();
-            const u = document.getElementById('login-user').value.trim().toLowerCase();
+            const rawUser = document.getElementById('login-user').value.trim();
+            const u = rawUser.toLowerCase();
             const p = document.getElementById('login-pass').value;
             const errEl = document.getElementById('login-error');
+            errEl.classList.add('hidden');
+
+            if (window.DevBoxStore.isFirebaseMode()) {
+                try {
+                    const profile = await window.DevBoxFirebase.loginWithUsernameOrEmail(rawUser, p);
+                    window.DevBoxStore.setCurrentUser(profile);
+                    window.location.href = getSafeRedirect(profile.role === 'admin' ? 'admin.html' : 'dashboard.html');
+                } catch (err) {
+                    errEl.textContent = err.message || 'Invalid email/username or password.';
+                    errEl.classList.remove('hidden');
+                }
+                return;
+            }
 
             const adminCfg = (loadedData && loadedData.adminConfig) || {};
             if ((u === 'admin' || u === (adminCfg.adminEmail || '').toLowerCase()) && p === (adminCfg.adminPassword || 'admin123')) {

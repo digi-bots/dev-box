@@ -19,6 +19,7 @@
 
     <div id="site-footer"></div>
 
+    <script src="assets/js/firebase-bridge.js"></script>
     <script src="assets/js/store.js"></script>
     <script src="assets/js/layout.js"></script>
     <script>
@@ -118,13 +119,13 @@
                 <!-- Sign Out -->
                 <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
                     <h3 class="text-sm font-bold text-slate-800 mb-4">Account Actions</h3>
-                    <button type="button" onclick="window.DevBoxStore.logout(); window.location.href='index.html';" class="w-full py-3 rounded-xl border-2 border-red-100 text-red-600 font-semibold hover:bg-red-50 transition flex items-center justify-center gap-2">
+                    <button type="button" onclick="window.DevBoxLayout.handleLogout()" class="w-full py-3 rounded-xl border-2 border-red-100 text-red-600 font-semibold hover:bg-red-50 transition flex items-center justify-center gap-2">
                         <i class="fa-solid fa-power-off"></i> Sign Out
                     </button>
                 </div>
             `;
 
-            document.getElementById('pw-form').addEventListener('submit', function (e) {
+            document.getElementById('pw-form').addEventListener('submit', async function (e) {
                 e.preventDefault();
                 const cur = document.getElementById('cur-pw').value;
                 const nw = document.getElementById('new-pw').value;
@@ -137,7 +138,7 @@
                     msg.classList.remove('hidden');
                     return;
                 }
-                const res = updateUserPassword(cur, nw, data);
+                const res = await updateUserPassword(cur, nw, data);
                 if (!res.ok) {
                     msg.className = 'p-3 rounded-xl text-xs font-bold bg-red-50 text-red-600 border border-red-200';
                     msg.textContent = res.error;

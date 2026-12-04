@@ -46,13 +46,14 @@
 
     <div id="site-footer"></div>
 
+    <script src="assets/js/firebase-bridge.js"></script>
     <script src="assets/js/store.js"></script>
     <script src="assets/js/layout.js"></script>
     <script>
         (async function () {
             await window.DevBoxStore.checkHybridServer();
             const data = await window.DevBoxStore.loadData();
-            const { escapeHtml, getCurrentUser, saveData } = window.DevBoxStore;
+            const { escapeHtml, getCurrentUser, sendChatMessage, isFirebaseMode } = window.DevBoxStore;
 
             window.DevBoxLayout.renderHeader(data);
             window.DevBoxLayout.renderFooter(data);
@@ -61,10 +62,11 @@
             }
 
             const box = document.getElementById('chat-messages');
+            const user = getCurrentUser();
 
             function renderMessages() {
                 const msgs = data.chatMessages || [];
-                box.innerHTML = msgs.map(m => {
+                box.innerHTML = msgs.length ? msgs.map(m => {
                     const isAdmin = m.role === 'admin';
                     return `
                         <div class="flex ${isAdmin ? 'justify-start' : 'justify-end'}">
@@ -74,8 +76,15 @@
                             </div>
                         </div>
                     `;
-                }).join('');
+                }).join('') : `<div class="text-center text-sm text-slate-400 mt-10"><i class="fa-regular fa-comments text-4xl mb-3 text-slate-300"></i><p>No messages yet. Send a message to start the conversation.</p></div>`;
                 box.scrollTop = box.scrollHeight;
+            }
+
+            if (isFirebaseMode() && user && user.uid && window.DevBoxFirebase) {
+                window.DevBoxFirebase.subscribeChats(user.uid, user.role === 'admin', (list) => {
+                    data.chatMessages = list;
+                    renderMessages();
+                });
             }
 
             document.getElementById('chat-form').addEventListener('submit', async function (e) {
@@ -83,16 +92,18 @@
                 const input = document.getElementById('chat-input');
                 const text = input.value.trim();
                 if (!text) return;
-                const user = getCurrentUser();
-                data.chatMessages = data.chatMessages || [];
-                data.chatMessages.push({
+                if (isFirebaseMode() && !user) {
+                    window.location.href = 'login.html?redirect=chat.html';
+                    return;
+                }
+                await sendChatMessage({
                     id: Date.now(),
+                    uid: (user && user.uid) || '',
                     sender: user ? user.username : 'Guest Visitor',
                     role: user && user.role === 'admin' ? 'admin' : 'user',
                     text,
                     time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-                });
-                await saveData(data);
+                }, data);
                 input.value = '';
                 renderMessages();
             });

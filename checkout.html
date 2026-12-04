@@ -19,6 +19,7 @@
 
     <div id="site-footer"></div>
 
+    <script src="assets/js/firebase-bridge.js"></script>
     <script src="assets/js/store.js"></script>
     <script src="assets/js/layout.js"></script>
     <script>
@@ -226,46 +227,48 @@
             const submitBtn = document.getElementById('submit-btn');
 
             ui.addEventListener('click', () => fileInput.click());
-            fileInput.addEventListener('change', function () {
+            let compressedProofUrl = '';
+            fileInput.addEventListener('change', async function () {
                 if (!this.files.length) return;
                 const file = this.files[0];
                 if (file.size > 5 * 1024 * 1024) { alert('File is too large. Max 5MB.'); return; }
                 ui.classList.add('hidden');
                 progContainer.classList.remove('hidden');
+                compressedProofUrl = window.DevBoxFirebase && window.DevBoxFirebase.compressImageFile
+                    ? await window.DevBoxFirebase.compressImageFile(file, 720, 0.65)
+                    : await new Promise(r => { const fr = new FileReader(); fr.onload = ev => r(ev.target.result); fr.readAsDataURL(file); });
                 let pct = 0;
-                const reader = new FileReader();
-                reader.onload = function (ev) {
-                    const timer = setInterval(() => {
-                        pct = Math.min(100, pct + 25);
-                        progBar.style.width = pct + '%';
-                        progText.innerText = pct + '%';
-                        if (pct >= 100) {
-                            clearInterval(timer);
-                            tempInput.value = file.name;
-                            filenameText.innerText = file.name;
-                            previewImg.src = ev.target.result;
-                            progContainer.classList.add('hidden');
-                            successContainer.classList.remove('hidden');
-                            submitBtn.removeAttribute('disabled');
-                            submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-                            submitBtn.classList.add('hover:bg-indigo-700');
-                        }
-                    }, 70);
-                };
-                reader.readAsDataURL(file);
+                const timer = setInterval(() => {
+                    pct = Math.min(100, pct + 25);
+                    progBar.style.width = pct + '%';
+                    progText.innerText = pct + '%';
+                    if (pct >= 100) {
+                        clearInterval(timer);
+                        tempInput.value = file.name;
+                        filenameText.innerText = file.name;
+                        previewImg.src = compressedProofUrl;
+                        progContainer.classList.add('hidden');
+                        successContainer.classList.remove('hidden');
+                        submitBtn.removeAttribute('disabled');
+                        submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                        submitBtn.classList.add('hover:bg-indigo-700');
+                    }
+                }, 60);
             });
 
-            document.getElementById('checkout-form').addEventListener('submit', function (e) {
+            document.getElementById('checkout-form').addEventListener('submit', async function (e) {
                 e.preventDefault();
                 const txId = document.getElementById('tx-id').value.trim();
                 const autoApprove = tCfg.autoApproveDonations !== false;
-                submitOrderRequest({
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i> Submitting...';
+                await submitOrderRequest({
                     slug: script.slug,
                     type: 'Donation',
                     method: `Donation (${selectedMethodName})`,
                     amount: Number(script.min_donation || 1),
                     transactionId: txId,
-                    proofs: [{ step: 'Payment Screenshot', file: tempInput.value }],
+                    proofs: [{ step: 'Payment Screenshot', file: tempInput.value, previewDataUrl: compressedProofUrl }],
                     autoApprove
                 }, data);
                 window.showToast(autoApprove ? 'Payment verified! Download unlocked.' : 'Payment proof submitted for review!');

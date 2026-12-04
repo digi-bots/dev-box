@@ -492,8 +492,8 @@
         else drawer.classList.add('hidden');
     }
 
-    function handleLogout() {
-        logout();
+    async function handleLogout() {
+        await logout();
         window.location.href = 'index.html';
     }
 

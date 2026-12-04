@@ -1,9 +1,8 @@
 /**
- * Dev-Box Hybrid Data & State Store
- * Supports:
- *  1) Static GitHub Pages / Vercel (reads data/site-data.json + localStorage live edits)
- *  2) GitHub Contents API live commit/publish from Admin Panel
- *  3) Optional Node.js local/VPS server persistence (/api/site-data)
+ * Dev-Box Hybrid + Firebase Production Store
+ * Modes:
+ *  1) Firebase Production Mode (Cloud Firestore + Firebase Auth) when firebaseConfig.enabled = true
+ *  2) Static / Hybrid JSON Mode (data/site-data.json + localStorage + optional Node /api/site-data + GitHub API)
  */
 (function (window) {
     const STORAGE_KEY = 'devbox_site_data_v1';
@@ -13,7 +12,6 @@
     const UNLOCKS_KEY = 'devbox_unlocked_scripts';
     const GH_TOKEN_KEY = 'devbox_gh_token';
 
-    // Migrate legacy keys once if present
     (function migrateLegacyKeys() {
         const pairs = [
             ['devgive_site_data_v1', STORAGE_KEY],
@@ -25,73 +23,174 @@
         ];
         pairs.forEach(([oldK, newK]) => {
             const v = localStorage.getItem(oldK);
-            if (v !== null && localStorage.getItem(newK) === null) {
-                localStorage.setItem(newK, v);
-            }
+            if (v !== null && localStorage.getItem(newK) === null) localStorage.setItem(newK, v);
             if (v !== null) localStorage.removeItem(oldK);
         });
     })();
 
     let cachedData = null;
     let hybridServerAvailable = false;
+    let firebaseActive = false;
+
+    function ensureBridgeScript() {
+        if (window.DevBoxFirebase) return Promise.resolve(window.DevBoxFirebase);
+        return new Promise((resolve) => {
+            const existing = document.querySelector('script[src*="firebase-bridge.js"]');
+            if (existing) {
+                existing.addEventListener('load', () => resolve(window.DevBoxFirebase));
+                setTimeout(() => resolve(window.DevBoxFirebase), 500);
+                return;
+            }
+            const s = document.createElement('script');
+            s.src = 'assets/js/firebase-bridge.js';
+            s.onload = () => resolve(window.DevBoxFirebase);
+            s.onerror = () => resolve(null);
+            document.head.appendChild(s);
+        });
+    }
+
+    function waitForAuthSettled(fbAuth) {
+        return new Promise((resolve) => {
+            if (!fbAuth) return resolve(null);
+            let done = false;
+            const timer = setTimeout(() => {
+                if (!done) { done = true; resolve(fbAuth.currentUser || null); }
+            }, 1500);
+            const unsub = fbAuth.onAuthStateChanged((user) => {
+                if (!done) {
+                    done = true;
+                    clearTimeout(timer);
+                    try { unsub(); } catch {}
+                    resolve(user || null);
+                }
+            });
+        });
+    }
 
     async function checkHybridServer() {
         try {
             const controller = new AbortController();
-            const timer = setTimeout(() => controller.abort(), 800);
+            const timer = setTimeout(() => controller.abort(), 700);
             const res = await fetch('./api/health', { signal: controller.signal });
             clearTimeout(timer);
             if (res.ok) {
                 const j = await res.json();
                 hybridServerAvailable = !!j.ok;
             }
-        } catch (e) {
+        } catch {
             hybridServerAvailable = false;
         }
         return hybridServerAvailable;
     }
 
+    async function loadBaseJson() {
+        const res = await fetch('./data/site-data.json?t=' + Date.now());
+        if (!res.ok) throw new Error('Failed to load data/site-data.json');
+        return await res.json();
+    }
+
     async function loadData(forceRemote = false) {
         if (cachedData && !forceRemote) return cachedData;
 
+        let baseData = null;
         const hasOverride = localStorage.getItem(OVERRIDE_KEY) === 'true';
         if (hasOverride && !forceRemote) {
             const raw = localStorage.getItem(STORAGE_KEY);
             if (raw) {
-                try {
-                    cachedData = JSON.parse(raw);
-                    return cachedData;
-                } catch (e) {
-                    console.warn('Invalid localStorage JSON, falling back to site-data.json');
-                }
+                try { baseData = JSON.parse(raw); } catch {}
+            }
+        }
+        if (!baseData) {
+            try {
+                baseData = await loadBaseJson();
+                if (!hasOverride) localStorage.setItem(STORAGE_KEY, JSON.stringify(baseData));
+            } catch (err) {
+                const fallback = localStorage.getItem(STORAGE_KEY);
+                if (fallback) baseData = JSON.parse(fallback);
+                else throw err;
             }
         }
 
-        try {
-            const res = await fetch('./data/site-data.json?t=' + Date.now());
-            if (!res.ok) throw new Error('Failed to load data/site-data.json');
-            cachedData = await res.json();
-            if (!hasOverride) {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(cachedData));
+        // Check Firebase Production Mode
+        const bridge = await ensureBridgeScript();
+        const localFb = bridge ? bridge.getLocalConfigOverride() : null;
+        const fbCfg = (localFb && localFb.apiKey) ? localFb : (baseData.firebaseConfig || {});
+
+        if (bridge && bridge.isConfigValid(fbCfg)) {
+            try {
+                const { auth, db } = await bridge.init(fbCfg);
+                firebaseActive = true;
+                const fbUser = await waitForAuthSettled(auth);
+
+                let localUser = getCurrentUser();
+                let isAdminUser = false;
+
+                if (fbUser) {
+                    try {
+                        const uDoc = await db.collection('users').doc(fbUser.uid).get();
+                        if (uDoc.exists) {
+                            localUser = uDoc.data();
+                            setCurrentUser(localUser);
+                            isAdminUser = localUser.role === 'admin';
+                        } else if (!localUser || localUser.uid !== fbUser.uid) {
+                            localUser = {
+                                uid: fbUser.uid,
+                                id: fbUser.uid,
+                                username: (fbUser.email || 'user').split('@')[0].toLowerCase(),
+                                email: fbUser.email,
+                                role: 'user',
+                                status: 'active'
+                            };
+                            setCurrentUser(localUser);
+                        } else {
+                            isAdminUser = localUser.role === 'admin';
+                        }
+                    } catch {}
+                } else {
+                    // Clear stale non-firebase session when Firebase Auth has no user
+                    if (localUser && localUser.uid) {
+                        setCurrentUser(null);
+                    }
+                }
+
+                const liveBundle = await bridge.fetchSiteBundle(baseData, isAdminUser);
+                if (liveBundle) {
+                    liveBundle.firebaseConfig = Object.assign({}, liveBundle.firebaseConfig || {}, fbCfg);
+                    cachedData = liveBundle;
+                    return cachedData;
+                } else {
+                    baseData.firebaseConfig = fbCfg;
+                    baseData._firebaseNotSeeded = true;
+                }
+            } catch (err) {
+                console.warn('Firebase init/fetch fallback to static JSON:', err.message);
+                firebaseActive = false;
             }
-            return cachedData;
-        } catch (err) {
-            console.error('Store load error:', err);
-            const fallback = localStorage.getItem(STORAGE_KEY);
-            if (fallback) {
-                cachedData = JSON.parse(fallback);
-                return cachedData;
-            }
-            throw err;
+        } else {
+            firebaseActive = false;
         }
+
+        cachedData = baseData;
+        return cachedData;
     }
 
-    async function saveData(newData, { skipServer = false } = {}) {
+    async function saveData(newData, { skipServer = false, skipFirebase = false } = {}) {
         newData.meta = newData.meta || {};
         newData.meta.lastUpdated = new Date().toISOString();
         cachedData = newData;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(newData));
         localStorage.setItem(OVERRIDE_KEY, 'true');
+
+        if (!skipFirebase && firebaseActive && window.DevBoxFirebase && window.DevBoxFirebase.isReady()) {
+            const cur = getCurrentUser();
+            if (cur && cur.role === 'admin') {
+                try {
+                    await window.DevBoxFirebase.saveConfigAndCatalog(newData);
+                } catch (e) {
+                    console.warn('Firestore config save skipped:', e.message);
+                }
+            }
+        }
 
         if (!skipServer && hybridServerAvailable) {
             try {
@@ -100,9 +199,7 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(newData)
                 });
-            } catch (e) {
-                console.warn('Hybrid server sync skipped:', e);
-            }
+            } catch {}
         }
         return cachedData;
     }
@@ -122,6 +219,10 @@
         return hybridServerAvailable;
     }
 
+    function isFirebaseMode() {
+        return firebaseActive && !!(window.DevBoxFirebase && window.DevBoxFirebase.isReady());
+    }
+
     function getCurrentUser() {
         try {
             const raw = localStorage.getItem(USER_KEY);
@@ -136,24 +237,31 @@
         else localStorage.removeItem(USER_KEY);
     }
 
-    function logout() {
+    async function logout() {
         localStorage.removeItem(USER_KEY);
+        if (window.DevBoxFirebase) {
+            await window.DevBoxFirebase.logoutFirebase();
+        }
     }
 
-    function updateUserPassword(currentPassword, newPassword, data) {
+    async function updateUserPassword(currentPassword, newPassword, data) {
+        if (isFirebaseMode()) {
+            try {
+                await window.DevBoxFirebase.changePassword(currentPassword, newPassword);
+                return { ok: true };
+            } catch (err) {
+                return { ok: false, error: err.message || 'Failed to update password.' };
+            }
+        }
         const current = getCurrentUser();
         if (!current) return { ok: false, error: 'Not logged in.' };
         const users = data.users || [];
         const record = users.find(u => u.username === current.username);
         if (!record) return { ok: false, error: 'Account record not found.' };
-        if (record.password !== currentPassword) {
-            return { ok: false, error: 'Current password is incorrect.' };
-        }
-        if (!newPassword || newPassword.length < 6) {
-            return { ok: false, error: 'New password must be at least 6 characters.' };
-        }
+        if (record.password !== currentPassword) return { ok: false, error: 'Current password is incorrect.' };
+        if (!newPassword || newPassword.length < 6) return { ok: false, error: 'New password must be at least 6 characters.' };
         record.password = newPassword;
-        saveData(data);
+        await saveData(data);
         return { ok: true };
     }
 
@@ -161,11 +269,12 @@
         try { return JSON.parse(localStorage.getItem(VOTES_KEY) || '[]'); } catch { return []; }
     }
 
-    function toggleVote(reqId, data) {
+    async function toggleVote(reqId, data) {
         const voted = getVotedRequests();
         const req = (data.requests || []).find(r => Number(r.id) === Number(reqId));
         if (!req) return { voted: false, votes: 0 };
         const idx = voted.indexOf(Number(reqId));
+        const delta = idx >= 0 ? -1 : 1;
         if (idx >= 0) {
             voted.splice(idx, 1);
             req.votes = Math.max(0, (req.votes || 1) - 1);
@@ -174,8 +283,53 @@
             req.votes = (req.votes || 0) + 1;
         }
         localStorage.setItem(VOTES_KEY, JSON.stringify(voted));
-        saveData(data);
+        if (isFirebaseMode()) {
+            await window.DevBoxFirebase.updateRequestVotes(req.id, delta);
+        } else {
+            await saveData(data);
+        }
         return { voted: idx < 0, votes: req.votes };
+    }
+
+    async function addRequestItem(reqItem, data) {
+        data.requests = data.requests || [];
+        data.requests.unshift(reqItem);
+        if (isFirebaseMode()) {
+            await window.DevBoxFirebase.saveRequest(reqItem);
+        } else {
+            await saveData(data);
+        }
+    }
+
+    async function updateRequestItem(reqItem, data) {
+        if (isFirebaseMode()) {
+            await window.DevBoxFirebase.saveRequest(reqItem);
+        } else {
+            await saveData(data);
+        }
+    }
+
+    async function deleteRequestItem(reqId, data) {
+        data.requests = (data.requests || []).filter(r => Number(r.id) !== Number(reqId));
+        if (isFirebaseMode()) {
+            await window.DevBoxFirebase.deleteRequest(reqId);
+        } else {
+            await saveData(data);
+        }
+    }
+
+    async function saveScriptItem(script, data) {
+        if (isFirebaseMode()) {
+            await window.DevBoxFirebase.saveScript(script);
+        }
+        await saveData(data, { skipFirebase: true });
+    }
+
+    async function deleteScriptItem(script, data) {
+        if (isFirebaseMode()) {
+            await window.DevBoxFirebase.deleteScript(script.slug || script.id);
+        }
+        await saveData(data, { skipFirebase: true });
     }
 
     function generateLicenseKey() {
@@ -189,6 +343,10 @@
 
     function getUserOrders(data, username) {
         const logs = data.unlockLogs || [];
+        const cur = getCurrentUser();
+        if (cur && cur.uid && isFirebaseMode()) {
+            return logs.filter(l => l.uid === cur.uid || (l.username || '').toLowerCase() === (username || '').toLowerCase());
+        }
         if (!username) return [];
         return logs.filter(l => (l.username || '').toLowerCase() === username.toLowerCase());
     }
@@ -204,7 +362,7 @@
         return pending || orders[0];
     }
 
-    function submitOrderRequest({ slug, type = 'Task', method = 'Free Task', amount = 0, transactionId = '', proofs = [], autoApprove = true }, data) {
+    async function submitOrderRequest({ slug, type = 'Task', method = 'Free Task', amount = 0, transactionId = '', proofs = [], autoApprove = true }, data) {
         const user = getCurrentUser();
         const script = (data.scripts || []).find(s => s.slug === slug);
         const status = autoApprove ? 'approved' : 'pending';
@@ -223,6 +381,7 @@
         data.unlockLogs = data.unlockLogs || [];
         const entry = {
             id: Date.now(),
+            uid: user && user.uid ? user.uid : '',
             username: user ? user.username : 'Guest',
             scriptSlug: slug,
             scriptTitle: script ? script.title : slug,
@@ -238,7 +397,15 @@
             timestamp: new Date().toISOString()
         };
         data.unlockLogs.unshift(entry);
-        saveData(data);
+
+        if (isFirebaseMode()) {
+            await window.DevBoxFirebase.saveOrder(entry);
+            if (status === 'approved') {
+                await window.DevBoxFirebase.incrementScriptDownloads(slug);
+            }
+        } else {
+            await saveData(data);
+        }
         return entry;
     }
 
@@ -247,7 +414,7 @@
         return submitOrderRequest({ slug, type, method, amount, autoApprove: true }, data);
     }
 
-    function setOrderStatus(orderId, newStatus, data) {
+    async function setOrderStatus(orderId, newStatus, data) {
         const logs = data.unlockLogs || [];
         const order = logs.find(l => Number(l.id) === Number(orderId));
         if (!order) return null;
@@ -260,8 +427,30 @@
                 script.downloads = (script.downloads || 0) + 1;
             }
         }
-        saveData(data);
+        if (isFirebaseMode()) {
+            await window.DevBoxFirebase.updateOrderStatus(order.id, {
+                status: order.status,
+                zipPassword: order.zipPassword || '',
+                licenseKey: order.licenseKey || ''
+            });
+            if (newStatus === 'approved') {
+                await window.DevBoxFirebase.incrementScriptDownloads(order.scriptSlug);
+            }
+        } else {
+            await saveData(data);
+        }
         return order;
+    }
+
+    async function sendChatMessage(msg, data) {
+        data.chatMessages = data.chatMessages || [];
+        data.chatMessages.push(msg);
+        if (isFirebaseMode()) {
+            await window.DevBoxFirebase.saveChatMessage(msg);
+        } else {
+            await saveData(data);
+        }
+        return msg;
     }
 
     function getGitHubToken() {
@@ -336,18 +525,25 @@
         resetToDefault,
         hasLocalChanges,
         isHybridServer,
+        isFirebaseMode,
         getCurrentUser,
         setCurrentUser,
         logout,
         updateUserPassword,
         getVotedRequests,
         toggleVote,
+        addRequestItem,
+        updateRequestItem,
+        deleteRequestItem,
+        saveScriptItem,
+        deleteScriptItem,
         getUnlockedSlugs,
         getUserOrders,
         getScriptOrderStatus,
         submitOrderRequest,
         unlockScript,
         setOrderStatus,
+        sendChatMessage,
         getGitHubToken,
         setGitHubToken,
         pushToGitHub,

@@ -33,6 +33,22 @@ A complete, GitHub-ready static + hybrid dynamic source code marketplace (**Dev-
 
 ---
 
+## Firebase Production Mode (Cloud Firestore + Firebase Auth — Free Spark Plan)
+
+Dev-Box includes built-in support for a real multi-user production database using **Cloud Firestore** and **Firebase Authentication** (zero backend server needed — works directly on Vercel & GitHub Pages):
+
+1. Go to [Firebase Console](https://console.firebase.google.com/) and create a project on the free **Spark Plan**.
+2. Enable **Authentication → Sign-in method → Email/Password**.
+3. Create a **Firestore Database** (Production mode).
+4. Add a **Web App** in Project Settings and copy the `firebaseConfig` snippet.
+5. Open **`/admin.html` → Sync, Firebase & SEO → Firebase Production Database**:
+   - Paste your snippet and click **Auto-Fill Fields**, check **Enable Firebase Production Mode**, and click **Save Firebase Config**.
+   - Click **1-Click Seed Firestore** (creates/signs in your Firebase Admin account and uploads all 69 scripts, 19 requests, and site config to Firestore).
+   - Click **View firestore.rules** and publish those rules under **Firebase Console → Firestore Database → Rules**.
+   - Click **Push & Publish to GitHub** (or export `site-data.json`) so live visitors connect automatically.
+
+---
+
 ## Optional Local / VPS Run (Node.js Hybrid Mode)
 
 ```bash

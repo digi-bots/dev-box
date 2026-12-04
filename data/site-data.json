@@ -2551,5 +2551,14 @@
       "actionUrl": "https://www.youtube.com/@Codetai",
       "enabled": true
     }
-  ]
+  ],
+  "firebaseConfig": {
+    "enabled": false,
+    "apiKey": "",
+    "authDomain": "",
+    "projectId": "",
+    "storageBucket": "",
+    "messagingSenderId": "",
+    "appId": ""
+  }
 }

@@ -78,7 +78,10 @@
     function updateHybridPill() {
         const pill = document.getElementById('hybrid-status-pill');
         if (!pill) return;
-        if (Store.isHybridServer()) {
+        if (Store.isFirebaseMode()) {
+            pill.className = 'hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200';
+            pill.innerHTML = '<i class="fa-solid fa-fire text-orange-500"></i> <span>Firebase Production DB</span>';
+        } else if (Store.isHybridServer()) {
             pill.className = 'hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
             pill.innerHTML = '<i class="fa-solid fa-server"></i> <span>Node Hybrid Live</span>';
         } else if (Store.hasLocalChanges()) {
@@ -517,7 +520,9 @@
                 state.data.scripts.unshift(payload);
             }
             closeModal();
-            await persist(existing ? 'Script updated!' : 'New script added!');
+            await Store.saveScriptItem(payload, state.data);
+            updateHybridPill();
+            toast(existing ? 'Script updated!' : 'New script added!');
             renderContent();
         };
     }
@@ -1397,6 +1402,7 @@
                                         <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-md text-[11px] font-bold uppercase ${badgeCls}">${escapeHtml(st)}</span></td>
                                         <td class="px-4 py-3 text-xs admin-muted text-slate-500">${escapeHtml(l.date)}</td>
                                         <td class="px-4 py-3 whitespace-nowrap space-x-1">
+                                            ${(l.proofs && l.proofs.length) || l.transactionId ? `<button type="button" onclick="window.DevBoxAdmin.viewOrderProof(${l.id})" class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold hover:bg-indigo-100">Proof</button>` : ''}
                                             ${st !== 'approved' ? `<button type="button" onclick="window.DevBoxAdmin.setOrderStatus(${l.id}, 'approved')" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-bold hover:bg-emerald-100">Approve</button>` : ''}
                                             ${st !== 'rejected' ? `<button type="button" onclick="window.DevBoxAdmin.setOrderStatus(${l.id}, 'rejected')" class="px-2.5 py-1 rounded-lg bg-red-50 text-red-600 text-xs font-bold hover:bg-red-100">Reject</button>` : ''}
                                         </td>
@@ -1439,7 +1445,7 @@
         `;
     }
 
-    // 9. SETTINGS, SEO, BRANDING & HYBRID GITHUB SYNC
+    // 9. SETTINGS, FIREBASE PRODUCTION DB, SEO, BRANDING & HYBRID GITHUB SYNC
     function renderSettingsTab() {
         const { escapeHtml } = Store;
         const b = state.data.branding || {};
@@ -1447,9 +1453,68 @@
         const adm = state.data.adminConfig || {};
         const gh = adm.github || {};
         const token = Store.getGitHubToken();
+        const fb = state.data.firebaseConfig || {};
 
         return `
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="space-y-6">
+                <!-- Firebase Production DB Configurator -->
+                <div class="admin-card bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center text-lg"><i class="fa-solid fa-fire"></i></div>
+                            <div>
+                                <h3 class="font-extrabold text-base">Firebase Production Database (Cloud Firestore + Auth)</h3>
+                                <p class="text-xs admin-muted text-slate-500">Connect your free Firebase Spark project for real multi-user accounts, live task proofs, orders &amp; support chat.</p>
+                            </div>
+                        </div>
+                        <span class="px-3 py-1 rounded-full text-xs font-bold ${Store.isFirebaseMode() ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'}">
+                            ${Store.isFirebaseMode() ? 'LIVE: Connected' : 'Static JSON Mode'}
+                        </span>
+                    </div>
+
+                    <form id="firebase-config-form" class="space-y-4 text-sm">
+                        <div class="p-3.5 rounded-xl border border-slate-200 admin-surface flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <label class="flex items-center gap-2.5 font-bold cursor-pointer">
+                                <input type="checkbox" id="fb-enabled" ${fb.enabled ? 'checked' : ''} class="w-4 h-4 accent-amber-500">
+                                <span>Enable Firebase Production Mode</span>
+                            </label>
+                            <div class="flex flex-wrap gap-2">
+                                <button type="button" onclick="window.DevBoxAdmin.openFirestoreRulesModal()" class="px-3 py-1.5 rounded-lg bg-slate-200/70 admin-surface text-xs font-bold hover:bg-slate-200">
+                                    <i class="fa-solid fa-shield-halved mr-1"></i> View firestore.rules
+                                </button>
+                                <button type="button" onclick="window.DevBoxAdmin.seedFirestoreNow()" class="px-3 py-1.5 rounded-lg bg-amber-500 text-white text-xs font-bold hover:bg-amber-600">
+                                    <i class="fa-solid fa-cloud-arrow-up mr-1"></i> 1-Click Seed Firestore
+                                </button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="block text-xs font-bold uppercase">Quick Paste Firebase Web Snippet (Optional)</label>
+                                <button type="button" onclick="window.DevBoxAdmin.parseFirebaseSnippet()" class="text-xs font-bold text-indigo-600 hover:underline">Auto-Fill Fields</button>
+                            </div>
+                            <textarea id="fb-raw-snippet" rows="3" placeholder="Paste const firebaseConfig = { apiKey: &quot;...&quot;, authDomain: &quot;...&quot;, projectId: &quot;...&quot;, ... };" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs font-mono outline-none"></textarea>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                            <div><label class="block text-xs font-bold uppercase mb-1">API Key</label><input type="text" id="fb-apikey" value="${escapeHtml(fb.apiKey || '')}" placeholder="AIzaSy..." class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none font-mono text-xs"></div>
+                            <div><label class="block text-xs font-bold uppercase mb-1">Auth Domain</label><input type="text" id="fb-authdom" value="${escapeHtml(fb.authDomain || '')}" placeholder="your-app.firebaseapp.com" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none font-mono text-xs"></div>
+                            <div><label class="block text-xs font-bold uppercase mb-1">Project ID</label><input type="text" id="fb-projid" value="${escapeHtml(fb.projectId || '')}" placeholder="your-app-id" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none font-mono text-xs"></div>
+                            <div><label class="block text-xs font-bold uppercase mb-1">Storage Bucket</label><input type="text" id="fb-bucket" value="${escapeHtml(fb.storageBucket || '')}" placeholder="your-app.appspot.com" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none font-mono text-xs"></div>
+                            <div><label class="block text-xs font-bold uppercase mb-1">Messaging Sender ID</label><input type="text" id="fb-sender" value="${escapeHtml(fb.messagingSenderId || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none font-mono text-xs"></div>
+                            <div><label class="block text-xs font-bold uppercase mb-1">App ID</label><input type="text" id="fb-appid" value="${escapeHtml(fb.appId || '')}" placeholder="1:...:web:..." class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none font-mono text-xs"></div>
+                        </div>
+
+                        <div id="fb-status-msg" class="hidden p-3 rounded-xl text-xs font-semibold"></div>
+
+                        <div class="flex flex-wrap items-center gap-3">
+                            <button type="submit" class="px-5 py-2.5 rounded-xl bg-amber-500 text-white text-xs font-bold hover:bg-amber-600">Save Firebase Config</button>
+                            <span class="text-xs admin-muted text-slate-500">Tip: After saving &amp; seeding, click <strong>Push &amp; Publish to GitHub</strong> below so live Vercel/GitHub visitors connect automatically.</span>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <!-- GitHub Live Sync -->
                 <div class="admin-card bg-white rounded-2xl border border-slate-200 p-6 space-y-4 h-fit">
                     <div class="flex items-center gap-3 border-b border-slate-100 pb-3">
@@ -1586,11 +1651,47 @@
                     </div>
                     <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700">Save SEO, Branding & Security</button>
                 </form>
+                </div>
             </div>
         `;
     }
 
     function bindSettingsForms() {
+        const fbForm = document.getElementById('firebase-config-form');
+        if (fbForm) {
+            fbForm.onsubmit = async function (e) {
+                e.preventDefault();
+                const cfg = {
+                    enabled: document.getElementById('fb-enabled').checked,
+                    apiKey: document.getElementById('fb-apikey').value.trim(),
+                    authDomain: document.getElementById('fb-authdom').value.trim(),
+                    projectId: document.getElementById('fb-projid').value.trim(),
+                    storageBucket: document.getElementById('fb-bucket').value.trim(),
+                    messagingSenderId: document.getElementById('fb-sender').value.trim(),
+                    appId: document.getElementById('fb-appid').value.trim()
+                };
+                state.data.firebaseConfig = cfg;
+                if (window.DevBoxFirebase) {
+                    window.DevBoxFirebase.setLocalConfigOverride(cfg);
+                }
+                await persist('Firebase config saved! Reloading connection...');
+                if (cfg.enabled && cfg.apiKey && cfg.projectId && window.DevBoxFirebase) {
+                    try {
+                        await window.DevBoxFirebase.init(cfg);
+                        const st = document.getElementById('fb-status-msg');
+                        st.className = 'p-3 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700';
+                        st.textContent = `Connected to Firebase project "${cfg.projectId}". Now sign in or click "1-Click Seed Firestore" to upload initial data.`;
+                        st.classList.remove('hidden');
+                    } catch (err) {
+                        const st = document.getElementById('fb-status-msg');
+                        st.className = 'p-3 rounded-xl text-xs font-semibold bg-red-50 text-red-700';
+                        st.textContent = err.message;
+                        st.classList.remove('hidden');
+                    }
+                }
+            };
+        }
+
         const ghForm = document.getElementById('github-sync-form');
         if (ghForm) {
             ghForm.onsubmit = async function (e) {
@@ -1659,17 +1760,54 @@
         state.data = await Store.loadData();
         updateHybridPill();
 
-        const isAuthed = sessionStorage.getItem(ADMIN_SESSION_KEY) === 'true' || Store.getCurrentUser()?.role === 'admin';
+        const isFb = Store.isFirebaseMode();
+        const curUser = Store.getCurrentUser();
+        const isAuthed = isFb
+            ? (curUser && curUser.role === 'admin')
+            : (sessionStorage.getItem(ADMIN_SESSION_KEY) === 'true' || curUser?.role === 'admin');
+
         if (!isAuthed) {
             document.getElementById('admin-login-gate').classList.remove('hidden');
-            document.getElementById('demo-admin-btn').onclick = () => {
-                document.getElementById('adm-email').value = state.data.adminConfig?.adminEmail || 'admin@dev-box.com';
-                document.getElementById('adm-pass').value = state.data.adminConfig?.adminPassword || 'admin123';
-            };
-            document.getElementById('admin-login-form').onsubmit = (e) => {
+            const demoBtn = document.getElementById('demo-admin-btn');
+            if (isFb && demoBtn) {
+                demoBtn.classList.add('hidden');
+            } else if (demoBtn) {
+                demoBtn.onclick = () => {
+                    document.getElementById('adm-email').value = state.data.adminConfig?.adminEmail || 'admin@dev-box.com';
+                    document.getElementById('adm-pass').value = state.data.adminConfig?.adminPassword || 'admin123';
+                };
+            }
+            document.getElementById('admin-login-form').onsubmit = async (e) => {
                 e.preventDefault();
                 const em = document.getElementById('adm-email').value.trim().toLowerCase();
                 const pw = document.getElementById('adm-pass').value;
+                const err = document.getElementById('admin-auth-err');
+                err.classList.add('hidden');
+
+                if (isFb && window.DevBoxFirebase) {
+                    try {
+                        const profile = await window.DevBoxFirebase.loginWithUsernameOrEmail(em, pw);
+                        if (profile.role !== 'admin') {
+                            err.textContent = 'Access denied: this Firebase account does not have role "admin" in users/{uid}.';
+                            err.classList.remove('hidden');
+                            return;
+                        }
+                        Store.setCurrentUser(profile);
+                        sessionStorage.setItem(ADMIN_SESSION_KEY, 'true');
+                        state.data = await Store.loadData(true);
+                        updateHybridPill();
+                        document.getElementById('admin-login-gate').classList.add('hidden');
+                        document.getElementById('admin-shell').classList.remove('hidden');
+                        document.getElementById('sidebar-brand-name').textContent = state.data.branding?.siteName || 'Dev-Box';
+                        renderNav();
+                        renderContent();
+                    } catch (ex) {
+                        err.textContent = ex.message || 'Firebase Admin login failed.';
+                        err.classList.remove('hidden');
+                    }
+                    return;
+                }
+
                 const cfg = state.data.adminConfig || {};
                 if ((em === (cfg.adminEmail || 'admin@dev-box.com').toLowerCase() || em === 'admin') && pw === (cfg.adminPassword || 'admin123')) {
                     sessionStorage.setItem(ADMIN_SESSION_KEY, 'true');
@@ -1679,7 +1817,6 @@
                     renderNav();
                     renderContent();
                 } else {
-                    const err = document.getElementById('admin-auth-err');
                     err.textContent = 'Invalid admin email or password.';
                     err.classList.remove('hidden');
                 }
@@ -1711,9 +1848,160 @@
             renderContent();
         },
         setOrderStatus: async (orderId, status) => {
-            Store.setOrderStatus(orderId, status, state.data);
-            await persist(`Order marked as ${status}!`);
+            await Store.setOrderStatus(orderId, status, state.data);
+            updateHybridPill();
+            toast(`Order marked as ${status}!`);
             renderContent();
+        },
+        viewOrderProof: (orderId) => {
+            const { escapeHtml } = Store;
+            const order = (state.data.unlockLogs || []).find(l => Number(l.id) === Number(orderId));
+            if (!order) return;
+            const proofsHtml = (order.proofs || []).map(p => `
+                <div class="p-3 rounded-xl border border-slate-200 admin-surface space-y-2">
+                    <p class="text-xs font-bold">${escapeHtml(p.step || 'Proof')} — <span class="font-mono text-slate-500">${escapeHtml(p.file || '')}</span></p>
+                    ${p.previewDataUrl ? `<img src="${escapeHtml(p.previewDataUrl)}" class="w-full max-h-64 object-contain rounded-lg border border-slate-200 bg-slate-50">` : '<p class="text-xs text-slate-400">No image preview stored.</p>'}
+                </div>
+            `).join('');
+            openModal(`
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-lg font-extrabold">Submission Proof — ${escapeHtml(order.username)}</h3>
+                    <button type="button" onclick="window.DevBoxAdmin.closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div class="space-y-3 text-sm max-h-[65vh] overflow-y-auto">
+                    <p class="text-xs"><strong>Script:</strong> ${escapeHtml(order.scriptTitle)}</p>
+                    <p class="text-xs"><strong>Method:</strong> ${escapeHtml(order.method)} ${order.transactionId ? `| <strong>TX ID:</strong> <code class="font-mono">${escapeHtml(order.transactionId)}</code>` : ''}</p>
+                    ${proofsHtml || '<p class="text-xs text-slate-400">No uploaded screenshots.</p>'}
+                </div>
+                <div class="flex justify-end gap-2 mt-4 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="window.DevBoxAdmin.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold">Close</button>
+                    <button type="button" onclick="window.DevBoxAdmin.closeModal(); window.DevBoxAdmin.setOrderStatus(${order.id}, 'approved')" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Approve</button>
+                </div>
+            `);
+        },
+        parseFirebaseSnippet: () => {
+            const raw = document.getElementById('fb-raw-snippet')?.value || '';
+            const keys = ['apiKey', 'authDomain', 'projectId', 'storageBucket', 'messagingSenderId', 'appId'];
+            const map = {
+                apiKey: 'fb-apikey',
+                authDomain: 'fb-authdom',
+                projectId: 'fb-projid',
+                storageBucket: 'fb-bucket',
+                messagingSenderId: 'fb-sender',
+                appId: 'fb-appid'
+            };
+            let found = 0;
+            keys.forEach(k => {
+                const m = raw.match(new RegExp(k + '\\s*:\\s*["\']([^"\']+)["\']'));
+                if (m && document.getElementById(map[k])) {
+                    document.getElementById(map[k]).value = m[1].trim();
+                    found++;
+                }
+            });
+            toast(found ? `Parsed ${found} Firebase fields!` : 'Could not find Firebase keys in snippet.');
+        },
+        openFirestoreRulesModal: async () => {
+            let rulesText = '';
+            try {
+                const res = await fetch('./firestore.rules?t=' + Date.now());
+                if (res.ok) rulesText = await res.text();
+            } catch {}
+            if (!rulesText) rulesText = 'See firestore.rules in the root of your repository.';
+            openModal(`
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-lg font-extrabold">Production Firestore Security Rules</h3>
+                    <button type="button" onclick="window.DevBoxAdmin.closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <p class="text-xs text-slate-500 mb-3">Paste these rules into <strong>Firebase Console → Firestore Database → Rules</strong> and click Publish.</p>
+                <pre class="p-3 rounded-xl bg-slate-900 text-emerald-300 text-[11px] font-mono overflow-x-auto max-h-72">${Store.escapeHtml(rulesText)}</pre>
+                <div class="flex justify-end gap-2 mt-4">
+                    <button type="button" onclick="navigator.clipboard.writeText(document.querySelector('#admin-modal-card pre').textContent); window.DevBoxAdmin.closeModal();" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">Copy Rules & Close</button>
+                </div>
+            `);
+        },
+        seedFirestoreNow: async () => {
+            const cfg = {
+                enabled: document.getElementById('fb-enabled')?.checked ?? state.data.firebaseConfig?.enabled ?? true,
+                apiKey: (document.getElementById('fb-apikey')?.value || state.data.firebaseConfig?.apiKey || '').trim(),
+                authDomain: (document.getElementById('fb-authdom')?.value || state.data.firebaseConfig?.authDomain || '').trim(),
+                projectId: (document.getElementById('fb-projid')?.value || state.data.firebaseConfig?.projectId || '').trim(),
+                storageBucket: (document.getElementById('fb-bucket')?.value || state.data.firebaseConfig?.storageBucket || '').trim(),
+                messagingSenderId: (document.getElementById('fb-sender')?.value || state.data.firebaseConfig?.messagingSenderId || '').trim(),
+                appId: (document.getElementById('fb-appid')?.value || state.data.firebaseConfig?.appId || '').trim()
+            };
+            const st = document.getElementById('fb-status-msg');
+            if (!cfg.apiKey || !cfg.projectId) {
+                if (st) {
+                    st.className = 'p-3 rounded-xl text-xs font-semibold bg-red-50 text-red-700';
+                    st.textContent = 'Enter your Firebase API Key and Project ID first.';
+                    st.classList.remove('hidden');
+                }
+                return;
+            }
+            cfg.enabled = true;
+            state.data.firebaseConfig = cfg;
+            if (window.DevBoxFirebase) window.DevBoxFirebase.setLocalConfigOverride(cfg);
+            if (st) {
+                st.className = 'p-3 rounded-xl text-xs font-semibold bg-indigo-50 text-indigo-700';
+                st.textContent = 'Connecting & seeding 69 scripts, 19 requests, and config to Firestore...';
+                st.classList.remove('hidden');
+            }
+            try {
+                const { auth, db } = await window.DevBoxFirebase.init(cfg);
+                // Ensure signed-in admin user exists in Firebase Auth or ask user to create/sign-in
+                if (!auth.currentUser) {
+                    const adminEmail = state.data.adminConfig?.adminEmail || 'admin@dev-box.com';
+                    const email = prompt('Sign in or create your Firebase Admin account first.\nEnter Admin Email:', adminEmail);
+                    if (!email) return;
+                    const password = prompt('Enter Firebase Admin Password (min 6 chars):');
+                    if (!password) return;
+                    try {
+                        await auth.signInWithEmailAndPassword(email.trim(), password);
+                    } catch {
+                        const cred = await auth.createUserWithEmailAndPassword(email.trim(), password);
+                        await db.collection('users').doc(cred.user.uid).set({
+                            uid: cred.user.uid,
+                            id: cred.user.uid,
+                            username: 'admin',
+                            email: email.trim(),
+                            role: 'admin',
+                            status: 'active',
+                            joined: Store.formatDate(new Date())
+                        });
+                    }
+                }
+                if (auth.currentUser) {
+                    await db.collection('users').doc(auth.currentUser.uid).set({
+                        uid: auth.currentUser.uid,
+                        id: auth.currentUser.uid,
+                        username: 'admin',
+                        email: auth.currentUser.email,
+                        role: 'admin',
+                        status: 'active',
+                        joined: Store.formatDate(new Date())
+                    }, { merge: true });
+                    Store.setCurrentUser({
+                        uid: auth.currentUser.uid,
+                        id: auth.currentUser.uid,
+                        username: 'admin',
+                        email: auth.currentUser.email,
+                        role: 'admin'
+                    });
+                }
+                const counts = await window.DevBoxFirebase.seedAllToFirestore(state.data);
+                if (st) {
+                    st.className = 'p-3 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700';
+                    st.textContent = `Seeded Firestore successfully! (${counts.scripts} scripts, ${counts.requests} requests, config/site & admin profile).`;
+                }
+                await Store.saveData(state.data, { skipFirebase: true });
+                updateHybridPill();
+                toast('Firestore seeded & connected!');
+            } catch (err) {
+                if (st) {
+                    st.className = 'p-3 rounded-xl text-xs font-semibold bg-red-50 text-red-700';
+                    st.textContent = 'Seed error: ' + err.message + ' — Check Firestore Rules (temporarily allow write or publish firestore.rules after promoting admin).';
+                }
+            }
         },
         deleteGateway: async (idx) => {
             state.data.paymentMethods.splice(idx, 1);
@@ -1731,16 +2019,20 @@
         setScriptPage: (p) => { state.scriptPage = p; renderContent(); },
         toggleScriptFlag: async (id, key) => {
             const s = state.data.scripts.find(x => x.id === id);
-            if (s) { s[key] = !s[key]; await persist('Updated!'); renderContent(); }
+            if (s) { s[key] = !s[key]; await Store.saveScriptItem(s, state.data); updateHybridPill(); toast('Updated!'); renderContent(); }
         },
         toggleScriptStatus: async (id) => {
             const s = state.data.scripts.find(x => x.id === id);
-            if (s) { s.status = s.status === 'draft' ? 'published' : 'draft'; await persist('Status updated!'); renderContent(); }
+            if (s) { s.status = s.status === 'draft' ? 'published' : 'draft'; await Store.saveScriptItem(s, state.data); updateHybridPill(); toast('Status updated!'); renderContent(); }
         },
         deleteScript: async (id) => {
             if (!confirm('Delete this script?')) return;
+            const target = state.data.scripts.find(x => x.id === id);
             state.data.scripts = state.data.scripts.filter(x => x.id !== id);
-            await persist('Script deleted!');
+            if (target) await Store.deleteScriptItem(target, state.data);
+            else await persist('Script deleted!');
+            updateHybridPill();
+            toast('Script deleted!');
             renderContent();
         },
         deleteCategory: async (idx) => {
@@ -1794,16 +2086,16 @@
         setReqFilter: (f) => { state.reqFilter = f; renderContent(); },
         updateRequestStatus: async (id, status) => {
             const r = state.data.requests.find(x => x.id === id);
-            if (r) { r.status = status; await persist('Request status updated!'); renderContent(); }
+            if (r) { r.status = status; await Store.updateRequestItem(r, state.data); toast('Request status updated!'); renderContent(); }
         },
         saveRequestNote: async (id) => {
             const r = state.data.requests.find(x => x.id === id);
             const inp = document.getElementById(`req-note-${id}`);
-            if (r && inp) { r.admin_note = inp.value.trim(); await persist('Developer note saved!'); }
+            if (r && inp) { r.admin_note = inp.value.trim(); await Store.updateRequestItem(r, state.data); toast('Developer note saved!'); }
         },
         deleteRequest: async (id) => {
-            state.data.requests = state.data.requests.filter(x => x.id !== id);
-            await persist('Request deleted!');
+            await Store.deleteRequestItem(id, state.data);
+            toast('Request deleted!');
             renderContent();
         },
         selectPage: (sl) => { state.selectedPageSlug = sl; renderContent(); },
@@ -1821,15 +2113,16 @@
             const inp = document.getElementById('admin-chat-reply');
             const text = inp?.value.trim();
             if (!text) return;
-            state.data.chatMessages = state.data.chatMessages || [];
-            state.data.chatMessages.push({
+            const cur = Store.getCurrentUser();
+            await Store.sendChatMessage({
                 id: Date.now(),
+                uid: (cur && cur.uid) || '',
                 sender: 'Dev-Box Support',
                 role: 'admin',
                 text,
                 time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-            });
-            await persist('Reply sent!');
+            }, state.data);
+            toast('Reply sent!');
             renderContent();
         },
         exportJson: () => {
@@ -1863,9 +2156,9 @@
             toast('Reset to cloned default!');
             renderContent();
         },
-        adminLogout: () => {
+        adminLogout: async () => {
             sessionStorage.removeItem(ADMIN_SESSION_KEY);
-            Store.logout();
+            await Store.logout();
             window.location.reload();
         }
     };
