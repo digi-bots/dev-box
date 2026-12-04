@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Request a Project — Dev-Box</title>
     <meta name="theme-color" content="#6366f1">
-    <link rel="icon" href="assets/uploads/branding/23b3304e2e29071cf315ef9d56c69f7b.png">
+    <link rel="icon" href="assets/uploads/branding/dev-box-favicon.png">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -74,23 +74,42 @@
                 const box = document.getElementById('submit');
                 if (user) {
                     box.innerHTML = `
-                        <form id="new-request-form" class="bg-white border border-slate-200 rounded-3xl p-6 md:p-8 mb-10 shadow-sm space-y-4">
-                            <h2 class="text-lg font-bold text-slate-800">Submit Your Project Idea</h2>
-                            <div>
-                                <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Project Title</label>
-                                <input type="text" id="req-title" required placeholder="e.g. Multi-Vendor Digital Marketplace Script"
-                                    class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm">
+                        <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden mb-10">
+                            <div class="bg-gradient-to-r from-indigo-50 to-purple-50 p-6 md:p-8 border-b border-slate-100">
+                                <h2 class="font-bold text-lg text-slate-800">Submit a New Idea</h2>
+                                <p class="text-sm text-slate-500 mt-1">Note: Links and Images are strictly prohibited.</p>
                             </div>
-                            <div>
-                                <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Description & Features</label>
-                                <textarea id="req-desc" rows="3" required placeholder="Describe what features, payment gateways, or stack you need..."
-                                    class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm"></textarea>
-                            </div>
-                            <button type="submit" class="px-6 py-3 bg-indigo-600 text-white text-sm font-bold rounded-xl hover:bg-indigo-700 transition shadow-lg shadow-indigo-500/30">
-                                <i class="fa-solid fa-paper-plane mr-2"></i> Submit Request
-                            </button>
-                        </form>
+                            <form id="new-request-form" class="p-6 md:p-8 space-y-5">
+                                <div>
+                                    <div class="flex justify-between items-end mb-1">
+                                        <label class="block text-sm font-bold text-slate-700">Project Title / Idea</label>
+                                        <span class="text-[11px] font-semibold text-slate-400" id="title-count">0/100</span>
+                                    </div>
+                                    <input type="text" id="req-title" required maxlength="100" placeholder="e.g., Advanced Inventory Management System"
+                                        class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition">
+                                </div>
+                                <div>
+                                    <div class="flex justify-between items-end mb-1">
+                                        <label class="block text-sm font-bold text-slate-700">Brief Description</label>
+                                        <span class="text-[11px] font-semibold text-slate-400" id="desc-count">0/500</span>
+                                    </div>
+                                    <textarea id="req-desc" rows="4" required maxlength="500" placeholder="Describe the features you need..."
+                                        class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition text-sm"></textarea>
+                                </div>
+                                <div class="pt-2">
+                                    <button type="submit" class="w-full md:w-auto px-8 py-3 bg-indigo-600 text-white text-sm font-bold rounded-xl hover:bg-indigo-700 transition shadow-lg shadow-indigo-500/30">
+                                        <i class="fa-solid fa-paper-plane mr-2"></i> Submit Request
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
                     `;
+                    document.getElementById('req-title').addEventListener('input', function () {
+                        document.getElementById('title-count').textContent = `${this.value.length}/100`;
+                    });
+                    document.getElementById('req-desc').addEventListener('input', function () {
+                        document.getElementById('desc-count').textContent = `${this.value.length}/500`;
+                    });
                     document.getElementById('new-request-form').addEventListener('submit', async function (e) {
                         e.preventDefault();
                         const title = document.getElementById('req-title').value.trim();

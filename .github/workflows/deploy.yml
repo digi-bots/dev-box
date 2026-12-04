@@ -1,4 +1,4 @@
-name: Deploy DevGive to GitHub Pages
+name: Deploy Dev-Box to GitHub Pages
 
 on:
   push:

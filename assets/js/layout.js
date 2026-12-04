@@ -4,6 +4,9 @@
 (function (window) {
     const { escapeHtml, getCurrentUser, logout } = window.DevBoxStore;
 
+    const DEFAULT_LOGO = 'assets/uploads/branding/dev-box-logo.png';
+    const DEFAULT_FAVICON = 'assets/uploads/branding/dev-box-favicon.png';
+
     function isActivePath(url) {
         const path = window.location.pathname.split('/').pop() || 'index.html';
         const target = (url || '').split('?')[0].split('#')[0];
@@ -27,7 +30,7 @@
         const title = customTitle || `${branding.siteName || 'Dev-Box'} - ${branding.tagline || 'Premium Source Code Marketplace'}`;
         const desc = customDesc || branding.metaDescription || '';
         const kw = branding.metaKeywords || '';
-        const img = customImg || branding.logoUrl || '';
+        const img = customImg || branding.logoUrl || DEFAULT_LOGO;
         const theme = branding.themeColor || '#6366f1';
 
         document.title = title;
@@ -40,15 +43,15 @@
         setMetaTag('property', 'og:description', desc);
         setMetaTag('property', 'og:image', img);
 
-        if (branding.faviconUrl) {
-            let link = document.querySelector("link[rel='icon']");
-            if (!link) {
-                link = document.createElement('link');
-                link.rel = 'icon';
-                document.head.appendChild(link);
-            }
-            link.href = branding.faviconUrl;
+        const favUrl = branding.faviconUrl || DEFAULT_FAVICON;
+        let link = document.querySelector("link[rel='icon']");
+        if (!link) {
+            link = document.createElement('link');
+            link.rel = 'icon';
+            document.head.appendChild(link);
         }
+        link.href = favUrl;
+
         if (theme) {
             document.documentElement.style.setProperty('--brand-primary', theme);
         }
@@ -59,12 +62,13 @@
         if (!el) return;
 
         const branding = data.branding || {};
+        const logoSrc = branding.logoUrl || DEFAULT_LOGO;
         const headerMenus = (data.menus && data.menus.header) || [];
         const user = getCurrentUser();
 
         syncSeoMeta(data);
 
-        // Build Desktop Navigation + Sub-menus
+        // Desktop Navigation + Sub-menus
         const navHtml = headerMenus
             .filter(m => m.visible !== false)
             .map(m => {
@@ -112,36 +116,43 @@
                 `;
             }).join('');
 
-        // User Actions / Profile Dropdown
+        // User Actions / Profile Dropdown (Matches DevGive logged-in & logged-out header)
         let userActionsHtml = '';
         if (user) {
-            const initials = (user.username || 'U').slice(0, 2).toUpperCase();
+            const initials = (user.username || 'U').slice(0, 1).toUpperCase();
             userActionsHtml = `
+                <a href="chat.html" title="Support Chat" class="relative w-10 h-10 rounded-full hover:bg-indigo-50 flex items-center justify-center text-indigo-600 transition">
+                    <i class="fa-solid fa-comment-dots text-lg"></i>
+                </a>
                 <div class="relative" id="profile-dropdown-container">
-                    <button type="button" onclick="window.DevBoxLayout.toggleProfileDropdown()"
-                        class="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 transition text-sm font-semibold text-slate-700">
-                        <span class="w-7 h-7 rounded-full bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-xs font-bold flex items-center justify-center">${escapeHtml(initials)}</span>
-                        <span class="hidden sm:inline max-w-[100px] truncate">${escapeHtml(user.username)}</span>
-                        <i class="fa-solid fa-chevron-down text-[10px] text-slate-400"></i>
+                    <button type="button" onclick="window.DevBoxLayout.toggleProfileDropdown()" class="flex items-center gap-2 focus:outline-none">
+                        <div class="w-9 h-9 rounded-full bg-gradient-to-tr from-indigo-500 to-purple-500 text-white flex items-center justify-center font-bold shadow-md">
+                            ${escapeHtml(initials)}
+                        </div>
+                        <span class="hidden md:block text-sm font-semibold text-slate-700 max-w-[110px] truncate">${escapeHtml(user.username)}</span>
+                        <i class="fa-solid fa-chevron-down text-xs text-slate-400 hidden md:block"></i>
                     </button>
-                    <div id="profile-dropdown" class="hidden absolute right-0 top-full mt-2 w-56 bg-white rounded-2xl shadow-xl border border-slate-100 p-2 z-[10000]">
-                        <div class="px-3 py-2 border-b border-slate-100 mb-1">
+                    <div id="profile-dropdown" class="absolute right-0 mt-2 w-52 bg-white rounded-xl shadow-xl border border-slate-100 py-2 hidden z-[10000]">
+                        <div class="px-4 py-2 border-b border-slate-100 mb-1">
                             <p class="text-xs font-bold text-slate-800 truncate">${escapeHtml(user.username)}</p>
                             <p class="text-[11px] text-slate-400 truncate">${escapeHtml(user.email || '')}</p>
                         </div>
-                        <a href="profile.html" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-slate-600 hover:bg-indigo-50 hover:text-indigo-600 transition">
-                            <i class="fa-solid fa-user w-4 text-center"></i> My Profile
+                        <a href="dashboard.html" class="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-indigo-600">
+                            <i class="fa-solid fa-gauge w-4 mr-2 text-slate-400"></i> Dashboard
                         </a>
-                        <a href="chat.html" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-slate-600 hover:bg-indigo-50 hover:text-indigo-600 transition">
-                            <i class="fa-solid fa-comment-dots w-4 text-center"></i> Support Chat
+                        <a href="orders.html" class="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-indigo-600">
+                            <i class="fa-solid fa-clock-rotate-left w-4 mr-2 text-slate-400"></i> My Activity
                         </a>
-                        <a href="admin.html" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-semibold text-indigo-600 hover:bg-indigo-50 transition">
-                            <i class="fa-solid fa-gauge-high w-4 text-center"></i> Admin Panel
+                        <a href="profile.html" class="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-indigo-600">
+                            <i class="fa-solid fa-user-gear w-4 mr-2 text-slate-400"></i> Settings
+                        </a>
+                        <a href="admin.html" class="block px-4 py-2 text-sm font-semibold text-indigo-600 hover:bg-indigo-50">
+                            <i class="fa-solid fa-sliders w-4 mr-2"></i> Admin Panel
                         </a>
                         <div class="h-px bg-slate-100 my-1"></div>
                         <button type="button" onclick="window.DevBoxLayout.handleLogout()"
-                            class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-red-600 hover:bg-red-50 transition text-left">
-                            <i class="fa-solid fa-right-from-bracket w-4 text-center"></i> Log out
+                            class="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50">
+                            <i class="fa-solid fa-power-off w-4 mr-2"></i> Logout
                         </button>
                     </div>
                 </div>
@@ -156,7 +167,7 @@
             `;
         }
 
-        // Mobile Drawer Menu (cloned + submenus)
+        // Mobile Drawer Menu
         const mobileDrawerHtml = headerMenus
             .filter(m => m.visible !== false)
             .map((m, idx) => {
@@ -195,6 +206,21 @@
                 `;
             }).join('');
 
+        const drawerFooterHtml = user ? `
+            <div class="p-4 border-t border-slate-100 space-y-2">
+                <div class="grid grid-cols-2 gap-2">
+                    <a href="dashboard.html" class="py-2.5 text-center rounded-xl bg-indigo-50 text-indigo-700 text-xs font-bold">Dashboard</a>
+                    <a href="orders.html" class="py-2.5 text-center rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">My Activity</a>
+                </div>
+                <button type="button" onclick="window.DevBoxLayout.handleLogout()" class="w-full py-2.5 text-center rounded-xl border border-red-200 text-red-600 text-xs font-bold">Logout (${escapeHtml(user.username)})</button>
+            </div>
+        ` : `
+            <div class="p-4 border-t border-slate-100 flex gap-2">
+                <a href="login.html" class="flex-1 py-2.5 text-center rounded-xl border border-slate-200 text-sm font-bold text-slate-700">Log in</a>
+                <a href="register.html" class="flex-1 py-2.5 text-center rounded-xl bg-indigo-600 text-white text-sm font-bold">Sign Up</a>
+            </div>
+        `;
+
         el.className = 'sticky top-0 z-[9999] bg-white border-b border-slate-200 shadow-sm isolate';
         el.innerHTML = `
             <div class="max-w-7xl mx-auto px-4 md:px-6 h-16 flex items-center justify-between gap-3 md:gap-4">
@@ -204,7 +230,7 @@
                         <i class="fa-solid fa-bars"></i>
                     </button>
                     <a href="index.html" class="flex items-center gap-2 text-xl font-extrabold text-indigo-600 flex-shrink-0">
-                        <img src="${escapeHtml(branding.logoUrl || 'assets/uploads/branding/96edb4f3a80fcf7dd101b003d522a4a9.png')}" alt="${escapeHtml(branding.siteName || 'Dev-Box')}" class="h-8 object-contain">
+                        <img src="${escapeHtml(logoSrc)}" alt="${escapeHtml(branding.siteName || 'Dev-Box')}" class="h-8 object-contain">
                     </a>
                 </div>
 
@@ -256,22 +282,27 @@
                 <div class="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" onclick="window.DevBoxLayout.toggleMobileDrawer(false)"></div>
                 <div class="relative w-80 max-w-[85vw] h-full bg-white shadow-2xl flex flex-col">
                     <div class="p-4 border-b border-slate-100 flex items-center justify-between">
-                        <img src="${escapeHtml(branding.logoUrl || 'assets/uploads/branding/96edb4f3a80fcf7dd101b003d522a4a9.png')}" alt="Dev-Box" class="h-7 object-contain">
+                        <img src="${escapeHtml(logoSrc)}" alt="${escapeHtml(branding.siteName || 'Dev-Box')}" class="h-7 object-contain">
                         <button type="button" onclick="window.DevBoxLayout.toggleMobileDrawer(false)" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center">
                             <i class="fa-solid fa-xmark"></i>
                         </button>
                     </div>
                     <div class="flex-1 overflow-y-auto p-3 space-y-1">
                         ${mobileDrawerHtml}
+                        ${user ? `
+                            <a href="dashboard.html" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold text-slate-800 hover:bg-slate-50 border-b border-slate-100">
+                                <i class="fa-solid fa-gauge w-4 text-center text-indigo-600"></i> Dashboard
+                            </a>
+                            <a href="orders.html" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold text-slate-800 hover:bg-slate-50 border-b border-slate-100">
+                                <i class="fa-solid fa-clock-rotate-left w-4 text-center text-indigo-600"></i> My Activity
+                            </a>
+                        ` : ''}
                         <a href="admin.html" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold text-indigo-600 bg-indigo-50 mt-3">
                             <i class="fa-solid fa-gauge-high w-4 text-center"></i>
                             Hybrid Admin Panel
                         </a>
                     </div>
-                    <div class="p-4 border-t border-slate-100 flex gap-2">
-                        <a href="login.html" class="flex-1 py-2.5 text-center rounded-xl border border-slate-200 text-sm font-bold text-slate-700">Log in</a>
-                        <a href="register.html" class="flex-1 py-2.5 text-center rounded-xl bg-indigo-600 text-white text-sm font-bold">Sign Up</a>
-                    </div>
+                    ${drawerFooterHtml}
                 </div>
             </div>
         `;
@@ -362,6 +393,7 @@
         if (!el) return;
 
         const branding = data.branding || {};
+        const logoSrc = branding.logoUrl || DEFAULT_LOGO;
         const footerLinks = (data.menus && data.menus.footer) || [];
         const mobileNav = (data.menus && data.menus.mobileBottom) || [];
 
@@ -387,7 +419,7 @@
             <footer class="bg-white border-t border-slate-200 mt-auto pb-24 md:pb-0">
                 <div class="max-w-4xl mx-auto px-4 py-12 text-center">
                     <a href="index.html" class="inline-flex items-center gap-2 text-2xl font-extrabold text-slate-800 mb-4">
-                        <img src="${escapeHtml(branding.logoUrl || 'assets/uploads/branding/96edb4f3a80fcf7dd101b003d522a4a9.png')}" alt="${escapeHtml(branding.siteName || 'Dev-Box')}" class="h-10 object-contain">
+                        <img src="${escapeHtml(logoSrc)}" alt="${escapeHtml(branding.siteName || 'Dev-Box')}" class="h-10 object-contain">
                     </a>
 
                     <p class="text-sm text-slate-500 leading-relaxed max-w-2xl mx-auto mb-8">
@@ -440,6 +472,14 @@
         }, 3000);
     }
 
+    function copyText(text, label) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(() => showToast((label || 'Text') + ' copied!'));
+        } else {
+            showToast((label || 'Text') + ' copied!');
+        }
+    }
+
     function toggleProfileDropdown() {
         const pd = document.getElementById('profile-dropdown');
         if (pd) pd.classList.toggle('hidden');
@@ -458,11 +498,13 @@
     }
 
     window.showToast = showToast;
+    window.copyText = copyText;
     window.DevBoxLayout = {
         syncSeoMeta,
         renderHeader,
         renderFooter,
         showToast,
+        copyText,
         toggleProfileDropdown,
         toggleMobileDrawer,
         handleLogout

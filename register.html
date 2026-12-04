@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#6366f1">
     <title>Create Account — Dev-Box</title>
-    <link rel="icon" href="assets/uploads/branding/23b3304e2e29071cf315ef9d56c69f7b.png">
+    <link rel="icon" href="assets/uploads/branding/dev-box-favicon.png">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -16,7 +16,7 @@
         <div class="w-full max-w-md">
             <div class="text-center mb-8">
                 <a href="index.html" class="inline-flex items-center justify-center gap-2 text-2xl font-extrabold text-indigo-600 transition hover:scale-105">
-                    <img id="auth-logo" src="assets/uploads/branding/96edb4f3a80fcf7dd101b003d522a4a9.png" alt="Dev-Box" class="h-12 object-contain">
+                    <img id="auth-logo" src="assets/uploads/branding/dev-box-logo.png" alt="Dev-Box" class="h-12 object-contain">
                 </a>
                 <p id="auth-tagline" class="mt-3 text-sm text-slate-500 font-medium">Professional code marketplace</p>
             </div>
@@ -51,7 +51,7 @@
                 </form>
 
                 <p class="text-center text-sm text-slate-500 mt-6">
-                    Already have an account? <a href="login.html" class="font-bold text-indigo-600 hover:underline">Sign in</a>
+                    Already have an account? <a id="to-login-link" href="login.html" class="font-bold text-indigo-600 hover:underline">Sign in</a>
                 </p>
             </div>
 
@@ -63,6 +63,20 @@
     <script src="assets/js/layout.js"></script>
     <script>
         let loadedData = null;
+        const urlParams = new URLSearchParams(window.location.search);
+        const redirectTarget = urlParams.get('redirect') || '';
+
+        if (redirectTarget) {
+            const loginLink = document.getElementById('to-login-link');
+            if (loginLink) loginLink.href = 'login.html?redirect=' + encodeURIComponent(redirectTarget);
+        }
+
+        function getSafeRedirect(fallback) {
+            if (!redirectTarget) return fallback;
+            if (/^https?:\/\//i.test(redirectTarget) || redirectTarget.startsWith('//')) return fallback;
+            return redirectTarget;
+        }
+
         (async function () {
             loadedData = await window.DevBoxStore.loadData();
             const b = loadedData.branding || {};
@@ -102,7 +116,7 @@
             loadedData.users.push(newUser);
             await window.DevBoxStore.saveData(loadedData);
             window.DevBoxStore.setCurrentUser(newUser);
-            window.location.href = 'index.html';
+            window.location.href = getSafeRedirect('dashboard.html');
         });
     </script>
 </body>

@@ -11,13 +11,20 @@
             var parts = path.split('/').filter(Boolean);
             // Detect repo base if hosted on username.github.io/repo-name/
             var scriptsIdx = parts.indexOf('scripts');
+            var tasksIdx = parts.indexOf('tasks');
+            var chkIdx = parts.indexOf('checkout');
             var pageIdx = parts.indexOf('page');
             var adminIdx = parts.indexOf('admin');
             var reqIdx = parts.indexOf('requests');
+            var dashIdx = parts.indexOf('dashboard');
+
+            function baseFor(idx) {
+                var b = '/' + parts.slice(0, idx).join('/');
+                return b === '/' ? '' : b;
+            }
 
             if (scriptsIdx !== -1) {
-                var base = '/' + parts.slice(0, scriptsIdx).join('/');
-                if (base === '/') base = '';
+                var base = baseFor(scriptsIdx);
                 if (parts[scriptsIdx + 1]) {
                     window.location.replace(base + '/script.html?slug=' + encodeURIComponent(parts[scriptsIdx + 1]));
                     return;
@@ -25,22 +32,33 @@
                 window.location.replace(base + '/scripts.html' + window.location.search);
                 return;
             }
+            if (tasksIdx !== -1 && parts[tasksIdx + 1]) {
+                window.location.replace(baseFor(tasksIdx) + '/task.html?slug=' + encodeURIComponent(parts[tasksIdx + 1]));
+                return;
+            }
+            if (chkIdx !== -1 && parts[chkIdx + 1]) {
+                window.location.replace(baseFor(chkIdx) + '/checkout.html?slug=' + encodeURIComponent(parts[chkIdx + 1]));
+                return;
+            }
+            if (dashIdx !== -1) {
+                var db = baseFor(dashIdx);
+                var sub = parts[dashIdx + 1] || '';
+                if (sub === 'orders') window.location.replace(db + '/orders.html');
+                else if (sub === 'profile') window.location.replace(db + '/profile.html');
+                else if (sub === 'messages') window.location.replace(db + '/chat.html');
+                else window.location.replace(db + '/dashboard.html');
+                return;
+            }
             if (pageIdx !== -1 && parts[pageIdx + 1]) {
-                var pbase = '/' + parts.slice(0, pageIdx).join('/');
-                if (pbase === '/') pbase = '';
-                window.location.replace(pbase + '/page.html?slug=' + encodeURIComponent(parts[pageIdx + 1]));
+                window.location.replace(baseFor(pageIdx) + '/page.html?slug=' + encodeURIComponent(parts[pageIdx + 1]));
                 return;
             }
             if (adminIdx !== -1) {
-                var abase = '/' + parts.slice(0, adminIdx).join('/');
-                if (abase === '/') abase = '';
-                window.location.replace(abase + '/admin.html');
+                window.location.replace(baseFor(adminIdx) + '/admin.html');
                 return;
             }
             if (reqIdx !== -1) {
-                var rbase = '/' + parts.slice(0, reqIdx).join('/');
-                if (rbase === '/') rbase = '';
-                window.location.replace(rbase + '/requests.html');
+                window.location.replace(baseFor(reqIdx) + '/requests.html');
                 return;
             }
             window.location.replace('./index.html');

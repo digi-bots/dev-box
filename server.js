@@ -63,11 +63,17 @@ const server = http.createServer((req, res) => {
 
     if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
         if (pathname.startsWith('/scripts/')) filePath = path.join(ROOT, 'script.html');
+        else if (pathname.startsWith('/tasks/')) filePath = path.join(ROOT, 'task.html');
+        else if (pathname.startsWith('/checkout/')) filePath = path.join(ROOT, 'checkout.html');
         else if (pathname === '/scripts') filePath = path.join(ROOT, 'scripts.html');
         else if (pathname === '/requests') filePath = path.join(ROOT, 'requests.html');
         else if (pathname === '/admin') filePath = path.join(ROOT, 'admin.html');
         else if (pathname === '/login') filePath = path.join(ROOT, 'login.html');
         else if (pathname === '/register') filePath = path.join(ROOT, 'register.html');
+        else if (pathname === '/dashboard') filePath = path.join(ROOT, 'dashboard.html');
+        else if (pathname === '/dashboard/orders') filePath = path.join(ROOT, 'orders.html');
+        else if (pathname === '/dashboard/profile') filePath = path.join(ROOT, 'profile.html');
+        else if (pathname === '/dashboard/messages') filePath = path.join(ROOT, 'chat.html');
         else if (pathname.startsWith('/page/')) filePath = path.join(ROOT, 'page.html');
         else if (fs.existsSync(filePath + '.html')) filePath = filePath + '.html';
         else filePath = path.join(ROOT, '404.html');

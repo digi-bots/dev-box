@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Checkout — Dev-Box</title>
+    <meta name="theme-color" content="#6366f1">
+    <link rel="icon" href="assets/uploads/branding/dev-box-favicon.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body class="min-h-full bg-slate-50 text-slate-800 font-sans flex flex-col">
+
+    <header id="site-header"></header>
+
+    <main id="checkout-main" class="flex-1 w-full max-w-3xl mx-auto px-4 md:px-6 pt-6 pb-36 md:pb-12 relative z-0"></main>
+
+    <div id="site-footer"></div>
+
+    <script src="assets/js/store.js"></script>
+    <script src="assets/js/layout.js"></script>
+    <script>
+        (async function () {
+            await window.DevBoxStore.checkHybridServer();
+            const data = await window.DevBoxStore.loadData();
+            const { escapeHtml, getCurrentUser, getScriptOrderStatus, submitOrderRequest } = window.DevBoxStore;
+
+            window.DevBoxLayout.renderHeader(data);
+            window.DevBoxLayout.renderFooter(data);
+
+            const params = new URLSearchParams(window.location.search);
+            const slug = params.get('slug');
+            const scripts = data.scripts || [];
+            const script = scripts.find(s => s.slug === slug) || scripts[0];
+            const tCfg = data.taskSettings || {};
+            const user = getCurrentUser();
+
+            if (!script) {
+                document.getElementById('checkout-main').innerHTML = `<div class="bg-white rounded-2xl p-8 text-center">Script not found.</div>`;
+                return;
+            }
+
+            if (!user && tCfg.requireLoginForCheckout !== false) {
+                window.location.href = 'login.html?redirect=' + encodeURIComponent(`checkout.html?slug=${script.slug}`);
+                return;
+            }
+
+            window.DevBoxLayout.syncSeoMeta(data, `Checkout — ${script.title}`);
+            const main = document.getElementById('checkout-main');
+            const existingOrder = getScriptOrderStatus(data, script.slug);
+            if (existingOrder) {
+                main.innerHTML = `
+                    <div class="p-5 rounded-2xl bg-emerald-50 text-emerald-800 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
+                        <div class="flex items-center gap-3">
+                            <i class="fa-solid fa-circle-check text-2xl text-emerald-600"></i>
+                            <div>
+                                <p class="font-bold">You already have a ${escapeHtml(existingOrder.status || 'approved')} request for this script.</p>
+                                <p class="text-xs text-emerald-700 mt-0.5">${escapeHtml(script.title)}</p>
+                            </div>
+                        </div>
+                        <div class="flex gap-2">
+                            <a href="script.html?slug=${encodeURIComponent(script.slug)}" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Open Script</a>
+                            <a href="orders.html" class="px-4 py-2 rounded-xl bg-white border border-emerald-200 text-emerald-700 text-xs font-bold">My Activity</a>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            const methods = (data.paymentMethods || []).filter(m => m.enabled !== false);
+            const amount = Number(script.min_donation || 1).toFixed(2);
+
+            const methodCardsHtml = methods.map((m, i) => `
+                <label class="relative flex items-center gap-3 p-4 bg-white border-2 border-slate-200 rounded-2xl cursor-pointer hover:border-indigo-400 transition-all method-card has-[:checked]:border-indigo-600 has-[:checked]:bg-indigo-50/30">
+                    <input type="radio" name="payment_method_id" value="${escapeHtml(m.id || i)}" required class="w-5 h-5 text-indigo-600 border-slate-300 focus:ring-indigo-500">
+                    <div class="w-12 h-12 rounded-xl bg-slate-50 flex items-center justify-center p-1 border border-slate-100 flex-shrink-0 text-indigo-600 text-xl">
+                        <i class="${escapeHtml(m.icon || 'fa-solid fa-wallet')}"></i>
+                    </div>
+                    <span class="font-bold text-slate-700 text-sm flex-1">${escapeHtml(m.name)}</span>
+                </label>
+            `).join('');
+
+            const methodDetailsHtml = methods.map((m, i) => `
+                <div id="method-detail-${escapeHtml(m.id || i)}" class="method-detail hidden bg-white border border-slate-200 rounded-2xl p-5 md:p-6 shadow-sm flex flex-col md:flex-row gap-6 items-start">
+                    <div class="flex-1 space-y-3 w-full">
+                        <h4 class="font-bold text-slate-800 text-base">${escapeHtml(m.name)}</h4>
+                        <div>
+                            <p class="text-[11px] font-bold uppercase text-slate-400 tracking-wider mb-1">Address / Account</p>
+                            <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+                                <code class="text-sm font-bold text-slate-700 break-all select-all flex-1">${escapeHtml(m.details)}</code>
+                                <button type="button" onclick="window.copyText('${escapeHtml(m.details)}', 'Payment Details')" class="w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-indigo-600 flex items-center justify-center flex-shrink-0 shadow-sm" title="Copy">
+                                    <i class="fa-regular fa-copy"></i>
+                                </button>
+                            </div>
+                        </div>
+                        ${m.networkNote ? `
+                            <div class="p-3 bg-amber-50 text-amber-800 text-xs rounded-xl border border-amber-100 leading-relaxed">
+                                <strong>Note:</strong> ${escapeHtml(m.networkNote)}
+                            </div>
+                        ` : ''}
+                    </div>
+                    ${m.qrUrl ? `
+                        <div class="w-full md:w-40 flex-shrink-0 text-center bg-slate-50 rounded-xl p-3 border border-slate-100">
+                            <img src="${escapeHtml(m.qrUrl)}" alt="QR" class="w-full aspect-square object-contain rounded-lg bg-white border border-slate-200 p-1">
+                            <p class="text-[10px] font-bold text-slate-500 mt-2 uppercase tracking-wider">Scan to pay</p>
+                        </div>
+                    ` : ''}
+                </div>
+            `).join('');
+
+            main.innerHTML = `
+                <div class="mb-8 flex items-center gap-4 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <a href="script.html?slug=${encodeURIComponent(script.slug)}" class="w-10 h-10 rounded-full bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-600 hover:text-indigo-600 transition flex-shrink-0">
+                        <i class="fa-solid fa-arrow-left"></i>
+                    </a>
+                    <div class="flex-1 min-w-0">
+                        <h1 class="text-lg md:text-xl font-bold text-slate-900 truncate">Checkout</h1>
+                        <p class="text-xs text-slate-500 truncate">${escapeHtml(script.title)}</p>
+                    </div>
+                    <div class="text-right flex-shrink-0">
+                        <p class="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Amount</p>
+                        <p class="text-lg font-extrabold text-indigo-600">$${amount}</p>
+                    </div>
+                </div>
+
+                <form id="checkout-form" class="space-y-8">
+                    <!-- Step 1 -->
+                    <div>
+                        <div class="flex items-center gap-2 mb-4 border-b border-slate-200 pb-2">
+                            <div class="w-6 h-6 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-xs font-bold">1</div>
+                            <h3 class="text-base font-bold text-slate-800">Select Payment Method</h3>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            ${methodCardsHtml}
+                        </div>
+                    </div>
+
+                    <!-- Step 2 -->
+                    <div id="payment-action-area" class="hidden space-y-8">
+                        <div>
+                            <div class="flex items-center gap-2 mb-4 border-b border-slate-200 pb-2">
+                                <div class="w-6 h-6 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-xs font-bold">2</div>
+                                <h3 class="text-base font-bold text-slate-800">Send Payment</h3>
+                            </div>
+                            ${methodDetailsHtml}
+                        </div>
+
+                        <!-- Step 3 -->
+                        <div>
+                            <div class="flex items-center gap-2 mb-4 border-b border-slate-200 pb-2">
+                                <div class="w-6 h-6 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-xs font-bold">3</div>
+                                <h3 class="text-base font-bold text-slate-800">Submit Payment Proof</h3>
+                            </div>
+
+                            <div class="bg-white border border-slate-200 rounded-2xl p-5 md:p-6 shadow-sm space-y-5">
+                                <div>
+                                    <label class="block text-sm font-bold text-slate-700 mb-1">Transaction ID / Hash <span class="text-red-500">*</span></label>
+                                    <input type="text" id="tx-id" required placeholder="e.g. 0x123abc..."
+                                        class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition font-mono text-sm">
+                                </div>
+
+                                <div class="upload-container">
+                                    <label class="block text-sm font-bold text-slate-700 mb-1">Payment Screenshot <span class="text-red-500">*</span></label>
+                                    <input type="file" class="hidden-file-input hidden" accept="image/*">
+                                    <input type="hidden" class="hidden-temp-input" value="">
+
+                                    <div class="upload-ui cursor-pointer border-2 border-dashed border-slate-300 rounded-2xl p-8 text-center hover:bg-slate-50 transition bg-slate-50/50 flex flex-col items-center justify-center">
+                                        <div class="w-12 h-12 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center mb-3">
+                                            <i class="fa-solid fa-cloud-arrow-up text-xl"></i>
+                                        </div>
+                                        <p class="text-sm font-bold text-slate-700">Click to upload screenshot</p>
+                                        <p class="text-xs text-slate-500 mt-1">PNG, JPG up to 5MB</p>
+                                    </div>
+
+                                    <div class="progress-container hidden mt-3">
+                                        <div class="flex justify-between text-xs mb-1"><span class="text-slate-500">Uploading...</span><span class="progress-text text-indigo-600 font-bold">0%</span></div>
+                                        <div class="w-full bg-slate-200 rounded-full h-2.5"><div class="progress-bar bg-indigo-600 h-2.5 rounded-full transition-all" style="width: 0%"></div></div>
+                                    </div>
+
+                                    <div class="success-container hidden mt-3 flex items-center justify-between bg-emerald-50 border border-emerald-200 p-3 rounded-xl">
+                                        <div class="flex items-center gap-3">
+                                            <img src="" class="preview-img w-12 h-12 rounded-lg object-cover border border-emerald-200 shadow-sm">
+                                            <div>
+                                                <p class="text-sm font-bold text-emerald-700">Upload successful!</p>
+                                                <p class="text-xs text-emerald-600 filename-text truncate max-w-[200px]"></p>
+                                            </div>
+                                        </div>
+                                        <i class="fa-solid fa-circle-check text-emerald-500 text-xl"></i>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button type="submit" id="submit-btn" disabled class="w-full py-4 rounded-2xl bg-indigo-600 text-white font-bold text-lg opacity-50 cursor-not-allowed transition-all duration-300 shadow-xl shadow-indigo-500/30 flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-paper-plane"></i> Submit Payment Proof
+                        </button>
+                    </div>
+                </form>
+            `;
+
+            let selectedMethodName = '';
+            document.querySelectorAll('input[name="payment_method_id"]').forEach((radio, idx) => {
+                radio.addEventListener('change', () => {
+                    selectedMethodName = (methods[idx] && methods[idx].name) || 'Donation';
+                    const area = document.getElementById('payment-action-area');
+                    area.classList.remove('hidden');
+                    document.querySelectorAll('.method-detail').forEach(el => el.classList.add('hidden'));
+                    const target = document.getElementById('method-detail-' + radio.value);
+                    if (target) target.classList.remove('hidden');
+                    setTimeout(() => area.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+                });
+            });
+
+            const container = document.querySelector('.upload-container');
+            const fileInput = container.querySelector('.hidden-file-input');
+            const tempInput = container.querySelector('.hidden-temp-input');
+            const ui = container.querySelector('.upload-ui');
+            const progContainer = container.querySelector('.progress-container');
+            const progBar = container.querySelector('.progress-bar');
+            const progText = container.querySelector('.progress-text');
+            const successContainer = container.querySelector('.success-container');
+            const previewImg = container.querySelector('.preview-img');
+            const filenameText = container.querySelector('.filename-text');
+            const submitBtn = document.getElementById('submit-btn');
+
+            ui.addEventListener('click', () => fileInput.click());
+            fileInput.addEventListener('change', function () {
+                if (!this.files.length) return;
+                const file = this.files[0];
+                if (file.size > 5 * 1024 * 1024) { alert('File is too large. Max 5MB.'); return; }
+                ui.classList.add('hidden');
+                progContainer.classList.remove('hidden');
+                let pct = 0;
+                const reader = new FileReader();
+                reader.onload = function (ev) {
+                    const timer = setInterval(() => {
+                        pct = Math.min(100, pct + 25);
+                        progBar.style.width = pct + '%';
+                        progText.innerText = pct + '%';
+                        if (pct >= 100) {
+                            clearInterval(timer);
+                            tempInput.value = file.name;
+                            filenameText.innerText = file.name;
+                            previewImg.src = ev.target.result;
+                            progContainer.classList.add('hidden');
+                            successContainer.classList.remove('hidden');
+                            submitBtn.removeAttribute('disabled');
+                            submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                            submitBtn.classList.add('hover:bg-indigo-700');
+                        }
+                    }, 70);
+                };
+                reader.readAsDataURL(file);
+            });
+
+            document.getElementById('checkout-form').addEventListener('submit', function (e) {
+                e.preventDefault();
+                const txId = document.getElementById('tx-id').value.trim();
+                const autoApprove = tCfg.autoApproveDonations !== false;
+                submitOrderRequest({
+                    slug: script.slug,
+                    type: 'Donation',
+                    method: `Donation (${selectedMethodName})`,
+                    amount: Number(script.min_donation || 1),
+                    transactionId: txId,
+                    proofs: [{ step: 'Payment Screenshot', file: tempInput.value }],
+                    autoApprove
+                }, data);
+                window.showToast(autoApprove ? 'Payment verified! Download unlocked.' : 'Payment proof submitted for review!');
+                setTimeout(() => {
+                    window.location.href = autoApprove
+                        ? `script.html?slug=${encodeURIComponent(script.slug)}`
+                        : 'orders.html';
+                }, 700);
+            });
+        })();
+    </script>
+</body>
+</html>

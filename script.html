@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Script Details — Dev-Box</title>
     <meta name="theme-color" content="#6366f1">
-    <link rel="icon" href="assets/uploads/branding/23b3304e2e29071cf315ef9d56c69f7b.png">
+    <link rel="icon" href="assets/uploads/branding/dev-box-favicon.png">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -17,7 +17,7 @@
 
     <main id="detail-main" class="flex-1 w-full max-w-7xl mx-auto px-4 md:px-6 pt-6 pb-32 md:pb-12 relative z-0"></main>
 
-    <!-- Interactive Donate / Task Modal -->
+    <!-- Interactive Donate / Task / Login Prompt Modal -->
     <div id="action-modal" class="fixed inset-0 z-[10050] hidden flex items-center justify-center p-4">
         <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onclick="closeActionModal()"></div>
         <div class="relative w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-100 p-6 md:p-8 z-10" id="action-modal-body"></div>
@@ -33,6 +33,82 @@
 
         function closeActionModal() {
             document.getElementById('action-modal').classList.add('hidden');
+        }
+
+        function openLoginPromptModal(targetRedirect, customTitle, customDesc) {
+            const { escapeHtml } = window.DevBoxStore;
+            const tCfg = (currentData && currentData.taskSettings) || {};
+            const title = customTitle || tCfg.visitorLoginPromptTitle || 'Login to Complete Task & Download';
+            const desc = customDesc || tCfg.visitorLoginPromptDesc || 'Please log in or create a free account to verify your task completion and unlock your download package.';
+            const redirectUrl = encodeURIComponent(targetRedirect || `script.html?slug=${currentScript.slug}`);
+            const modal = document.getElementById('action-modal');
+            const body = document.getElementById('action-modal-body');
+
+            body.innerHTML = `
+                <div class="text-center">
+                    <div class="w-16 h-16 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center text-2xl mx-auto mb-4 border border-indigo-100">
+                        <i class="fa-solid fa-user-lock"></i>
+                    </div>
+                    <h3 class="text-xl font-extrabold text-slate-900 mb-2">${escapeHtml(title)}</h3>
+                    <p class="text-sm text-slate-500 mb-6 leading-relaxed">${escapeHtml(desc)}</p>
+                    <div class="space-y-2.5">
+                        <a href="login.html?redirect=${redirectUrl}" class="flex items-center justify-center w-full py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold shadow-lg shadow-indigo-500/30 hover:opacity-95 transition">
+                            <i class="fa-solid fa-right-to-bracket mr-2"></i> Log In to Complete Tasks
+                        </a>
+                        <a href="register.html?redirect=${redirectUrl}" class="flex items-center justify-center w-full py-3.5 rounded-2xl bg-slate-100 text-slate-700 font-bold hover:bg-slate-200 transition">
+                            <i class="fa-solid fa-user-plus mr-2"></i> Sign Up Free
+                        </a>
+                    </div>
+                    <button type="button" onclick="closeActionModal()" class="w-full mt-3 py-2 text-xs font-semibold text-slate-400 hover:text-slate-700">Cancel</button>
+                </div>
+            `;
+            modal.classList.remove('hidden');
+        }
+
+        function handleDonateClick() {
+            const { getCurrentUser } = window.DevBoxStore;
+            const tCfg = (currentData && currentData.taskSettings) || {};
+            const user = getCurrentUser();
+            const checkoutTarget = `checkout.html?slug=${encodeURIComponent(currentScript.slug)}`;
+
+            if (!user && tCfg.requireLoginForCheckout !== false) {
+                openLoginPromptModal(checkoutTarget, 'Sign In to Continue Checkout', 'Please log in or create a free account so your donation order and download license are saved to your dashboard.');
+                return;
+            }
+            if (tCfg.useFullCheckoutPage !== false) {
+                window.location.href = checkoutTarget;
+                return;
+            }
+            openDonateModal();
+        }
+
+        function handleTaskClick() {
+            const { getCurrentUser } = window.DevBoxStore;
+            const tCfg = (currentData && currentData.taskSettings) || {};
+            const user = getCurrentUser();
+            const visitorMode = tCfg.visitorTaskMode || 'login_on_download';
+            const taskTarget = `task.html?slug=${encodeURIComponent(currentScript.slug)}`;
+
+            if (user) {
+                if (tCfg.useFullTaskPage !== false) {
+                    window.location.href = taskTarget;
+                } else {
+                    openTaskModal(false);
+                }
+                return;
+            }
+
+            // Logged-out visitor
+            if (visitorMode === 'require_login') {
+                openLoginPromptModal(taskTarget);
+                return;
+            }
+            if (visitorMode === 'guest_instant') {
+                openTaskModal(false);
+                return;
+            }
+            // Default: 'login_on_download' -> show Telegram/YouTube tasks, then prompt login when clicking "Download Package Ready"
+            openTaskModal(true);
         }
 
         function openDonateModal() {
@@ -59,14 +135,14 @@
                         </label>
                     `).join('')}
                 </div>
-                <button type="button" onclick="completeUnlock('Donation')" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold shadow-lg shadow-indigo-500/30 hover:opacity-95 transition">
+                <button type="button" onclick="completeUnlock('Donation', false)" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold shadow-lg shadow-indigo-500/30 hover:opacity-95 transition">
                     Verify Donation & Unlock Now
                 </button>
             `;
             modal.classList.remove('hidden');
         }
 
-        function openTaskModal() {
+        function openTaskModal(promptLoginOnDownload) {
             const { escapeHtml } = window.DevBoxStore;
             const tasks = (currentData.promoTasks || []).filter(t => t.enabled !== false);
             const modal = document.getElementById('action-modal');
@@ -93,7 +169,7 @@
                         </a>
                     `).join('')}
                 </div>
-                <button type="button" id="verify-task-btn" onclick="completeUnlock('Free Task')"
+                <button type="button" id="verify-task-btn" onclick="completeUnlock('Free Task', ${promptLoginOnDownload ? 'true' : 'false'})"
                     class="w-full py-3.5 rounded-2xl bg-emerald-600 text-white font-bold shadow-lg shadow-emerald-500/30 hover:bg-emerald-700 transition">
                     <i class="fa-solid fa-unlock mr-2"></i> Unlock Free Download
                 </button>
@@ -106,8 +182,37 @@
             if (el) el.innerHTML = '<i class="fa-solid fa-circle-check"></i> Completed!';
         }
 
-        function completeUnlock(mode) {
-            const { escapeHtml, unlockScript } = window.DevBoxStore;
+        function handleDownloadReadyPrompt() {
+            const tCfg = (currentData && currentData.taskSettings) || {};
+            const taskTarget = tCfg.useFullTaskPage !== false
+                ? `task.html?slug=${encodeURIComponent(currentScript.slug)}`
+                : `script.html?slug=${encodeURIComponent(currentScript.slug)}`;
+            openLoginPromptModal(taskTarget);
+        }
+
+        function completeUnlock(mode, promptLoginOnDownload) {
+            const { escapeHtml, unlockScript, getCurrentUser } = window.DevBoxStore;
+            const user = getCurrentUser();
+            const body = document.getElementById('action-modal-body');
+
+            // If logged-out visitor & mode is login_on_download, show Package Ready screen where clicking Download Package Ready prompts login!
+            if (!user && promptLoginOnDownload) {
+                body.innerHTML = `
+                    <div class="text-center">
+                        <div class="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-3xl mx-auto mb-4">
+                            <i class="fa-solid fa-circle-check"></i>
+                        </div>
+                        <h3 class="text-xl font-extrabold text-slate-900 mb-1">Task Verification Step</h3>
+                        <p class="text-sm text-slate-500 mb-5">Your download package is prepared. Log in to verify your task completion and access the ZIP password & download link.</p>
+                        <button type="button" onclick="handleDownloadReadyPrompt()" class="w-full py-3.5 rounded-2xl bg-indigo-600 text-white font-bold shadow-lg hover:bg-indigo-700 transition mb-2">
+                            <i class="fa-solid fa-download mr-2"></i> Download Package Ready
+                        </button>
+                        <button type="button" onclick="closeActionModal()" class="w-full py-2.5 text-sm font-semibold text-slate-500 hover:text-slate-800">Close</button>
+                    </div>
+                `;
+                return;
+            }
+
             let methodLabel = mode;
             let amount = 0;
             if (mode === 'Donation') {
@@ -115,11 +220,9 @@
                 methodLabel = `Donation (${chosen ? chosen.value : 'Gateway'})`;
                 amount = currentScript.min_donation || 1;
             }
-            unlockScript(currentScript.slug, methodLabel, amount, currentData);
-
-            const body = document.getElementById('action-modal-body');
-            const licenseKey = 'DG-' + Math.random().toString(36).substring(2, 6).toUpperCase() + '-' + Math.random().toString(36).substring(2, 6).toUpperCase();
-            const zipPass = currentScript.zip_password || 'dev-box-open-source';
+            const entry = unlockScript(currentScript.slug, methodLabel, amount, currentData);
+            const licenseKey = entry.licenseKey || ('DB-' + Math.random().toString(36).substring(2, 6).toUpperCase() + '-' + Math.random().toString(36).substring(2, 6).toUpperCase());
+            const zipPass = entry.zipPassword || currentScript.zip_password || 'dev-box-open-source';
             const dlUrl = currentScript.download_url && currentScript.download_url !== '#' ? currentScript.download_url : null;
 
             body.innerHTML = `
@@ -132,16 +235,18 @@
                     <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200 text-left space-y-3 mb-5">
                         <div class="flex items-center justify-between">
                             <span class="text-xs font-bold text-slate-500 uppercase">ZIP Password</span>
-                            <button type="button" onclick="navigator.clipboard.writeText('${escapeHtml(zipPass)}'); window.showToast('ZIP Password copied!')" class="text-xs font-mono font-bold bg-white px-2.5 py-1 rounded-lg border border-slate-200 text-indigo-600">
+                            <button type="button" onclick="window.copyText('${escapeHtml(zipPass)}', 'ZIP Password')" class="text-xs font-mono font-bold bg-white px-2.5 py-1 rounded-lg border border-slate-200 text-indigo-600">
                                 ${escapeHtml(zipPass)} <i class="fa-regular fa-copy ml-1"></i>
                             </button>
                         </div>
-                        <div class="flex items-center justify-between">
-                            <span class="text-xs font-bold text-slate-500 uppercase">License Key</span>
-                            <button type="button" onclick="navigator.clipboard.writeText('${licenseKey}'); window.showToast('License key copied!')" class="text-xs font-mono font-bold bg-white px-2.5 py-1 rounded-lg border border-slate-200 text-emerald-600">
-                                ${licenseKey} <i class="fa-regular fa-copy ml-1"></i>
-                            </button>
-                        </div>
+                        ${currentScript.license_api ? `
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold text-slate-500 uppercase">License Key</span>
+                                <button type="button" onclick="window.copyText('${escapeHtml(licenseKey)}', 'License Key')" class="text-xs font-mono font-bold bg-white px-2.5 py-1 rounded-lg border border-slate-200 text-emerald-600">
+                                    ${escapeHtml(licenseKey)} <i class="fa-regular fa-copy ml-1"></i>
+                                </button>
+                            </div>
+                        ` : ''}
                     </div>
                     ${dlUrl ? `
                         <a href="${escapeHtml(dlUrl)}" target="_blank" rel="noopener" class="flex items-center justify-center w-full py-3.5 rounded-2xl bg-indigo-600 text-white font-bold shadow-lg hover:bg-indigo-700 transition mb-2">
@@ -160,7 +265,7 @@
         (async function () {
             await window.DevBoxStore.checkHybridServer();
             currentData = await window.DevBoxStore.loadData();
-            const { escapeHtml } = window.DevBoxStore;
+            const { escapeHtml, getScriptOrderStatus } = window.DevBoxStore;
 
             window.DevBoxLayout.renderHeader(currentData);
             window.DevBoxLayout.renderFooter(currentData);
@@ -176,6 +281,13 @@
             }
 
             window.DevBoxLayout.syncSeoMeta(currentData, `${currentScript.title} — ${currentData.branding.siteName}`, currentScript.description, currentScript.thumbnail);
+
+            const orderStatus = getScriptOrderStatus(currentData, currentScript.slug);
+            const hasApproved = orderStatus && (orderStatus.status === 'approved' || !orderStatus.status);
+            const hasPending = orderStatus && orderStatus.status === 'pending';
+            const dlUrl = currentScript.download_url && currentScript.download_url !== '#' ? currentScript.download_url : null;
+            const zipPass = (orderStatus && orderStatus.zipPassword) || currentScript.zip_password || 'dev-box-open-source';
+            const licenseKey = (orderStatus && orderStatus.licenseKey) || '';
 
             const related = scripts
                 .filter(s => s.slug !== currentScript.slug && s.status !== 'draft')
@@ -205,7 +317,126 @@
                 </a>
             `).join('');
 
+            const pendingBannerHtml = hasPending ? `
+                <div class="mb-6 p-4 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 flex items-center justify-between gap-3 shadow-sm">
+                    <div class="flex items-center gap-3 text-sm font-semibold">
+                        <i class="fa-solid fa-hourglass-half text-lg text-amber-600"></i>
+                        <span>You already have a pending request for this script.</span>
+                    </div>
+                    <a href="orders.html" class="text-xs font-bold underline flex-shrink-0">View Activity</a>
+                </div>
+            ` : '';
+
+            const mobileAccessHtml = hasApproved ? `
+                <div class="lg:hidden bg-emerald-50 text-emerald-800 p-5 rounded-2xl border border-emerald-200 shadow-sm">
+                    <p class="font-bold text-base mb-4 flex items-center gap-2"><i class="fa-solid fa-check-circle text-emerald-600 text-lg"></i> You have access!</p>
+                    <div class="space-y-4">
+                        <div>
+                            <p class="text-[11px] font-bold text-emerald-600 uppercase tracking-wide mb-1.5">ZIP Password</p>
+                            <div class="flex items-center gap-2">
+                                <code class="flex-1 text-sm font-mono bg-white border border-emerald-200 rounded-xl px-4 py-2.5 shadow-sm font-bold text-slate-800">${escapeHtml(zipPass)}</code>
+                                <button type="button" onclick="window.copyText('${escapeHtml(zipPass)}', 'ZIP Password')" class="w-11 h-11 flex items-center justify-center bg-white border border-emerald-200 rounded-xl text-emerald-600 hover:bg-emerald-100 transition shadow-sm"><i class="fa-regular fa-copy text-lg"></i></button>
+                            </div>
+                        </div>
+                        ${licenseKey ? `
+                            <div>
+                                <p class="text-[11px] font-bold text-emerald-600 uppercase tracking-wide mb-1.5">Your License Key</p>
+                                <div class="flex items-center gap-2">
+                                    <code class="flex-1 text-sm font-mono bg-white border border-emerald-200 rounded-xl px-4 py-2.5 shadow-sm font-bold text-indigo-600">${escapeHtml(licenseKey)}</code>
+                                    <button type="button" onclick="window.copyText('${escapeHtml(licenseKey)}', 'License Key')" class="w-11 h-11 flex items-center justify-center bg-white border border-emerald-200 rounded-xl text-emerald-600 hover:bg-emerald-100 transition shadow-sm"><i class="fa-regular fa-copy text-lg"></i></button>
+                                </div>
+                            </div>
+                        ` : ''}
+                    </div>
+                </div>
+            ` : '';
+
+            const desktopCtaInner = hasApproved ? `
+                <div class="bg-emerald-50 text-emerald-700 p-5 rounded-2xl border border-emerald-200 mb-4 shadow-sm space-y-3">
+                    <p class="font-bold text-base flex items-center gap-2"><i class="fa-solid fa-check-circle text-emerald-600"></i> You have access!</p>
+                    <div>
+                        <p class="text-[11px] font-bold text-emerald-600 uppercase tracking-wider mb-1">ZIP Password:</p>
+                        <div class="flex items-center gap-2">
+                            <code class="flex-1 text-sm font-mono font-bold bg-white border border-emerald-200 rounded-lg px-3 py-2 text-slate-800">${escapeHtml(zipPass)}</code>
+                            <button type="button" onclick="window.copyText('${escapeHtml(zipPass)}', 'ZIP Password')" class="w-9 h-9 flex items-center justify-center bg-white border border-emerald-200 rounded-lg text-emerald-600 hover:bg-emerald-100 transition"><i class="fa-regular fa-copy"></i></button>
+                        </div>
+                    </div>
+                    ${licenseKey ? `
+                        <div>
+                            <p class="text-[11px] font-bold text-emerald-600 uppercase tracking-wider mb-1">License Key:</p>
+                            <div class="flex items-center gap-2">
+                                <code class="flex-1 text-sm font-mono font-bold bg-white border border-emerald-200 rounded-lg px-3 py-2 text-indigo-600">${escapeHtml(licenseKey)}</code>
+                                <button type="button" onclick="window.copyText('${escapeHtml(licenseKey)}', 'License Key')" class="w-9 h-9 flex items-center justify-center bg-white border border-emerald-200 rounded-lg text-emerald-600 hover:bg-emerald-100 transition"><i class="fa-regular fa-copy"></i></button>
+                            </div>
+                        </div>
+                    ` : ''}
+                </div>
+                ${dlUrl ? `
+                    <a href="${escapeHtml(dlUrl)}" target="_blank" rel="noopener" class="flex items-center justify-center w-full py-4 rounded-2xl bg-slate-900 text-white font-bold text-lg hover:bg-slate-800 transition shadow-lg">
+                        <i class="fa-solid fa-download mr-2"></i> Download Source Code
+                    </a>
+                ` : `
+                    <button type="button" onclick="window.showToast('Set real Download URL in Admin Panel -> Scripts!')" class="flex items-center justify-center w-full py-4 rounded-2xl bg-slate-900 text-white font-bold text-lg hover:bg-slate-800 transition shadow-lg">
+                        <i class="fa-solid fa-download mr-2"></i> Download Source Code
+                    </button>
+                `}
+            ` : (hasPending ? `
+                <div class="bg-amber-50 text-amber-800 p-4 rounded-2xl border border-amber-200 text-center">
+                    <i class="fa-solid fa-hourglass-half text-2xl text-amber-500 mb-2"></i>
+                    <p class="font-bold text-sm">Request Pending Review</p>
+                    <p class="text-xs text-amber-700 mt-1 mb-3">An admin is verifying your submission.</p>
+                    <a href="orders.html" class="inline-block px-4 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold">View My Activity</a>
+                </div>
+            ` : `
+                <button type="button" onclick="handleDonateClick()" class="flex items-center justify-center w-full py-4 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold text-lg hover:from-indigo-700 hover:to-purple-700 transition shadow-lg shadow-indigo-500/30 hover:scale-[1.02] transform duration-200">
+                    <i class="fa-solid fa-heart mr-2"></i> Donate & Download
+                </button>
+                ${currentScript.free_via_tasks ? `
+                    <div class="relative py-3">
+                        <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-slate-200"></div></div>
+                        <div class="relative flex justify-center"><span class="bg-white px-3 text-xs font-bold text-slate-400 uppercase">OR</span></div>
+                    </div>
+                    <button type="button" onclick="handleTaskClick()" class="flex items-center justify-center w-full py-4 rounded-2xl bg-white border-2 border-emerald-500 text-emerald-600 font-bold hover:bg-emerald-50 transition hover:scale-[1.02] transform duration-200">
+                        <i class="fa-solid fa-gift mr-2"></i> Complete Task for Free
+                    </button>
+                ` : ''}
+            `);
+
+            const mobileBottomBar = hasApproved ? `
+                <div class="lg:hidden fixed bottom-16 left-0 right-0 z-[90] bg-white/95 backdrop-blur border-t border-slate-200 p-3">
+                    ${dlUrl ? `
+                        <a href="${escapeHtml(dlUrl)}" target="_blank" rel="noopener" class="w-full py-3.5 rounded-xl bg-slate-900 text-white font-bold text-center flex items-center justify-center gap-2 shadow-lg text-sm">
+                            <i class="fa-solid fa-download"></i> Download Source Code
+                        </a>
+                    ` : `
+                        <button type="button" onclick="window.showToast('Set real Download URL in Admin Panel -> Scripts!')" class="w-full py-3.5 rounded-xl bg-slate-900 text-white font-bold text-center flex items-center justify-center gap-2 shadow-lg text-sm">
+                            <i class="fa-solid fa-download"></i> Download Source Code
+                        </button>
+                    `}
+                </div>
+            ` : (hasPending ? `
+                <div class="lg:hidden fixed bottom-16 left-0 right-0 z-[90] bg-white/95 backdrop-blur border-t border-slate-200 p-3">
+                    <a href="orders.html" class="w-full py-3.5 rounded-xl bg-amber-500 text-white font-bold text-center flex items-center justify-center gap-2 text-sm">
+                        <i class="fa-solid fa-hourglass-half"></i> Request Pending Review
+                    </a>
+                </div>
+            ` : `
+                <div class="lg:hidden fixed bottom-16 left-0 right-0 z-[90] bg-white/95 backdrop-blur border-t border-slate-200 p-3">
+                    <div class="flex gap-2">
+                        <button type="button" onclick="handleDonateClick()" class="flex-1 py-3.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold text-center flex items-center justify-center gap-2 shadow-lg shadow-indigo-500/30 text-sm">
+                            <i class="fa-solid fa-heart"></i> Donate
+                        </button>
+                        ${currentScript.free_via_tasks ? `
+                            <button type="button" onclick="handleTaskClick()" class="flex-1 py-3.5 rounded-xl bg-white border-2 border-emerald-500 text-emerald-600 font-bold text-center flex items-center justify-center gap-2 text-sm">
+                                <i class="fa-solid fa-gift"></i> Free Task
+                            </button>` : ''}
+                    </div>
+                </div>
+            `);
+
             document.getElementById('detail-main').innerHTML = `
+                ${pendingBannerHtml}
+
                 <nav class="hidden md:flex text-sm text-slate-500 mb-6">
                     <a href="index.html" class="hover:text-indigo-600">Home</a>
                     <span class="mx-2">/</span>
@@ -251,6 +482,8 @@
                             </div>
                         </div>
 
+                        ${mobileAccessHtml}
+
                         <div class="bg-white rounded-3xl p-6 md:p-8 border border-slate-200 shadow-sm relative overflow-hidden">
                             <div class="absolute top-0 left-0 w-1 h-full bg-indigo-500 rounded-l-3xl"></div>
                             <h2 class="text-xl font-bold text-slate-900 mb-4 flex items-center gap-2">
@@ -281,19 +514,7 @@
                             </div>
 
                             <div class="mt-6 space-y-3">
-                                <button type="button" onclick="openDonateModal()" class="flex items-center justify-center w-full py-4 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold text-lg hover:from-indigo-700 hover:to-purple-700 transition shadow-lg shadow-indigo-500/30 hover:scale-[1.02] transform duration-200">
-                                    <i class="fa-solid fa-heart mr-2"></i> Donate & Download
-                                </button>
-
-                                ${currentScript.free_via_tasks ? `
-                                    <div class="relative py-3">
-                                        <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-slate-200"></div></div>
-                                        <div class="relative flex justify-center"><span class="bg-white px-3 text-xs font-bold text-slate-400 uppercase">OR</span></div>
-                                    </div>
-                                    <button type="button" onclick="openTaskModal()" class="flex items-center justify-center w-full py-4 rounded-2xl bg-white border-2 border-emerald-500 text-emerald-600 font-bold hover:bg-emerald-50 transition hover:scale-[1.02] transform duration-200">
-                                        <i class="fa-solid fa-gift mr-2"></i> Complete Task for Free
-                                    </button>
-                                ` : ''}
+                                ${desktopCtaInner}
 
                                 <div class="pt-6 mt-2 grid grid-cols-2 gap-3">
                                     <div class="flex flex-col items-center justify-center p-3 bg-slate-50 rounded-xl border border-slate-100">
@@ -321,18 +542,7 @@
                     </div>
                 </section>
 
-                <!-- Mobile Action Bar -->
-                <div class="lg:hidden fixed bottom-16 left-0 right-0 z-[90] bg-white/95 backdrop-blur border-t border-slate-200 p-3">
-                    <div class="flex gap-2">
-                        <button type="button" onclick="openDonateModal()" class="flex-1 py-3.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold text-center flex items-center justify-center gap-2 shadow-lg shadow-indigo-500/30 text-sm">
-                            <i class="fa-solid fa-heart"></i> Donate ($${Number(currentScript.min_donation || 1).toFixed(2)})
-                        </button>
-                        ${currentScript.free_via_tasks ? `
-                            <button type="button" onclick="openTaskModal()" class="flex-1 py-3.5 rounded-xl bg-emerald-50 border border-emerald-500 text-emerald-700 font-bold text-center flex items-center justify-center gap-2 text-sm">
-                                <i class="fa-solid fa-gift"></i> Free Task
-                            </button>` : ''}
-                    </div>
-                </div>
+                ${mobileBottomBar}
             `;
         })();
     </script>

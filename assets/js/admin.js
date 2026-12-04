@@ -3,8 +3,16 @@
  */
 (function (window) {
     const Store = window.DevBoxStore;
-    const ADMIN_SESSION_KEY = 'devgive_admin_authed';
-    const THEME_KEY = 'devgive_admin_theme';
+    const ADMIN_SESSION_KEY = 'devbox_admin_authed';
+    const THEME_KEY = 'devbox_admin_theme';
+    if (sessionStorage.getItem('devgive_admin_authed') && !sessionStorage.getItem(ADMIN_SESSION_KEY)) {
+        sessionStorage.setItem(ADMIN_SESSION_KEY, sessionStorage.getItem('devgive_admin_authed'));
+        sessionStorage.removeItem('devgive_admin_authed');
+    }
+    if (localStorage.getItem('devgive_admin_theme') && !localStorage.getItem(THEME_KEY)) {
+        localStorage.setItem(THEME_KEY, localStorage.getItem('devgive_admin_theme'));
+        localStorage.removeItem('devgive_admin_theme');
+    }
 
     let state = {
         data: null,
@@ -129,7 +137,7 @@
             case 'menus': el.innerHTML = renderMenusTab(); break;
             case 'homepage': el.innerHTML = renderHomepageTab(); bindHomepageForm(); break;
             case 'requests': el.innerHTML = renderRequestsTab(); break;
-            case 'gateways': el.innerHTML = renderGatewaysTab(); break;
+            case 'gateways': el.innerHTML = renderGatewaysTab(); bindTaskSettingsForm(); break;
             case 'pages': el.innerHTML = renderPagesTab(); bindPageForm(); break;
             case 'users': el.innerHTML = renderUsersTab(); break;
             case 'settings': el.innerHTML = renderSettingsTab(); bindSettingsForms(); break;
@@ -872,8 +880,35 @@
                     </div>
                 </div>
 
+                <div class="border-t border-slate-100 pt-5 space-y-4 text-sm">
+                    <div class="flex items-center justify-between">
+                        <h4 class="font-extrabold text-sm">User Dashboard Promo Banner</h4>
+                        <label class="flex items-center gap-2 font-semibold text-xs">
+                            <input type="checkbox" id="hf-dash-show" ${(state.data.dashboardConfig || {}).showAdBanner !== false ? 'checked' : ''}> Show on Dashboard
+                        </label>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold uppercase mb-1">Banner Title</label>
+                            <input type="text" id="hf-dash-title" value="${escapeHtml((state.data.dashboardConfig || {}).adTitle || 'Launch Your Website Today - 75% OFF!')}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase mb-1">Button Text</label>
+                            <input type="text" id="hf-dash-btn" value="${escapeHtml((state.data.dashboardConfig || {}).adButtonText || 'Claim Offer')}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase mb-1">Button URL</label>
+                            <input type="text" id="hf-dash-url" value="${escapeHtml((state.data.dashboardConfig || {}).adButtonUrl || 'scripts.html?filter=free')}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase mb-1">Banner Description</label>
+                            <input type="text" id="hf-dash-desc" value="${escapeHtml((state.data.dashboardConfig || {}).adDescription || '')}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                        </div>
+                    </div>
+                </div>
+
                 <div class="pt-2">
-                    <button type="submit" class="px-6 py-3 rounded-xl bg-indigo-600 text-white font-bold text-sm hover:bg-indigo-700">Save Homepage Layout</button>
+                    <button type="submit" class="px-6 py-3 rounded-xl bg-indigo-600 text-white font-bold text-sm hover:bg-indigo-700">Save Homepage & Dashboard Layout</button>
                 </div>
             </form>
         `;
@@ -908,7 +943,14 @@
                 desc: document.getElementById(`hf-st-desc-${idx}`).value.trim(),
                 color: colors[idx]
             }));
-            await persist('Homepage layout saved!');
+            state.data.dashboardConfig = {
+                showAdBanner: document.getElementById('hf-dash-show').checked,
+                adTitle: document.getElementById('hf-dash-title').value.trim(),
+                adButtonText: document.getElementById('hf-dash-btn').value.trim(),
+                adButtonUrl: document.getElementById('hf-dash-url').value.trim(),
+                adDescription: document.getElementById('hf-dash-desc').value.trim()
+            };
+            await persist('Homepage & dashboard layout saved!');
         };
     }
 
@@ -954,68 +996,242 @@
         `;
     }
 
-    // 6b. GATEWAYS & PROMO TASKS
+    // 6b. GATEWAYS, SMART TASK MODES & PROMO TASKS
     function renderGatewaysTab() {
         const { escapeHtml } = Store;
         const methods = state.data.paymentMethods || [];
         const tasks = state.data.promoTasks || [];
+        const vSteps = state.data.videoTaskSteps || [];
+        const tc = state.data.taskSettings || {};
+
         return `
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="space-y-6">
+                <!-- Smart Task & Checkout Toggles -->
+                <form id="task-settings-form" class="admin-card bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                        <div>
+                            <h3 class="font-extrabold text-base flex items-center gap-2"><i class="fa-solid fa-sliders text-indigo-600"></i> Smart Task &amp; Unlock Behavior Toggles</h3>
+                            <p class="text-xs admin-muted text-slate-500">Control logged-out visitor behavior, YouTube watch timer, anti-cheat, and auto-approval.</p>
+                        </div>
+                        <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 self-start sm:self-auto">Save Task Settings</button>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
+                        <div class="md:col-span-2 lg:col-span-1">
+                            <label class="block text-xs font-bold uppercase mb-1">Logged-Out Visitor Task Mode</label>
+                            <select id="ts-vis-mode" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none text-xs font-bold">
+                                <option value="login_on_download" ${(tc.visitorTaskMode || 'login_on_download') === 'login_on_download' ? 'selected' : ''}>Show Tasks -> Prompt Login on Download Ready (Default)</option>
+                                <option value="require_login" ${tc.visitorTaskMode === 'require_login' ? 'selected' : ''}>Require Login Immediately</option>
+                                <option value="guest_instant" ${tc.visitorTaskMode === 'guest_instant' ? 'selected' : ''}>Allow Guest Instant Unlock</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase mb-1">Video Watch Duration (seconds)</label>
+                            <input type="number" min="5" id="ts-watch-sec" value="${Number(tc.watchSeconds || 180)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase mb-1">Fallback YouTube Video URL</label>
+                            <input type="text" id="ts-def-vid" value="${escapeHtml(tc.defaultVideoUrl || 'https://youtu.be/Q1_iH5I7hcc')}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase mb-1">Login Prompt Modal Title</label>
+                            <input type="text" id="ts-prompt-title" value="${escapeHtml(tc.visitorLoginPromptTitle || 'Login to Complete Task & Download')}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-xs font-bold uppercase mb-1">Login Prompt Modal Description</label>
+                            <input type="text" id="ts-prompt-desc" value="${escapeHtml(tc.visitorLoginPromptDesc || '')}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-2 text-xs font-semibold">
+                        <label class="flex items-center justify-between p-3 rounded-xl border border-slate-200 admin-surface cursor-pointer">
+                            <span>Full Logged-In Task Page (task.html)</span>
+                            <input type="checkbox" id="ts-full-task" ${tc.useFullTaskPage !== false ? 'checked' : ''} class="w-4 h-4 accent-indigo-600">
+                        </label>
+                        <label class="flex items-center justify-between p-3 rounded-xl border border-slate-200 admin-surface cursor-pointer">
+                            <span>Full Checkout Page (checkout.html)</span>
+                            <input type="checkbox" id="ts-full-chk" ${tc.useFullCheckoutPage !== false ? 'checked' : ''} class="w-4 h-4 accent-indigo-600">
+                        </label>
+                        <label class="flex items-center justify-between p-3 rounded-xl border border-slate-200 admin-surface cursor-pointer">
+                            <span>Require Login for Checkout</span>
+                            <input type="checkbox" id="ts-req-chk" ${tc.requireLoginForCheckout !== false ? 'checked' : ''} class="w-4 h-4 accent-indigo-600">
+                        </label>
+                        <label class="flex items-center justify-between p-3 rounded-xl border border-slate-200 admin-surface cursor-pointer">
+                            <span>YouTube Watch Timer Enabled</span>
+                            <input type="checkbox" id="ts-vid-watch" ${tc.videoWatchEnabled !== false ? 'checked' : ''} class="w-4 h-4 accent-indigo-600">
+                        </label>
+                        <label class="flex items-center justify-between p-3 rounded-xl border border-slate-200 admin-surface cursor-pointer">
+                            <span>Strict Tab-Switch Anti-Cheat</span>
+                            <input type="checkbox" id="ts-anticheat" ${tc.antiCheatEnabled !== false ? 'checked' : ''} class="w-4 h-4 accent-indigo-600">
+                        </label>
+                        <label class="flex items-center justify-between p-3 rounded-xl border border-slate-200 admin-surface cursor-pointer">
+                            <span>Auto-Approve Task Submissions</span>
+                            <input type="checkbox" id="ts-auto-task" ${tc.autoApproveTasks !== false ? 'checked' : ''} class="w-4 h-4 accent-indigo-600">
+                        </label>
+                        <label class="flex items-center justify-between p-3 rounded-xl border border-slate-200 admin-surface cursor-pointer">
+                            <span>Auto-Approve Donation Orders</span>
+                            <input type="checkbox" id="ts-auto-don" ${tc.autoApproveDonations !== false ? 'checked' : ''} class="w-4 h-4 accent-indigo-600">
+                        </label>
+                    </div>
+                </form>
+
+                <!-- Logged-in Video Task Proof Steps -->
                 <div class="admin-card bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
                     <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                        <h3 class="font-extrabold text-base">Donation Payment Gateways</h3>
-                        <button type="button" onclick="window.DevBoxAdmin.openGatewayModal()" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">+ Add Gateway</button>
+                        <div>
+                            <h3 class="font-extrabold text-base">Logged-In Task Verification Steps (task.html)</h3>
+                            <p class="text-xs admin-muted text-slate-500">Steps shown below the video timer (e.g. Like, Comment, Subscribe + Screenshot Upload or Custom Step).</p>
+                        </div>
+                        <button type="button" onclick="window.DevBoxAdmin.openVideoStepModal()" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">+ Add Step</button>
                     </div>
-                    <div class="space-y-3">
-                        ${methods.map((m, idx) => `
-                            <div class="p-3.5 rounded-2xl border border-slate-200 admin-surface flex items-center justify-between gap-3">
-                                <div class="flex items-center gap-3 min-w-0">
-                                    <span class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center"><i class="${escapeHtml(m.icon)}"></i></span>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        ${vSteps.map((st, idx) => `
+                            <div class="p-3.5 rounded-2xl border border-slate-200 admin-surface flex flex-col justify-between gap-3">
+                                <div class="flex items-start gap-3">
+                                    <span class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center flex-shrink-0"><i class="${escapeHtml(st.icon || 'fa-solid fa-check')}"></i></span>
                                     <div class="min-w-0">
-                                        <p class="font-bold text-sm truncate">${escapeHtml(m.name)} ${m.enabled === false ? '<span class="text-[10px] bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded ml-1">Off</span>' : ''}</p>
-                                        <p class="text-xs admin-muted text-slate-500 truncate">${escapeHtml(m.details)}</p>
+                                        <p class="font-bold text-sm truncate">${escapeHtml(st.title)} ${st.enabled === false ? '<span class="text-[10px] bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded ml-1">Off</span>' : ''}</p>
+                                        <p class="text-xs admin-muted text-slate-500 line-clamp-2">${escapeHtml(st.description || '')}</p>
+                                        <p class="text-[10px] font-bold mt-1 ${st.proofRequired !== false ? 'text-emerald-600' : 'text-slate-400'}">${st.proofRequired !== false ? 'Screenshot Proof Required' : 'Quick Click Step'}</p>
                                     </div>
                                 </div>
-                                <div class="flex items-center gap-1">
-                                    <button type="button" onclick="window.DevBoxAdmin.openGatewayModal(${idx})" class="p-2 text-slate-400 hover:text-indigo-600"><i class="fa-solid fa-pen"></i></button>
-                                    <button type="button" onclick="window.DevBoxAdmin.deleteGateway(${idx})" class="p-2 text-slate-400 hover:text-red-600"><i class="fa-solid fa-trash"></i></button>
+                                <div class="flex justify-end gap-1 border-t border-slate-100 pt-2">
+                                    <button type="button" onclick="window.DevBoxAdmin.openVideoStepModal(${idx})" class="px-2.5 py-1 text-xs font-bold text-indigo-600 hover:bg-indigo-50 rounded-lg">Edit</button>
+                                    <button type="button" onclick="window.DevBoxAdmin.deleteVideoStep(${idx})" class="px-2.5 py-1 text-xs font-bold text-red-600 hover:bg-red-50 rounded-lg">Delete</button>
                                 </div>
                             </div>
                         `).join('')}
                     </div>
                 </div>
 
-                <div class="admin-card bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
-                    <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                        <h3 class="font-extrabold text-base">Free Unlock Promo Tasks</h3>
-                        <button type="button" onclick="window.DevBoxAdmin.openTaskModal()" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">+ Add Task</button>
-                    </div>
-                    <div class="space-y-3">
-                        ${tasks.map((t, idx) => `
-                            <div class="p-3.5 rounded-2xl border border-slate-200 admin-surface flex items-center justify-between gap-3">
-                                <div class="flex items-center gap-3 min-w-0">
-                                    <span class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i class="${escapeHtml(t.icon)}"></i></span>
-                                    <div class="min-w-0">
-                                        <p class="font-bold text-sm truncate">${escapeHtml(t.title)} ${t.enabled === false ? '<span class="text-[10px] bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded ml-1">Off</span>' : ''}</p>
-                                        <p class="text-xs admin-muted text-slate-500 truncate">${escapeHtml(t.url)}</p>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="admin-card bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+                        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                            <h3 class="font-extrabold text-base">Donation Payment Gateways</h3>
+                            <button type="button" onclick="window.DevBoxAdmin.openGatewayModal()" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">+ Add Gateway</button>
+                        </div>
+                        <div class="space-y-3">
+                            ${methods.map((m, idx) => `
+                                <div class="p-3.5 rounded-2xl border border-slate-200 admin-surface flex items-center justify-between gap-3">
+                                    <div class="flex items-center gap-3 min-w-0">
+                                        <span class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center"><i class="${escapeHtml(m.icon)}"></i></span>
+                                        <div class="min-w-0">
+                                            <p class="font-bold text-sm truncate">${escapeHtml(m.name)} ${m.enabled === false ? '<span class="text-[10px] bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded ml-1">Off</span>' : ''}</p>
+                                            <p class="text-xs admin-muted text-slate-500 truncate">${escapeHtml(m.details)}</p>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center gap-1">
+                                        <button type="button" onclick="window.DevBoxAdmin.openGatewayModal(${idx})" class="p-2 text-slate-400 hover:text-indigo-600"><i class="fa-solid fa-pen"></i></button>
+                                        <button type="button" onclick="window.DevBoxAdmin.deleteGateway(${idx})" class="p-2 text-slate-400 hover:text-red-600"><i class="fa-solid fa-trash"></i></button>
                                     </div>
                                 </div>
-                                <div class="flex items-center gap-1">
-                                    <button type="button" onclick="window.DevBoxAdmin.openTaskModal(${idx})" class="p-2 text-slate-400 hover:text-indigo-600"><i class="fa-solid fa-pen"></i></button>
-                                    <button type="button" onclick="window.DevBoxAdmin.deleteTask(${idx})" class="p-2 text-slate-400 hover:text-red-600"><i class="fa-solid fa-trash"></i></button>
+                            `).join('')}
+                        </div>
+                    </div>
+
+                    <div class="admin-card bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+                        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                            <h3 class="font-extrabold text-base">Visitor Quick Promo Tasks (TG / YT / Custom)</h3>
+                            <button type="button" onclick="window.DevBoxAdmin.openTaskModal()" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">+ Add Task</button>
+                        </div>
+                        <div class="space-y-3">
+                            ${tasks.map((t, idx) => `
+                                <div class="p-3.5 rounded-2xl border border-slate-200 admin-surface flex items-center justify-between gap-3">
+                                    <div class="flex items-center gap-3 min-w-0">
+                                        <span class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i class="${escapeHtml(t.icon)}"></i></span>
+                                        <div class="min-w-0">
+                                            <p class="font-bold text-sm truncate">${escapeHtml(t.title)} ${t.enabled === false ? '<span class="text-[10px] bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded ml-1">Off</span>' : ''}</p>
+                                            <p class="text-xs admin-muted text-slate-500 truncate">${escapeHtml(t.url)}</p>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center gap-1">
+                                        <button type="button" onclick="window.DevBoxAdmin.openTaskModal(${idx})" class="p-2 text-slate-400 hover:text-indigo-600"><i class="fa-solid fa-pen"></i></button>
+                                        <button type="button" onclick="window.DevBoxAdmin.deleteTask(${idx})" class="p-2 text-slate-400 hover:text-red-600"><i class="fa-solid fa-trash"></i></button>
+                                    </div>
                                 </div>
-                            </div>
-                        `).join('')}
+                            `).join('')}
+                        </div>
                     </div>
                 </div>
             </div>
         `;
     }
 
+    function bindTaskSettingsForm() {
+        const form = document.getElementById('task-settings-form');
+        if (!form) return;
+        form.onsubmit = async (e) => {
+            e.preventDefault();
+            state.data.taskSettings = Object.assign({}, state.data.taskSettings || {}, {
+                visitorTaskMode: document.getElementById('ts-vis-mode').value,
+                watchSeconds: Math.max(5, Number(document.getElementById('ts-watch-sec').value || 180)),
+                defaultVideoUrl: document.getElementById('ts-def-vid').value.trim(),
+                visitorLoginPromptTitle: document.getElementById('ts-prompt-title').value.trim(),
+                visitorLoginPromptDesc: document.getElementById('ts-prompt-desc').value.trim(),
+                useFullTaskPage: document.getElementById('ts-full-task').checked,
+                useFullCheckoutPage: document.getElementById('ts-full-chk').checked,
+                requireLoginForCheckout: document.getElementById('ts-req-chk').checked,
+                videoWatchEnabled: document.getElementById('ts-vid-watch').checked,
+                antiCheatEnabled: document.getElementById('ts-anticheat').checked,
+                autoApproveTasks: document.getElementById('ts-auto-task').checked,
+                autoApproveDonations: document.getElementById('ts-auto-don').checked
+            });
+            await persist('Task & unlock flow settings saved!');
+        };
+    }
+
+    function openVideoStepModal(idx = null) {
+        const { escapeHtml } = Store;
+        state.data.videoTaskSteps = state.data.videoTaskSteps || [];
+        const existing = idx !== null ? state.data.videoTaskSteps[idx] : null;
+        const st = existing || { title: '', description: '', icon: 'fa-solid fa-thumbs-up', color: 'blue', proofRequired: true, actionUrl: '', enabled: true };
+        openModal(`
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-extrabold">${existing ? 'Edit Task Verification Step' : 'Add Task Verification Step'}</h3>
+                <button type="button" onclick="window.DevBoxAdmin.closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="vs-form" class="space-y-4 text-sm">
+                <div><label class="block text-xs font-bold uppercase mb-1">Step Title</label><input type="text" id="vs-title" required value="${escapeHtml(st.title)}" placeholder="e.g. 4. Join Telegram Group" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none"></div>
+                <div><label class="block text-xs font-bold uppercase mb-1">Instructions</label><textarea id="vs-desc" rows="2" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">${escapeHtml(st.description)}</textarea></div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div><label class="block text-xs font-bold uppercase mb-1">FontAwesome Icon</label><input type="text" id="vs-icon" value="${escapeHtml(st.icon)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none"></div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase mb-1">Badge Color</label>
+                        <select id="vs-color" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                            ${['blue', 'purple', 'red', 'emerald', 'indigo', 'amber'].map(c => `<option value="${c}" ${st.color === c ? 'selected' : ''}>${c}</option>`).join('')}
+                        </select>
+                    </div>
+                </div>
+                <div><label class="block text-xs font-bold uppercase mb-1">Optional Action URL</label><input type="text" id="vs-url" value="${escapeHtml(st.actionUrl || '')}" placeholder="https://..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none"></div>
+                <div class="flex flex-wrap gap-4">
+                    <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="vs-proof" ${st.proofRequired !== false ? 'checked' : ''}> Require Screenshot Upload</label>
+                    <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="vs-en" ${st.enabled !== false ? 'checked' : ''}> Enabled</label>
+                </div>
+                <div class="flex justify-end gap-2"><button type="button" onclick="window.DevBoxAdmin.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 font-bold">Cancel</button><button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 text-white font-bold">Save Step</button></div>
+            </form>
+        `);
+        document.getElementById('vs-form').onsubmit = async (e) => {
+            e.preventDefault();
+            const item = {
+                id: existing?.id || 'step-' + Date.now(),
+                title: document.getElementById('vs-title').value.trim(),
+                description: document.getElementById('vs-desc').value.trim(),
+                icon: document.getElementById('vs-icon').value.trim(),
+                color: document.getElementById('vs-color').value,
+                actionUrl: document.getElementById('vs-url').value.trim(),
+                proofRequired: document.getElementById('vs-proof').checked,
+                enabled: document.getElementById('vs-en').checked
+            };
+            if (existing) state.data.videoTaskSteps[idx] = item;
+            else state.data.videoTaskSteps.push(item);
+            closeModal(); await persist('Task verification step saved!'); renderContent();
+        };
+    }
+
     function openGatewayModal(idx = null) {
         const { escapeHtml } = Store;
         const existing = idx !== null ? state.data.paymentMethods[idx] : null;
-        const g = existing || { name: '', icon: 'fa-solid fa-credit-card', details: '', enabled: true };
+        const g = existing || { name: '', icon: 'fa-solid fa-credit-card', details: '', networkNote: '', qrUrl: '', enabled: true };
         openModal(`
             <div class="flex items-center justify-between mb-4">
                 <h3 class="text-lg font-extrabold">${existing ? 'Edit Payment Gateway' : 'Add Payment Gateway'}</h3>
@@ -1024,14 +1240,22 @@
             <form id="gw-form" class="space-y-4 text-sm">
                 <div><label class="block text-xs font-bold uppercase mb-1">Gateway Name</label><input type="text" id="gf-name" required value="${escapeHtml(g.name)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none"></div>
                 <div><label class="block text-xs font-bold uppercase mb-1">FontAwesome Icon</label><input type="text" id="gf-icon" value="${escapeHtml(g.icon)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none"></div>
-                <div><label class="block text-xs font-bold uppercase mb-1">Account / Instructions</label><input type="text" id="gf-det" required value="${escapeHtml(g.details)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none"></div>
+                <div><label class="block text-xs font-bold uppercase mb-1">Wallet Address / Account</label><input type="text" id="gf-det" required value="${escapeHtml(g.details)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none"></div>
+                <div><label class="block text-xs font-bold uppercase mb-1">Network Note (optional)</label><input type="text" id="gf-note" value="${escapeHtml(g.networkNote || '')}" placeholder="e.g. Network: TRC20" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none"></div>
+                <div>
+                    <label class="block text-xs font-bold uppercase mb-1">QR Code Image URL / Upload (optional)</label>
+                    <div class="flex gap-2">
+                        <input type="text" id="gf-qr" value="${escapeHtml(g.qrUrl || '')}" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                        <label class="px-3 py-2 rounded-xl bg-slate-100 admin-surface text-xs font-bold cursor-pointer flex items-center">Upload<input type="file" accept="image/*" class="hidden" onchange="window.DevBoxAdmin.handleImageUpload(this, 'gf-qr')"></label>
+                    </div>
+                </div>
                 <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="gf-en" ${g.enabled !== false ? 'checked' : ''}> Enabled</label>
                 <div class="flex justify-end gap-2"><button type="button" onclick="window.DevBoxAdmin.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 font-bold">Cancel</button><button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 text-white font-bold">Save</button></div>
             </form>
         `);
         document.getElementById('gw-form').onsubmit = async (e) => {
             e.preventDefault();
-            const item = { id: existing?.id || 'gw-' + Date.now(), name: document.getElementById('gf-name').value.trim(), icon: document.getElementById('gf-icon').value.trim(), details: document.getElementById('gf-det').value.trim(), enabled: document.getElementById('gf-en').checked };
+            const item = { id: existing?.id || 'gw-' + Date.now(), name: document.getElementById('gf-name').value.trim(), icon: document.getElementById('gf-icon').value.trim(), details: document.getElementById('gf-det').value.trim(), networkNote: document.getElementById('gf-note').value.trim(), qrUrl: document.getElementById('gf-qr').value.trim(), enabled: document.getElementById('gf-en').checked };
             if (existing) state.data.paymentMethods[idx] = item;
             else state.data.paymentMethods.push(item);
             closeModal(); await persist('Gateway saved!'); renderContent();
@@ -1154,18 +1378,31 @@
                 <div class="admin-card bg-white rounded-2xl border border-slate-200 overflow-x-auto">
                     <table class="w-full text-left text-sm">
                         <thead class="bg-slate-50 admin-surface text-xs uppercase text-slate-500 border-b border-slate-200">
-                            <tr><th class="px-4 py-3">User</th><th class="px-4 py-3">Script</th><th class="px-4 py-3">Method</th><th class="px-4 py-3">Amount</th><th class="px-4 py-3">Date</th></tr>
+                            <tr><th class="px-4 py-3">User</th><th class="px-4 py-3">Script</th><th class="px-4 py-3">Method &amp; Proof</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Date</th><th class="px-4 py-3">Action</th></tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
-                            ${(state.data.unlockLogs || []).map(l => `
-                                <tr>
-                                    <td class="px-4 py-3 font-bold">${escapeHtml(l.username)}</td>
-                                    <td class="px-4 py-3 max-w-xs truncate">${escapeHtml(l.scriptTitle)}</td>
-                                    <td class="px-4 py-3 text-xs font-semibold">${escapeHtml(l.method)}</td>
-                                    <td class="px-4 py-3 font-bold text-emerald-600">$${Number(l.amount || 0).toFixed(2)}</td>
-                                    <td class="px-4 py-3 text-xs admin-muted text-slate-500">${escapeHtml(l.date)}</td>
-                                </tr>
-                            `).join('')}
+                            ${(state.data.unlockLogs || []).map(l => {
+                                const st = (l.status || 'approved').toLowerCase();
+                                const badgeCls = st === 'approved' ? 'bg-emerald-100 text-emerald-700' : (st === 'pending' ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700');
+                                const proofStr = (l.proofs || []).map(p => `${p.step}: ${p.file}`).join(' | ');
+                                return `
+                                    <tr>
+                                        <td class="px-4 py-3 font-bold">${escapeHtml(l.username)}</td>
+                                        <td class="px-4 py-3 max-w-xs truncate">${escapeHtml(l.scriptTitle)}</td>
+                                        <td class="px-4 py-3 text-xs">
+                                            <span class="font-semibold">${escapeHtml(l.method)}</span> ${l.amount > 0 ? `<span class="text-emerald-600 font-bold">($${Number(l.amount).toFixed(2)})</span>` : ''}
+                                            ${l.transactionId ? `<div class="font-mono text-[11px] text-slate-400">TX: ${escapeHtml(l.transactionId)}</div>` : ''}
+                                            ${proofStr ? `<div class="text-[11px] text-slate-400 truncate max-w-[220px]" title="${escapeHtml(proofStr)}">${escapeHtml(proofStr)}</div>` : ''}
+                                        </td>
+                                        <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-md text-[11px] font-bold uppercase ${badgeCls}">${escapeHtml(st)}</span></td>
+                                        <td class="px-4 py-3 text-xs admin-muted text-slate-500">${escapeHtml(l.date)}</td>
+                                        <td class="px-4 py-3 whitespace-nowrap space-x-1">
+                                            ${st !== 'approved' ? `<button type="button" onclick="window.DevBoxAdmin.setOrderStatus(${l.id}, 'approved')" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-bold hover:bg-emerald-100">Approve</button>` : ''}
+                                            ${st !== 'rejected' ? `<button type="button" onclick="window.DevBoxAdmin.setOrderStatus(${l.id}, 'rejected')" class="px-2.5 py-1 rounded-lg bg-red-50 text-red-600 text-xs font-bold hover:bg-red-100">Reject</button>` : ''}
+                                        </td>
+                                    </tr>
+                                `;
+                            }).join('')}
                         </tbody>
                     </table>
                 </div>
@@ -1467,6 +1704,17 @@
         openMenuModal,
         openGatewayModal,
         openTaskModal,
+        openVideoStepModal,
+        deleteVideoStep: async (idx) => {
+            state.data.videoTaskSteps.splice(idx, 1);
+            await persist('Task step deleted!');
+            renderContent();
+        },
+        setOrderStatus: async (orderId, status) => {
+            Store.setOrderStatus(orderId, status, state.data);
+            await persist(`Order marked as ${status}!`);
+            renderContent();
+        },
         deleteGateway: async (idx) => {
             state.data.paymentMethods.splice(idx, 1);
             await persist('Gateway deleted!');

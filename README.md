@@ -1,6 +1,6 @@
 # Dev-Box — GitHub Pages Ready Clone + Hybrid Dynamic Admin Panel
 
-A complete, GitHub-ready static + hybrid dynamic clone of **Dev-Box** (`https://devgive.com/`), including all **69 scripts**, **11 categories**, **19 community requests**, **cloned menus & nested sub-menus**, **legal pages**, **local thumbnails/branding**, and a **full-responsive Hybrid Admin CMS**.
+A complete, GitHub-ready static + hybrid dynamic source code marketplace (**Dev-Box**), including all **69 scripts**, **11 categories**, **19 community requests**, **nested menus & sub-menus**, **logged-in Dashboard / Activity / Video-Watch Task Verification / Checkout / Support Chat**, **legal pages**, **custom Dev-Box branding**, and a **fully responsive Hybrid Admin CMS**.
 
 ---
 

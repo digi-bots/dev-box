@@ -7,7 +7,7 @@
     <meta name="description" content="Download high-quality PHP scripts and web templates. Support the developer with a small donation — or get it completely FREE by completing a quick promotional task.">
     <meta name="keywords" content="php scripts, source code, web templates, download scripts, free source code">
     <meta name="theme-color" content="#6366f1">
-    <link rel="icon" href="assets/uploads/branding/23b3304e2e29071cf315ef9d56c69f7b.png">
+    <link rel="icon" href="assets/uploads/branding/dev-box-favicon.png">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -53,6 +53,13 @@
             const trustHtml = (hero.trustBadges || []).map(b =>
                 `<div class="flex items-center gap-2"><i class="fa-solid fa-check-circle text-emerald-500"></i> ${escapeHtml(b)}</div>`
             ).join('');
+
+            function formatHeroSubtitle(raw) {
+                let safe = escapeHtml(raw || '');
+                safe = safe.replace(/\*\*(.+?)\*\*/g, '<strong class="text-white font-bold">$1</strong>');
+                safe = safe.replace(/(?<![>\w])(FREE)(?![<\w])/g, '<strong class="text-white font-bold">$1</strong>');
+                return safe;
+            }
 
             const categoriesHtml = categories.map(c => `
                 <a href="scripts.html?category=${encodeURIComponent(c.slug)}"
@@ -134,7 +141,7 @@
                             </h1>
 
                             <p class="text-base md:text-xl text-slate-300 max-w-2xl mb-10 leading-relaxed">
-                                ${escapeHtml(hero.subtitle || '')}
+                                ${formatHeroSubtitle(hero.subtitle || '')}
                             </p>
 
                             <div class="flex flex-col sm:flex-row gap-4 w-full sm:w-auto">

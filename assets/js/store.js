@@ -1,17 +1,36 @@
 /**
  * Dev-Box Hybrid Data & State Store
  * Supports:
- *  1) Static GitHub Pages (reads data/site-data.json + localStorage live edits)
+ *  1) Static GitHub Pages / Vercel (reads data/site-data.json + localStorage live edits)
  *  2) GitHub Contents API live commit/publish from Admin Panel
  *  3) Optional Node.js local/VPS server persistence (/api/site-data)
  */
 (function (window) {
-    const STORAGE_KEY = 'devgive_site_data_v1';
-    const OVERRIDE_KEY = 'devgive_local_override';
-    const USER_KEY = 'devgive_current_user';
-    const VOTES_KEY = 'devgive_voted_requests';
-    const UNLOCKS_KEY = 'devgive_unlocked_scripts';
-    const GH_TOKEN_KEY = 'devgive_gh_token';
+    const STORAGE_KEY = 'devbox_site_data_v1';
+    const OVERRIDE_KEY = 'devbox_local_override';
+    const USER_KEY = 'devbox_current_user';
+    const VOTES_KEY = 'devbox_voted_requests';
+    const UNLOCKS_KEY = 'devbox_unlocked_scripts';
+    const GH_TOKEN_KEY = 'devbox_gh_token';
+
+    // Migrate legacy keys once if present
+    (function migrateLegacyKeys() {
+        const pairs = [
+            ['devgive_site_data_v1', STORAGE_KEY],
+            ['devgive_local_override', OVERRIDE_KEY],
+            ['devgive_current_user', USER_KEY],
+            ['devgive_voted_requests', VOTES_KEY],
+            ['devgive_unlocked_scripts', UNLOCKS_KEY],
+            ['devgive_gh_token', GH_TOKEN_KEY]
+        ];
+        pairs.forEach(([oldK, newK]) => {
+            const v = localStorage.getItem(oldK);
+            if (v !== null && localStorage.getItem(newK) === null) {
+                localStorage.setItem(newK, v);
+            }
+            if (v !== null) localStorage.removeItem(oldK);
+        });
+    })();
 
     let cachedData = null;
     let hybridServerAvailable = false;
@@ -103,7 +122,6 @@
         return hybridServerAvailable;
     }
 
-    // Auth helpers
     function getCurrentUser() {
         try {
             const raw = localStorage.getItem(USER_KEY);
@@ -122,7 +140,23 @@
         localStorage.removeItem(USER_KEY);
     }
 
-    // Votes & Unlocks helpers
+    function updateUserPassword(currentPassword, newPassword, data) {
+        const current = getCurrentUser();
+        if (!current) return { ok: false, error: 'Not logged in.' };
+        const users = data.users || [];
+        const record = users.find(u => u.username === current.username);
+        if (!record) return { ok: false, error: 'Account record not found.' };
+        if (record.password !== currentPassword) {
+            return { ok: false, error: 'Current password is incorrect.' };
+        }
+        if (!newPassword || newPassword.length < 6) {
+            return { ok: false, error: 'New password must be at least 6 characters.' };
+        }
+        record.password = newPassword;
+        saveData(data);
+        return { ok: true };
+    }
+
     function getVotedRequests() {
         try { return JSON.parse(localStorage.getItem(VOTES_KEY) || '[]'); } catch { return []; }
     }
@@ -144,35 +178,92 @@
         return { voted: idx < 0, votes: req.votes };
     }
 
+    function generateLicenseKey() {
+        const seg = () => Math.random().toString(36).substring(2, 6).toUpperCase();
+        return `DB-${seg()}-${seg()}-${seg()}`;
+    }
+
     function getUnlockedSlugs() {
         try { return JSON.parse(localStorage.getItem(UNLOCKS_KEY) || '[]'); } catch { return []; }
     }
 
-    function unlockScript(slug, method, amount, data) {
-        const list = getUnlockedSlugs();
-        if (!list.includes(slug)) {
-            list.push(slug);
-            localStorage.setItem(UNLOCKS_KEY, JSON.stringify(list));
-        }
-        const script = (data.scripts || []).find(s => s.slug === slug);
-        if (script) {
-            script.downloads = (script.downloads || 0) + 1;
-        }
+    function getUserOrders(data, username) {
+        const logs = data.unlockLogs || [];
+        if (!username) return [];
+        return logs.filter(l => (l.username || '').toLowerCase() === username.toLowerCase());
+    }
+
+    function getScriptOrderStatus(data, slug) {
         const user = getCurrentUser();
+        if (!user) return null;
+        const orders = getUserOrders(data, user.username).filter(o => o.scriptSlug === slug);
+        if (orders.length === 0) return null;
+        const approved = orders.find(o => !o.status || o.status === 'approved');
+        if (approved) return approved;
+        const pending = orders.find(o => o.status === 'pending');
+        return pending || orders[0];
+    }
+
+    function submitOrderRequest({ slug, type = 'Task', method = 'Free Task', amount = 0, transactionId = '', proofs = [], autoApprove = true }, data) {
+        const user = getCurrentUser();
+        const script = (data.scripts || []).find(s => s.slug === slug);
+        const status = autoApprove ? 'approved' : 'pending';
+        const licenseKey = (script && script.license_api) ? generateLicenseKey() : '';
+        const zipPassword = (script && script.zip_password) || 'dev-box-open-source';
+
+        if (status === 'approved') {
+            const list = getUnlockedSlugs();
+            if (!list.includes(slug)) {
+                list.push(slug);
+                localStorage.setItem(UNLOCKS_KEY, JSON.stringify(list));
+            }
+            if (script) script.downloads = (script.downloads || 0) + 1;
+        }
+
         data.unlockLogs = data.unlockLogs || [];
-        data.unlockLogs.unshift({
+        const entry = {
             id: Date.now(),
             username: user ? user.username : 'Guest',
             scriptSlug: slug,
             scriptTitle: script ? script.title : slug,
-            method: method,
+            type,
+            method,
             amount: Number(amount || 0),
-            date: new Date().toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })
-        });
+            status,
+            licenseKey,
+            zipPassword,
+            transactionId: transactionId || '',
+            proofs: proofs || [],
+            date: new Date().toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }),
+            timestamp: new Date().toISOString()
+        };
+        data.unlockLogs.unshift(entry);
         saveData(data);
+        return entry;
     }
 
-    // GitHub API Sync
+    function unlockScript(slug, method, amount, data) {
+        const type = String(method || '').toLowerCase().includes('donation') ? 'Donation' : 'Task';
+        return submitOrderRequest({ slug, type, method, amount, autoApprove: true }, data);
+    }
+
+    function setOrderStatus(orderId, newStatus, data) {
+        const logs = data.unlockLogs || [];
+        const order = logs.find(l => Number(l.id) === Number(orderId));
+        if (!order) return null;
+        order.status = newStatus;
+        if (newStatus === 'approved') {
+            const script = (data.scripts || []).find(s => s.slug === order.scriptSlug);
+            if (script) {
+                if (!order.zipPassword) order.zipPassword = script.zip_password || 'dev-box-open-source';
+                if (script.license_api && !order.licenseKey) order.licenseKey = generateLicenseKey();
+                script.downloads = (script.downloads || 0) + 1;
+            }
+        }
+        saveData(data);
+        return order;
+    }
+
     function getGitHubToken() {
         return localStorage.getItem(GH_TOKEN_KEY) || '';
     }
@@ -192,7 +283,6 @@
             'Content-Type': 'application/json'
         };
 
-        // 1. Get existing file SHA if it exists
         let sha = null;
         const getRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, { headers });
         if (getRes.ok) {
@@ -203,7 +293,6 @@
             throw new Error(errBody.message || `GitHub API error (${getRes.status})`);
         }
 
-        // 2. Encode UTF-8 JSON safely to Base64
         const jsonStr = JSON.stringify(data, null, 2);
         const bytes = new TextEncoder().encode(jsonStr);
         let binary = '';
@@ -223,7 +312,6 @@
             throw new Error(putJson.message || `Failed to commit (${putRes.status})`);
         }
 
-        // Clear local override flag since remote is now synced
         localStorage.removeItem(OVERRIDE_KEY);
         return putJson;
     }
@@ -251,10 +339,15 @@
         getCurrentUser,
         setCurrentUser,
         logout,
+        updateUserPassword,
         getVotedRequests,
         toggleVote,
         getUnlockedSlugs,
+        getUserOrders,
+        getScriptOrderStatus,
+        submitOrderRequest,
         unlockScript,
+        setOrderStatus,
         getGitHubToken,
         setGitHubToken,
         pushToGitHub,

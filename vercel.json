@@ -3,6 +3,12 @@
   "cleanUrls": true,
   "redirects": [
     { "source": "/scripts/:slug", "destination": "/script.html?slug=:slug", "permanent": false },
-    { "source": "/page/:slug", "destination": "/page.html?slug=:slug", "permanent": false }
+    { "source": "/tasks/:slug", "destination": "/task.html?slug=:slug", "permanent": false },
+    { "source": "/checkout/:slug", "destination": "/checkout.html?slug=:slug", "permanent": false },
+    { "source": "/page/:slug", "destination": "/page.html?slug=:slug", "permanent": false },
+    { "source": "/dashboard", "destination": "/dashboard.html", "permanent": false },
+    { "source": "/dashboard/orders", "destination": "/orders.html", "permanent": false },
+    { "source": "/dashboard/profile", "destination": "/profile.html", "permanent": false },
+    { "source": "/dashboard/messages", "destination": "/chat.html", "permanent": false }
   ]
 }

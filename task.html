@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Free Download Task — Dev-Box</title>
+    <meta name="theme-color" content="#6366f1">
+    <link rel="icon" href="assets/uploads/branding/dev-box-favicon.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body class="min-h-full bg-slate-50 text-slate-800 font-sans flex flex-col">
+
+    <header id="site-header"></header>
+
+    <main id="task-main" class="flex-1 w-full max-w-4xl mx-auto px-4 md:px-6 pt-6 pb-36 md:pb-12 relative z-0"></main>
+
+    <div id="site-footer"></div>
+
+    <script src="assets/js/store.js"></script>
+    <script src="assets/js/layout.js"></script>
+    <script>
+        (async function () {
+            await window.DevBoxStore.checkHybridServer();
+            const data = await window.DevBoxStore.loadData();
+            const { escapeHtml, getCurrentUser, getScriptOrderStatus, submitOrderRequest } = window.DevBoxStore;
+
+            window.DevBoxLayout.renderHeader(data);
+            window.DevBoxLayout.renderFooter(data);
+
+            const params = new URLSearchParams(window.location.search);
+            const slug = params.get('slug');
+            const scripts = data.scripts || [];
+            const script = scripts.find(s => s.slug === slug) || scripts[0];
+            const tCfg = data.taskSettings || {};
+            const user = getCurrentUser();
+
+            if (!script) {
+                document.getElementById('task-main').innerHTML = `<div class="bg-white rounded-2xl p-8 text-center">Script not found.</div>`;
+                return;
+            }
+
+            if (!user && tCfg.visitorTaskMode !== 'guest_instant') {
+                window.location.href = 'login.html?redirect=' + encodeURIComponent(`task.html?slug=${script.slug}`);
+                return;
+            }
+
+            window.DevBoxLayout.syncSeoMeta(data, `${tCfg.taskPageTitle || 'Free Download Task'} — ${script.title}`);
+
+            const main = document.getElementById('task-main');
+            const existingOrder = getScriptOrderStatus(data, script.slug);
+            if (existingOrder) {
+                main.innerHTML = `
+                    <div class="p-5 rounded-2xl bg-emerald-50 text-emerald-800 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
+                        <div class="flex items-center gap-3">
+                            <i class="fa-solid fa-circle-check text-2xl text-emerald-600"></i>
+                            <div>
+                                <p class="font-bold">You already have a ${escapeHtml(existingOrder.status || 'approved')} request for this script.</p>
+                                <p class="text-xs text-emerald-700 mt-0.5">${escapeHtml(script.title)}</p>
+                            </div>
+                        </div>
+                        <div class="flex gap-2">
+                            <a href="script.html?slug=${encodeURIComponent(script.slug)}" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700">Open Script</a>
+                            <a href="orders.html" class="px-4 py-2 rounded-xl bg-white border border-emerald-200 text-emerald-700 text-xs font-bold">My Activity</a>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            function extractYouTubeId(url) {
+                if (!url) return '';
+                const m = String(url).match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([a-zA-Z0-9_-]{11})/);
+                return m ? m[1] : '';
+            }
+
+            const ytUrl = script.demo_url || tCfg.defaultVideoUrl || 'https://youtu.be/Q1_iH5I7hcc';
+            const videoId = extractYouTubeId(ytUrl) || 'Q1_iH5I7hcc';
+            const videoWatchEnabled = tCfg.videoWatchEnabled !== false;
+            const requiredSeconds = videoWatchEnabled ? Math.max(5, Number(tCfg.watchSeconds || 180)) : 0;
+            const antiCheatEnabled = tCfg.antiCheatEnabled !== false;
+            const steps = (data.videoTaskSteps || []).filter(st => st.enabled !== false);
+
+            function formatDurationLabel(sec) {
+                if (sec >= 60 && sec % 60 === 0) return `${sec / 60} minute${sec / 60 > 1 ? 's' : ''}`;
+                if (sec >= 60) return `${Math.floor(sec / 60)}m ${sec % 60}s`;
+                return `${sec} seconds`;
+            }
+
+            function formatTime(seconds) {
+                const m = Math.floor(seconds / 60);
+                const s = seconds % 60;
+                return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+            }
+
+            const stepColorMap = {
+                blue: 'bg-blue-100 text-blue-600',
+                purple: 'bg-purple-100 text-purple-600',
+                red: 'bg-red-100 text-red-600',
+                emerald: 'bg-emerald-100 text-emerald-600',
+                indigo: 'bg-indigo-100 text-indigo-600',
+                amber: 'bg-amber-100 text-amber-600'
+            };
+
+            const stepsHtml = steps.map((st, idx) => {
+                const badgeCls = stepColorMap[st.color] || 'bg-indigo-100 text-indigo-600';
+                const proofReq = st.proofRequired !== false;
+                return `
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 md:p-5">
+                        <div class="flex items-start gap-4">
+                            <div class="w-10 h-10 rounded-full ${badgeCls} flex items-center justify-center text-lg flex-shrink-0 mt-1">
+                                <i class="${escapeHtml(st.icon || 'fa-solid fa-check')}"></i>
+                            </div>
+                            <div class="flex-1 w-full">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <h4 class="font-semibold text-slate-800">${escapeHtml(st.title)}</h4>
+                                    ${st.actionUrl ? `<a href="${escapeHtml(st.actionUrl)}" target="_blank" rel="noopener" class="text-xs font-bold text-indigo-600 hover:underline">Open Link <i class="fa-solid fa-arrow-up-right-from-square ml-0.5"></i></a>` : ''}
+                                </div>
+                                <p class="text-xs text-slate-500 mb-4">${escapeHtml(st.description || '')}</p>
+                                ${proofReq ? `
+                                    <div class="upload-container" data-step-index="${idx}" data-step-title="${escapeHtml(st.title)}">
+                                        <input type="file" class="hidden-file-input hidden" accept="image/*">
+                                        <input type="hidden" class="hidden-temp-input" value="">
+
+                                        <div class="upload-ui cursor-pointer border-2 border-dashed border-slate-300 rounded-xl p-6 text-center hover:bg-slate-100 transition bg-white">
+                                            <i class="fa-solid fa-cloud-arrow-up text-3xl text-slate-400 mb-2"></i>
+                                            <p class="text-sm text-slate-600 font-medium">Click to upload screenshot</p>
+                                            <p class="text-xs text-slate-400">PNG, JPG (Max 5MB)</p>
+                                        </div>
+
+                                        <div class="progress-container hidden mt-3">
+                                            <div class="flex justify-between text-xs mb-1"><span class="text-slate-500">Uploading...</span><span class="progress-text text-indigo-600 font-bold">0%</span></div>
+                                            <div class="w-full bg-slate-200 rounded-full h-2"><div class="progress-bar bg-indigo-600 h-2 rounded-full transition-all" style="width: 0%"></div></div>
+                                        </div>
+
+                                        <div class="success-container hidden mt-3 flex items-center justify-between bg-emerald-50 border border-emerald-200 p-3 rounded-xl">
+                                            <div class="flex items-center gap-3">
+                                                <img src="" class="preview-img w-12 h-12 rounded object-cover border border-emerald-200">
+                                                <div>
+                                                    <p class="text-sm font-semibold text-emerald-700">Upload successful!</p>
+                                                    <p class="text-xs text-emerald-600 filename-text truncate max-w-[200px]"></p>
+                                                </div>
+                                            </div>
+                                            <button type="button" class="reupload-btn text-xs font-bold text-slate-400 hover:text-red-500" title="Remove"><i class="fa-solid fa-xmark"></i></button>
+                                        </div>
+                                    </div>
+                                ` : `
+                                    <div class="upload-container" data-step-index="${idx}" data-step-title="${escapeHtml(st.title)}">
+                                        <input type="hidden" class="hidden-temp-input" value="">
+                                        <button type="button" class="quick-ack-btn px-4 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:border-emerald-500 hover:text-emerald-600 transition">
+                                            <i class="fa-regular fa-square-check mr-1.5"></i> Mark Step Completed
+                                        </button>
+                                    </div>
+                                `}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            main.innerHTML = `
+                <div class="mb-6 flex items-center gap-3">
+                    <a href="script.html?slug=${encodeURIComponent(script.slug)}" class="w-10 h-10 rounded-full bg-white border border-slate-200 flex items-center justify-center text-slate-600 hover:text-indigo-600 shadow-sm transition">
+                        <i class="fa-solid fa-arrow-left"></i>
+                    </a>
+                    <div>
+                        <h1 class="text-xl font-bold text-slate-900">${escapeHtml(tCfg.taskPageTitle || 'Free Download Task')}</h1>
+                        <p class="text-sm text-slate-500">${escapeHtml(tCfg.taskPageSubtitle || 'Complete the steps below to unlock')}</p>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-200 p-5 mb-6 shadow-sm flex items-start gap-4">
+                    <div class="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-xl flex-shrink-0">
+                        <i class="fa-solid fa-gift"></i>
+                    </div>
+                    <div>
+                        <h2 class="font-semibold text-slate-800 leading-tight">${escapeHtml(script.title)}</h2>
+                        <p class="text-sm text-slate-500 mt-1">
+                            ${videoWatchEnabled
+                                ? `Watch the video for at least <strong>${formatDurationLabel(requiredSeconds)}</strong> to unlock the upload form. ${antiCheatEnabled ? '<span class="text-red-500 font-bold">Do not switch tabs before finishing, or the timer will reset!</span>' : ''}`
+                                : 'Complete the task steps below and upload your verification proof to unlock the download.'}
+                        </p>
+                    </div>
+                </div>
+
+                ${videoWatchEnabled ? `
+                    <!-- Video Area -->
+                    <div class="bg-slate-900 rounded-2xl overflow-hidden aspect-video relative mb-6 shadow-lg ring-1 ring-slate-900/5">
+                        <div id="player" class="w-full h-full"></div>
+
+                        <!-- Start Overlay -->
+                        <div id="video-overlay" class="absolute inset-0 z-20 flex flex-col items-center justify-center bg-slate-900/80 backdrop-blur-md cursor-pointer transition-opacity duration-300">
+                            <div class="w-24 h-24 rounded-full bg-indigo-600 text-white flex items-center justify-center shadow-[0_0_40px_rgba(79,70,229,0.6)] hover:scale-110 transition-transform animate-pulse mb-4">
+                                <i class="fa-solid fa-play text-4xl ml-2"></i>
+                            </div>
+                            <h3 class="text-white font-bold text-xl mb-2">Click to Start Task</h3>
+                            <span class="bg-white/10 text-indigo-200 text-xs font-semibold px-4 py-2 rounded-lg backdrop-blur-md border border-white/20 flex items-center gap-2">
+                                <i class="fa-solid fa-volume-high"></i> Sound will be enabled
+                            </span>
+                        </div>
+
+                        <!-- Strict Anti-Cheat Overlay -->
+                        <div id="anti-cheat-overlay" class="absolute inset-0 bg-slate-900/95 backdrop-blur-sm flex flex-col items-center justify-center text-white z-30 hidden transition-opacity duration-300 p-6">
+                            <div class="w-20 h-20 rounded-full bg-red-500/20 flex items-center justify-center mb-4">
+                                <i class="fa-solid fa-triangle-exclamation text-4xl text-red-500 animate-pulse"></i>
+                            </div>
+                            <h3 class="text-xl font-bold mb-2 text-red-500 text-center">Task Failed / Progress Reset!</h3>
+                            <p class="text-sm text-slate-300 text-center max-w-sm mb-6 leading-relaxed">
+                                You switched tabs before finishing the video. Your progress has been reset to 0%. Please watch the full video without leaving this tab.
+                            </p>
+                            <button type="button" id="resume-video-btn" class="px-6 py-2.5 bg-indigo-600 rounded-xl font-semibold text-sm hover:bg-indigo-700 transition shadow-lg shadow-indigo-500/30">
+                                <i class="fa-solid fa-rotate-right mr-2"></i> Restart from Beginning
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Timer Progress Bar -->
+                    <div class="bg-white rounded-2xl border border-slate-200 p-5 mb-6 shadow-sm">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-sm font-medium text-slate-600">Watch Progress</span>
+                            <span id="timer-text" class="text-sm font-bold text-indigo-600 font-mono">${formatTime(requiredSeconds)}</span>
+                        </div>
+                        <div class="w-full bg-slate-100 rounded-full h-3 overflow-hidden">
+                            <div id="timer-bar" class="bg-indigo-600 h-3 rounded-full transition-all duration-1000 ease-linear" style="width: 0%"></div>
+                        </div>
+                        <p id="timer-status" class="text-xs text-slate-400 mt-2 text-center font-medium">Click the play button above to begin.</p>
+                    </div>
+                ` : ''}
+
+                <!-- Task Proof Form -->
+                <form id="task-form" class="space-y-6 ${videoWatchEnabled ? 'opacity-40 pointer-events-none' : ''} transition-all duration-500">
+                    <div class="bg-white rounded-2xl border border-slate-200 p-5 md:p-6 shadow-sm">
+                        <div class="flex items-center justify-between mb-6 border-b border-slate-100 pb-4">
+                            <h3 class="text-lg font-bold text-slate-800">Complete These Steps</h3>
+                            <a href="${escapeHtml(ytUrl)}" target="_blank" rel="noopener" class="text-xs font-semibold text-red-600 bg-red-50 px-3 py-1.5 rounded-lg hover:bg-red-100 transition">
+                                <i class="fa-brands fa-youtube mr-1"></i> Open on YouTube
+                            </a>
+                        </div>
+                        <div class="space-y-6">
+                            ${stepsHtml}
+                        </div>
+                    </div>
+
+                    <button type="submit" id="submit-task-btn" ${steps.length > 0 ? 'disabled' : ''} class="w-full py-3.5 rounded-xl bg-indigo-600 text-white font-bold ${steps.length > 0 ? 'opacity-50 cursor-not-allowed' : 'hover:bg-indigo-700'} transition-all duration-300 shadow-lg shadow-indigo-500/30 flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-paper-plane"></i> Submit Task Proof
+                    </button>
+                </form>
+            `;
+
+            // --- YouTube Watch + Anti-Cheat Logic ---
+            let player = null;
+            let timeWatched = 0;
+            let timerInterval = null;
+            let isTaskStarted = false;
+            let isTaskCompleted = !videoWatchEnabled;
+            let fallbackTimerMode = false;
+
+            function unlockForm() {
+                const form = document.getElementById('task-form');
+                if (form) {
+                    form.classList.remove('opacity-40', 'pointer-events-none');
+                    setTimeout(() => form.scrollIntoView({ behavior: 'smooth', block: 'start' }), 600);
+                }
+            }
+
+            function tickTimer() {
+                if (!isTaskStarted || isTaskCompleted) return;
+                const isPlaying = fallbackTimerMode || (player && typeof player.getPlayerState === 'function' && player.getPlayerState() === window.YT.PlayerState.PLAYING);
+                if (!isPlaying) return;
+
+                timeWatched++;
+                const remaining = requiredSeconds - timeWatched;
+                const percent = Math.min(100, (timeWatched / requiredSeconds) * 100);
+                const bar = document.getElementById('timer-bar');
+                const tText = document.getElementById('timer-text');
+                const tStatus = document.getElementById('timer-status');
+                if (bar) bar.style.width = percent + '%';
+
+                if (remaining <= 0) {
+                    clearInterval(timerInterval);
+                    timerInterval = null;
+                    isTaskCompleted = true;
+                    if (player && typeof player.pauseVideo === 'function') player.pauseVideo();
+                    unlockForm();
+                    if (tText) {
+                        tText.innerText = 'COMPLETED';
+                        tText.classList.replace('text-indigo-600', 'text-emerald-600');
+                    }
+                    if (bar) bar.classList.replace('bg-indigo-600', 'bg-emerald-500');
+                    if (tStatus) {
+                        tStatus.innerText = 'Task unlocked! You can now switch tabs to take screenshots.';
+                        tStatus.className = 'text-xs text-emerald-600 mt-2 text-center font-bold';
+                    }
+                } else if (tText) {
+                    tText.innerText = formatTime(remaining);
+                }
+            }
+
+            function startTimer() {
+                if (timerInterval) return;
+                timerInterval = setInterval(tickTimer, 1000);
+            }
+
+            if (videoWatchEnabled) {
+                const overlay = document.getElementById('video-overlay');
+                const resumeBtn = document.getElementById('resume-video-btn');
+
+                function beginPlayback() {
+                    if (overlay) overlay.classList.add('opacity-0', 'pointer-events-none');
+                    isTaskStarted = true;
+                    if (player && typeof player.playVideo === 'function') {
+                        try { player.unMute(); player.playVideo(); } catch (e) { fallbackTimerMode = true; }
+                    } else {
+                        fallbackTimerMode = true;
+                    }
+                    const st = document.getElementById('timer-status');
+                    if (st) {
+                        st.innerText = 'Video is playing (Sound ON)...';
+                        st.className = 'text-xs text-indigo-500 mt-2 text-center font-medium';
+                    }
+                    startTimer();
+                }
+
+                if (overlay) overlay.addEventListener('click', beginPlayback);
+                if (resumeBtn) {
+                    resumeBtn.addEventListener('click', () => {
+                        document.getElementById('anti-cheat-overlay').classList.add('hidden');
+                        if (player && typeof player.seekTo === 'function') {
+                            player.seekTo(0);
+                            player.unMute();
+                            player.playVideo();
+                        }
+                        const st = document.getElementById('timer-status');
+                        if (st) {
+                            st.innerText = 'Video is playing (Sound ON)...';
+                            st.className = 'text-xs text-indigo-500 mt-2 text-center font-medium';
+                        }
+                    });
+                }
+
+                if (antiCheatEnabled) {
+                    document.addEventListener('visibilitychange', () => {
+                        if (document.hidden && isTaskStarted && !isTaskCompleted) {
+                            if (player && typeof player.pauseVideo === 'function') player.pauseVideo();
+                            timeWatched = 0;
+                            const bar = document.getElementById('timer-bar');
+                            const tText = document.getElementById('timer-text');
+                            const tStatus = document.getElementById('timer-status');
+                            if (bar) {
+                                bar.style.width = '0%';
+                                bar.classList.replace('bg-emerald-500', 'bg-indigo-600');
+                            }
+                            if (tText) {
+                                tText.innerText = formatTime(requiredSeconds);
+                                tText.classList.replace('text-emerald-600', 'text-indigo-600');
+                            }
+                            if (tStatus) {
+                                tStatus.innerText = 'You switched tabs. Progress reset to 0%.';
+                                tStatus.className = 'text-xs text-red-500 mt-2 text-center font-bold';
+                            }
+                            document.getElementById('task-form').classList.add('opacity-40', 'pointer-events-none');
+                            document.getElementById('anti-cheat-overlay').classList.remove('hidden');
+                        }
+                    });
+                }
+
+                // Load YouTube IFrame API
+                window.onYouTubeIframeAPIReady = function () {
+                    player = new window.YT.Player('player', {
+                        height: '100%',
+                        width: '100%',
+                        videoId: videoId,
+                        playerVars: {
+                            playsinline: 1,
+                            controls: 0,
+                            disablekb: 1,
+                            rel: 0,
+                            autoplay: 0,
+                            mute: 0
+                        }
+                    });
+                };
+                const ytTag = document.createElement('script');
+                ytTag.src = 'https://www.youtube.com/iframe_api';
+                document.head.appendChild(ytTag);
+            }
+
+            // --- File Upload & Step Verification Logic ---
+            function checkFormStatus() {
+                const inputs = document.querySelectorAll('.hidden-temp-input');
+                let allFilled = true;
+                inputs.forEach(i => { if (!i.value) allFilled = false; });
+                const btn = document.getElementById('submit-task-btn');
+                if (!btn) return;
+                if (allFilled) {
+                    btn.removeAttribute('disabled');
+                    btn.classList.remove('opacity-50', 'cursor-not-allowed');
+                    btn.classList.add('hover:bg-indigo-700');
+                } else {
+                    btn.setAttribute('disabled', 'disabled');
+                    btn.classList.add('opacity-50', 'cursor-not-allowed');
+                    btn.classList.remove('hover:bg-indigo-700');
+                }
+            }
+
+            document.querySelectorAll('.upload-container').forEach(container => {
+                const fileInput = container.querySelector('.hidden-file-input');
+                const tempInput = container.querySelector('.hidden-temp-input');
+                const ui = container.querySelector('.upload-ui');
+                const progContainer = container.querySelector('.progress-container');
+                const progBar = container.querySelector('.progress-bar');
+                const progText = container.querySelector('.progress-text');
+                const successContainer = container.querySelector('.success-container');
+                const previewImg = container.querySelector('.preview-img');
+                const filenameText = container.querySelector('.filename-text');
+                const reuploadBtn = container.querySelector('.reupload-btn');
+                const quickBtn = container.querySelector('.quick-ack-btn');
+
+                if (quickBtn) {
+                    quickBtn.addEventListener('click', () => {
+                        tempInput.value = 'completed';
+                        quickBtn.className = 'quick-ack-btn px-4 py-2 rounded-xl bg-emerald-50 border border-emerald-300 text-xs font-bold text-emerald-700';
+                        quickBtn.innerHTML = '<i class="fa-solid fa-circle-check mr-1.5"></i> Step Completed';
+                        checkFormStatus();
+                    });
+                    return;
+                }
+
+                if (ui && fileInput) {
+                    ui.addEventListener('click', () => fileInput.click());
+                    fileInput.addEventListener('change', function () {
+                        if (!this.files.length) return;
+                        const file = this.files[0];
+                        if (file.size > 5 * 1024 * 1024) {
+                            alert('File is too large. Max 5MB.');
+                            return;
+                        }
+                        ui.classList.add('hidden');
+                        progContainer.classList.remove('hidden');
+
+                        // Smooth client-side upload progress + FileReader preview
+                        let pct = 0;
+                        const reader = new FileReader();
+                        reader.onload = function (ev) {
+                            const timer = setInterval(() => {
+                                pct = Math.min(100, pct + 25);
+                                progBar.style.width = pct + '%';
+                                progText.innerText = pct + '%';
+                                if (pct >= 100) {
+                                    clearInterval(timer);
+                                    tempInput.value = file.name;
+                                    filenameText.innerText = file.name;
+                                    previewImg.src = ev.target.result;
+                                    progContainer.classList.add('hidden');
+                                    successContainer.classList.remove('hidden');
+                                    checkFormStatus();
+                                }
+                            }, 70);
+                        };
+                        reader.readAsDataURL(file);
+                    });
+                }
+
+                if (reuploadBtn) {
+                    reuploadBtn.addEventListener('click', () => {
+                        fileInput.value = '';
+                        tempInput.value = '';
+                        successContainer.classList.add('hidden');
+                        ui.classList.remove('hidden');
+                        checkFormStatus();
+                    });
+                }
+            });
+
+            document.getElementById('task-form').addEventListener('submit', function (e) {
+                e.preventDefault();
+                const proofs = [];
+                document.querySelectorAll('.upload-container').forEach(c => {
+                    proofs.push({
+                        step: c.getAttribute('data-step-title'),
+                        file: c.querySelector('.hidden-temp-input').value
+                    });
+                });
+
+                const autoApprove = tCfg.autoApproveTasks !== false;
+                const entry = submitOrderRequest({
+                    slug: script.slug,
+                    type: 'Task',
+                    method: 'Free Task',
+                    amount: 0,
+                    proofs,
+                    autoApprove
+                }, data);
+
+                window.showToast(autoApprove ? 'Task verified! Download unlocked.' : 'Task proof submitted for admin review!');
+                setTimeout(() => {
+                    window.location.href = autoApprove
+                        ? `script.html?slug=${encodeURIComponent(script.slug)}`
+                        : 'orders.html';
+                }, 700);
+            });
+        })();
+    </script>
+</body>
+</html>
