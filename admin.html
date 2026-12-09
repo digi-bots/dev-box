@@ -125,29 +125,31 @@
         </div>
 
         <!-- Mobile Quick Bottom Bar -->
-        <nav class="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white admin-card border-t border-slate-200 grid grid-cols-5 h-16 text-[10px] font-semibold">
-            <button type="button" onclick="window.DevBoxAdmin.switchTab('overview')" class="flex flex-col items-center justify-center gap-1 text-slate-600 hover:text-indigo-600">
-                <i class="fa-solid fa-chart-pie text-base"></i><span>Overview</span>
-            </button>
-            <button type="button" onclick="window.DevBoxAdmin.switchTab('scripts')" class="flex flex-col items-center justify-center gap-1 text-slate-600 hover:text-indigo-600">
-                <i class="fa-solid fa-code text-base"></i><span>Scripts</span>
-            </button>
-            <button type="button" onclick="window.DevBoxAdmin.switchTab('menus')" class="flex flex-col items-center justify-center gap-1 text-slate-600 hover:text-indigo-600">
-                <i class="fa-solid fa-bars-staggered text-base"></i><span>Menus</span>
-            </button>
-            <button type="button" onclick="window.DevBoxAdmin.switchTab('requests')" class="flex flex-col items-center justify-center gap-1 text-slate-600 hover:text-indigo-600">
-                <i class="fa-solid fa-lightbulb text-base"></i><span>Requests</span>
-            </button>
-            <button type="button" onclick="window.DevBoxAdmin.switchTab('settings')" class="flex flex-col items-center justify-center gap-1 text-slate-600 hover:text-indigo-600">
-                <i class="fa-brands fa-github text-base"></i><span>Sync</span>
-            </button>
+        <nav class="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white admin-card border-t border-slate-200" style="padding-bottom: env(safe-area-inset-bottom, 0px);">
+            <div class="grid grid-cols-5 h-16 text-[10px] font-semibold">
+                <button type="button" onclick="window.DevBoxAdmin.switchTab('overview')" class="flex flex-col items-center justify-center gap-1 text-slate-600 hover:text-indigo-600">
+                    <i class="fa-solid fa-chart-pie text-base"></i><span>Overview</span>
+                </button>
+                <button type="button" onclick="window.DevBoxAdmin.switchTab('scripts')" class="flex flex-col items-center justify-center gap-1 text-slate-600 hover:text-indigo-600">
+                    <i class="fa-solid fa-code text-base"></i><span>Scripts</span>
+                </button>
+                <button type="button" onclick="window.DevBoxAdmin.switchTab('menus')" class="flex flex-col items-center justify-center gap-1 text-slate-600 hover:text-indigo-600">
+                    <i class="fa-solid fa-bars-staggered text-base"></i><span>Menus</span>
+                </button>
+                <button type="button" onclick="window.DevBoxAdmin.switchTab('requests')" class="flex flex-col items-center justify-center gap-1 text-slate-600 hover:text-indigo-600">
+                    <i class="fa-solid fa-lightbulb text-base"></i><span>Requests</span>
+                </button>
+                <button type="button" onclick="window.DevBoxAdmin.switchTab('settings')" class="flex flex-col items-center justify-center gap-1 text-slate-600 hover:text-indigo-600">
+                    <i class="fa-brands fa-github text-base"></i><span>Sync</span>
+                </button>
+            </div>
         </nav>
     </div>
 
     <!-- Reusable Modal -->
-    <div id="admin-modal" class="fixed inset-0 z-[10050] hidden flex items-center justify-center p-4">
+    <div id="admin-modal" class="fixed inset-0 z-[10050] hidden flex items-center justify-center p-3 sm:p-4">
         <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onclick="window.DevBoxAdmin.closeModal()"></div>
-        <div id="admin-modal-card" class="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto admin-card bg-white rounded-3xl shadow-2xl border border-slate-200 p-6 z-10"></div>
+        <div id="admin-modal-card" class="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto admin-card bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 p-4 sm:p-6 z-10"></div>
     </div>
 
     <!-- Admin Toast -->

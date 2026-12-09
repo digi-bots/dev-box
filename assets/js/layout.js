@@ -98,7 +98,7 @@
                                 <span>${escapeHtml(m.label)}</span>
                                 <i class="fa-solid fa-chevron-down text-[10px] opacity-60 transition-transform group-hover:rotate-180"></i>
                             </a>
-                            <div class="nav-dropdown-menu absolute left-0 top-full pt-2 z-[10000] ${useTwoCol ? 'w-[420px]' : 'w-64'}">
+                            <div class="nav-dropdown-menu absolute left-0 top-full pt-2 z-[10000] ${useTwoCol ? 'w-[420px] max-w-[90vw]' : 'w-64 max-w-[90vw]'}">
                                 <div class="bg-white rounded-2xl shadow-2xl border border-slate-100 p-2.5">
                                     <div class="grid ${useTwoCol ? 'grid-cols-2' : 'grid-cols-1'} gap-1 max-h-[65vh] overflow-y-auto">
                                         ${subItemsHtml}
