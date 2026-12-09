@@ -497,6 +497,27 @@
         window.location.href = 'index.html';
     }
 
+    // Smart iOS double-tap zoom prevention (app-like feel without blocking rapid clicks or pinch-zoom)
+    (function initTouchZoomGuard() {
+        let lastTouchEnd = 0;
+        let lastTouchTarget = null;
+        document.addEventListener('touchend', function (e) {
+            if (e.touches && e.touches.length > 0) return;
+            const target = e.target && e.target.closest ? e.target.closest('a, button, input, select, textarea, label, [role="button"]') : null;
+            if (target) {
+                lastTouchEnd = 0;
+                lastTouchTarget = null;
+                return;
+            }
+            const now = Date.now();
+            if (lastTouchTarget === e.target && now - lastTouchEnd <= 300) {
+                e.preventDefault();
+            }
+            lastTouchEnd = now;
+            lastTouchTarget = e.target;
+        }, { passive: false });
+    })();
+
     window.showToast = showToast;
     window.copyText = copyText;
     window.DevBoxLayout = {
