@@ -1412,6 +1412,10 @@
                                         <div class="min-w-0">
                                             <p class="font-bold text-sm truncate">${escapeHtml(m.name)} ${m.enabled === false ? '<span class="text-[10px] bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded ml-1">Off</span>' : ''}</p>
                                             <p class="text-xs admin-muted text-slate-500 truncate">${escapeHtml(m.details)}</p>
+                                            <p class="text-[10px] font-semibold text-indigo-600 mt-0.5">
+                                                <i class="fa-solid fa-list-check mr-1"></i>${(m.paymentSteps && m.paymentSteps.length) ? `${m.paymentSteps.length} custom steps` : 'Default guide'}
+                                                ${m.guideImageUrl ? ' • Visual PNG' : ''}
+                                            </p>
                                         </div>
                                     </div>
                                     <div class="flex items-center gap-1">
@@ -1522,11 +1526,200 @@
         };
     }
 
+    const PAYMENT_GUIDE_PRESETS = {
+        paypal: {
+            label: 'PayPal Guide',
+            guideImageUrl: 'assets/uploads/payments/paypal-steps.png',
+            steps: [
+                { title: 'Open PayPal', desc: 'Log into paypal.com or the PayPal mobile app and tap Send & Request.' },
+                { title: 'Paste Recipient Email', desc: 'Copy our PayPal email above and enter the exact USD amount.' },
+                { title: 'Review & Send', desc: 'Confirm recipient details, choose Friends & Family or Goods & Services, and tap Send.' },
+                { title: 'Copy 17-Char TXN ID', desc: 'Open Activity in PayPal, tap the receipt to copy the Transaction ID, and upload a screenshot.' }
+            ]
+        },
+        usdt: {
+            label: 'USDT (TRC20 / BEP20) Crypto Guide',
+            guideImageUrl: 'assets/uploads/payments/usdt-steps.png',
+            steps: [
+                { title: 'Copy Wallet Address', desc: 'Click the Copy button above to copy our exact USDT deposit address.' },
+                { title: 'Match TRC20 / BEP20', desc: 'In Binance or your wallet Withdraw page, choose USDT and match TRC20 or BEP20 network.' },
+                { title: 'Confirm Amount & 2FA', desc: 'Enter the USD amount (cover network fee) and verify your withdrawal.' },
+                { title: 'Copy TxHash & Upload', desc: 'Open Transaction History, copy the TxID / Hash, and upload a screenshot below.' }
+            ]
+        },
+        bkash: {
+            label: 'bKash / Nagad / Mobile Banking Guide',
+            guideImageUrl: 'assets/uploads/payments/bkash-nagad-steps.png',
+            steps: [
+                { title: 'Copy Account & Check Mode', desc: 'Copy the bKash / Nagad number above and check Send Money vs Payment mode.' },
+                { title: 'Open bKash or Nagad App', desc: 'Launch the bKash (*247#) or Nagad (*167#) app and pick Send Money or Payment.' },
+                { title: 'Enter Amount & PIN', desc: 'Paste the number, enter exact amount, enter PIN, and tap & hold to confirm.' },
+                { title: 'Copy TrxID & Screenshot', desc: 'Copy the 8-10 character TrxID from your confirmation SMS or App Statement and upload screenshot.' }
+            ]
+        },
+        binance: {
+            label: 'Binance Pay Guide',
+            guideImageUrl: 'assets/uploads/payments/binance-pay-steps.png',
+            steps: [
+                { title: 'Open Binance Pay', desc: 'Open Binance App, tap the Pay icon at top right and choose Send.' },
+                { title: 'Enter Pay ID / QR', desc: 'Paste our Binance Pay ID / Email or scan the QR code shown above.' },
+                { title: 'Confirm Amount', desc: 'Select USDT, enter exact USD amount and confirm with Pay PIN / 2FA.' },
+                { title: 'Copy Order ID', desc: 'Open Binance Pay History, copy the Order ID & upload a payment screenshot.' }
+            ]
+        },
+        generic: {
+            label: 'Universal / Bank / Card Guide',
+            guideImageUrl: 'assets/uploads/payments/generic-steps.png',
+            steps: [
+                { title: 'Copy Details', desc: 'Copy the exact account ID, wallet, or payment number shown above.' },
+                { title: 'Send Payment', desc: 'Open your payment app / bank and transfer the exact order amount.' },
+                { title: 'Save Receipt', desc: 'Take a clear screenshot showing recipient, amount, and date/time.' },
+                { title: 'Submit Proof', desc: 'Paste the Transaction / Reference ID & upload your screenshot below.' }
+            ]
+        }
+    };
+
+    function parseStepLines(raw) {
+        return String(raw || '').split('\n').map(l => l.trim()).filter(Boolean).map((line, i) => {
+            const parts = line.split('|');
+            return parts.length > 1
+                ? { title: parts[0].trim(), desc: parts.slice(1).join('|').trim() }
+                : { title: `Step ${i + 1}`, desc: line };
+        });
+    }
+
+    function updateGuidePreview() {
+        const inp = document.getElementById('gf-guide');
+        const img = document.getElementById('gf-guide-preview');
+        const wrap = document.getElementById('gf-guide-preview-wrap');
+        if (!inp || !img || !wrap) return;
+        const val = inp.value.trim();
+        if (val) {
+            img.src = val;
+            wrap.classList.remove('hidden');
+        } else {
+            wrap.classList.add('hidden');
+        }
+    }
+
+    function applyGatewayPreset(presetKey) {
+        const preset = PAYMENT_GUIDE_PRESETS[presetKey];
+        if (!preset) return;
+        const gInp = document.getElementById('gf-guide');
+        const sInp = document.getElementById('gf-steps');
+        if (gInp) gInp.value = preset.guideImageUrl;
+        if (sInp) sInp.value = preset.steps.map(s => `${s.title} | ${s.desc}`).join('\n');
+        updateGuidePreview();
+        window.showToast(`Applied ${preset.label}! You can edit or save it.`);
+    }
+
+    function generateGatewayGuideFromSteps() {
+        const name = (document.getElementById('gf-name')?.value || 'Payment').trim() || 'Payment';
+        const note = (document.getElementById('gf-note')?.value || '').trim();
+        let steps = parseStepLines(document.getElementById('gf-steps')?.value || '');
+        if (!steps.length) {
+            steps = PAYMENT_GUIDE_PRESETS.generic.steps;
+            const sInp = document.getElementById('gf-steps');
+            if (sInp) sInp.value = steps.map(s => `${s.title} | ${s.desc}`).join('\n');
+        }
+        steps = steps.slice(0, 4);
+
+        const W = 900, H = 360;
+        const canvas = document.createElement('canvas');
+        canvas.width = W; canvas.height = H;
+        const ctx = canvas.getContext('2d');
+
+        // Background + border
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, W, H);
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(2, 2, W - 4, H - 4, 20);
+        ctx.fill();
+        ctx.stroke();
+
+        // Header bar
+        ctx.fillStyle = '#4f46e5';
+        ctx.beginPath();
+        ctx.roundRect(2, 2, W - 4, 62, [20, 20, 0, 0]);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 22px Inter, Arial, sans-serif';
+        ctx.fillText(`${name} Payment Guide — Step-by-Step`, 24, 40);
+
+        // Step cards
+        const count = steps.length;
+        const gap = 16;
+        const startX = 24;
+        const cardW = Math.floor((W - 48 - gap * (count - 1)) / count);
+
+        steps.forEach((st, i) => {
+            const x = startX + i * (cardW + gap);
+            const y = 82;
+            ctx.fillStyle = '#f8fafc';
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(x, y, cardW, 206, 16);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#4f46e5';
+            ctx.beginPath();
+            ctx.arc(x + 28, y + 28, 14, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 13px Inter, Arial, sans-serif';
+            ctx.fillText(String(i + 1), x + 24, y + 33);
+
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 15px Inter, Arial, sans-serif';
+            ctx.fillText((st.title || `Step ${i + 1}`).slice(0, 22), x + 14, y + 66);
+
+            ctx.fillStyle = '#475569';
+            ctx.font = '12px Inter, Arial, sans-serif';
+            const words = (st.desc || '').split(/\s+/);
+            const lines = [];
+            let cur = '';
+            const maxW = cardW - 28;
+            words.forEach(w => {
+                const test = (cur + ' ' + w).trim();
+                if (ctx.measureText(test).width <= maxW) cur = test;
+                else { if (cur) lines.push(cur); cur = w; }
+            });
+            if (cur) lines.push(cur);
+            lines.slice(0, 5).forEach((ln, li) => {
+                ctx.fillText(ln, x + 14, y + 92 + li * 19);
+            });
+        });
+
+        // Tip footer
+        ctx.fillStyle = '#fef3c7';
+        ctx.strokeStyle = '#fcd34d';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(24, 304, W - 48, 38, 10);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#92400e';
+        ctx.font = '13px Inter, Arial, sans-serif';
+        const tip = note ? `Note: ${note}` : `Tip: Double-check ${name} recipient & amount, then submit your TXN ID & screenshot.`;
+        ctx.fillText(tip.slice(0, 96), 38, 328);
+
+        const dataUrl = canvas.toDataURL('image/png');
+        const gInp = document.getElementById('gf-guide');
+        if (gInp) gInp.value = dataUrl;
+        updateGuidePreview();
+        window.showToast('Custom visual payment guide generated from your steps!');
+    }
+
     function openGatewayModal(idx = null) {
         const { escapeHtml } = Store;
         const existing = idx !== null ? state.data.paymentMethods[idx] : null;
         const g = existing || { name: '', icon: 'fa-solid fa-credit-card', logoUrl: '', details: '', networkNote: '', qrUrl: '', guideImageUrl: '', paymentSteps: [], enabled: true };
         const stepsLines = (Array.isArray(g.paymentSteps) ? g.paymentSteps : []).map(s => `${s.title || ''} | ${s.desc || ''}`).join('\n');
+        const presetOpts = Object.entries(PAYMENT_GUIDE_PRESETS).map(([k, p]) => `<option value="${k}">${escapeHtml(p.label)}</option>`).join('');
         openModal(`
             <div class="flex items-center justify-between mb-4">
                 <h3 class="text-lg font-extrabold">${existing ? 'Edit Payment Gateway' : 'Add Payment Gateway'}</h3>
@@ -1551,30 +1744,52 @@
                         <label class="px-3 py-2 rounded-xl bg-slate-100 admin-surface text-xs font-bold cursor-pointer flex items-center">Upload<input type="file" accept="image/*" class="hidden" onchange="window.DevBoxAdmin.handleImageUpload(this, 'gf-qr')"></label>
                     </div>
                 </div>
-                <div>
-                    <label class="block text-xs font-bold uppercase mb-1">Step-by-Step Visual Guide Image URL / Upload (optional)</label>
-                    <div class="flex gap-2">
-                        <input type="text" id="gf-guide" value="${escapeHtml(g.guideImageUrl || '')}" placeholder="assets/uploads/payments/..." class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
-                        <label class="px-3 py-2 rounded-xl bg-slate-100 admin-surface text-xs font-bold cursor-pointer flex items-center">Upload<input type="file" accept="image/*" class="hidden" onchange="window.DevBoxAdmin.handleImageUpload(this, 'gf-guide')"></label>
+
+                <div class="p-3.5 rounded-2xl border border-indigo-200 bg-indigo-50/40 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <label class="text-xs font-extrabold uppercase text-indigo-800"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Payment Guide Setup</label>
+                        <button type="button" onclick="window.DevBoxAdmin.generateGatewayGuideFromSteps()" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-[11px] font-bold hover:bg-indigo-700">
+                            <i class="fa-solid fa-image mr-1"></i> Generate Visual PNG from Steps
+                        </button>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase mb-1">Load Built-In Guide Preset (Optional)</label>
+                        <select id="gf-preset" onchange="if(this.value) window.DevBoxAdmin.applyGatewayPreset(this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none text-xs">
+                            <option value="">-- Choose a ready-made payment guide preset --</option>
+                            ${presetOpts}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase mb-1">Step-by-Step Visual Guide Image URL / Upload</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="gf-guide" oninput="window.DevBoxAdmin.updateGuidePreview()" value="${escapeHtml(g.guideImageUrl || '')}" placeholder="assets/uploads/payments/generic-steps.png" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none text-xs">
+                            <label class="px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold cursor-pointer flex items-center">Upload<input type="file" accept="image/*" class="hidden" onchange="window.DevBoxAdmin.handleImageUpload(this, 'gf-guide'); setTimeout(()=>window.DevBoxAdmin.updateGuidePreview(), 400);"></label>
+                        </div>
+                    </div>
+                    <div id="gf-guide-preview-wrap" class="${g.guideImageUrl ? '' : 'hidden'} rounded-xl overflow-hidden border border-slate-200 bg-white">
+                        <img id="gf-guide-preview" src="${escapeHtml(g.guideImageUrl || '')}" alt="Guide preview" class="w-full h-auto object-contain">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase mb-1">Step-by-Step Instructions (1 per line: Step Title | Instruction)</label>
+                        <textarea id="gf-steps" rows="4" placeholder="Copy Details | Copy the account shown above&#10;Send Payment | Transfer exact amount&#10;Save Receipt | Screenshot your receipt&#10;Submit Proof | Paste TX ID & upload screenshot" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none text-xs">${escapeHtml(stepsLines)}</textarea>
                     </div>
                 </div>
-                <div>
-                    <label class="block text-xs font-bold uppercase mb-1">Step-by-Step Instructions (1 per line: Step Title | Instruction)</label>
-                    <textarea id="gf-steps" rows="4" placeholder="Open App | Go to Send & Request..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none text-xs">${escapeHtml(stepsLines)}</textarea>
-                </div>
+
                 <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="gf-en" ${g.enabled !== false ? 'checked' : ''}> Enabled</label>
                 <div class="flex justify-end gap-2"><button type="button" onclick="window.DevBoxAdmin.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 font-bold">Cancel</button><button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 text-white font-bold">Save</button></div>
             </form>
         `);
         document.getElementById('gw-form').onsubmit = async (e) => {
             e.preventDefault();
-            const parsedSteps = document.getElementById('gf-steps').value.split('\n').map(l => l.trim()).filter(Boolean).map((line, i) => {
-                const parts = line.split('|');
-                return parts.length > 1
-                    ? { title: parts[0].trim(), desc: parts.slice(1).join('|').trim() }
-                    : { title: `Step ${i + 1}`, desc: line };
-            });
-            const item = { id: existing?.id || 'gw-' + Date.now(), name: document.getElementById('gf-name').value.trim(), logoUrl: document.getElementById('gf-logo').value.trim(), icon: document.getElementById('gf-icon').value.trim(), details: document.getElementById('gf-det').value.trim(), networkNote: document.getElementById('gf-note').value.trim(), qrUrl: document.getElementById('gf-qr').value.trim(), guideImageUrl: document.getElementById('gf-guide').value.trim(), paymentSteps: parsedSteps, enabled: document.getElementById('gf-en').checked };
+            let parsedSteps = parseStepLines(document.getElementById('gf-steps').value);
+            let guideImg = document.getElementById('gf-guide').value.trim();
+            if (!parsedSteps.length) {
+                parsedSteps = PAYMENT_GUIDE_PRESETS.generic.steps;
+            }
+            if (!guideImg) {
+                guideImg = PAYMENT_GUIDE_PRESETS.generic.guideImageUrl;
+            }
+            const item = { id: existing?.id || 'gw-' + Date.now(), name: document.getElementById('gf-name').value.trim(), logoUrl: document.getElementById('gf-logo').value.trim(), icon: document.getElementById('gf-icon').value.trim(), details: document.getElementById('gf-det').value.trim(), networkNote: document.getElementById('gf-note').value.trim(), qrUrl: document.getElementById('gf-qr').value.trim(), guideImageUrl: guideImg, paymentSteps: parsedSteps, enabled: document.getElementById('gf-en').checked };
             if (existing) state.data.paymentMethods[idx] = item;
             else state.data.paymentMethods.push(item);
             await persist('Gateway saved!', e.target); closeModal(); renderContent();
@@ -2555,6 +2770,9 @@
         openCategoryModal,
         openMenuModal,
         openGatewayModal,
+        applyGatewayPreset,
+        generateGatewayGuideFromSteps,
+        updateGuidePreview,
         openTaskModal,
         openVideoStepModal,
         deleteVideoStep: async (idx) => {

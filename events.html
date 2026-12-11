@@ -429,7 +429,14 @@
                 const gw = gateways.find(g => g.name === name);
                 const box = document.getElementById(`${prefix}-gw-details`);
                 if (box && gw) {
-                    const steps = Array.isArray(gw.paymentSteps) ? gw.paymentSteps : [];
+                    const defaultSteps = [
+                        { title: 'Copy Details', desc: 'Copy the exact account ID, wallet, or payment number shown above.' },
+                        { title: 'Send Payment', desc: 'Open your payment app / bank and transfer the exact order amount.' },
+                        { title: 'Save Receipt', desc: 'Take a clear screenshot showing recipient, amount, and date/time.' },
+                        { title: 'Submit Proof', desc: 'Paste the Transaction / Reference ID & upload your screenshot below.' }
+                    ];
+                    const steps = (Array.isArray(gw.paymentSteps) && gw.paymentSteps.length) ? gw.paymentSteps : defaultSteps;
+                    const guideImg = gw.guideImageUrl || 'assets/uploads/payments/generic-steps.png';
                     box.innerHTML = `
                         <div class="space-y-2.5">
                             <div class="flex items-center justify-between gap-2">
@@ -440,9 +447,9 @@
                             ${gw.networkNote ? `<p class="text-[11px] text-amber-800 bg-amber-50 border border-amber-100 rounded-lg p-2"><strong>Note:</strong> ${escapeHtml(gw.networkNote)}</p>` : ''}
                             ${gw.instructions ? `<p class="text-[11px] text-slate-500">${escapeHtml(gw.instructions)}</p>` : ''}
                             ${gw.qrUrl ? `<img src="${escapeHtml(gw.qrUrl)}" class="w-24 h-24 rounded-lg border mt-1 object-contain">` : ''}
-                            ${gw.guideImageUrl ? `
-                                <a href="${escapeHtml(gw.guideImageUrl)}" target="_blank" rel="noopener" class="block rounded-xl overflow-hidden border border-slate-200 hover:border-indigo-400 transition">
-                                    <img src="${escapeHtml(gw.guideImageUrl)}" alt="${escapeHtml(gw.name)} Step-by-Step Guide" class="w-full h-auto object-contain" loading="lazy">
+                            ${guideImg ? `
+                                <a href="${escapeHtml(guideImg)}" target="_blank" rel="noopener" class="block rounded-xl overflow-hidden border border-slate-200 hover:border-indigo-400 transition">
+                                    <img src="${escapeHtml(guideImg)}" alt="${escapeHtml(gw.name)} Step-by-Step Guide" class="w-full h-auto object-contain" loading="lazy">
                                 </a>
                             ` : ''}
                             ${steps.length ? `

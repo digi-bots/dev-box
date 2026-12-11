@@ -89,8 +89,15 @@
                 </label>
             `).join('');
 
+            const defaultSteps = [
+                { title: 'Copy Details', desc: 'Copy the exact account ID, wallet, or payment number shown above.' },
+                { title: 'Send Payment', desc: 'Open your payment app / bank and transfer the exact order amount.' },
+                { title: 'Save Receipt', desc: 'Take a clear screenshot showing recipient, amount, and date/time.' },
+                { title: 'Submit Proof', desc: 'Paste the Transaction / Reference ID & upload your screenshot below.' }
+            ];
             const methodDetailsHtml = methods.map((m, i) => {
-                const steps = Array.isArray(m.paymentSteps) ? m.paymentSteps : [];
+                const steps = (Array.isArray(m.paymentSteps) && m.paymentSteps.length) ? m.paymentSteps : defaultSteps;
+                const guideImg = m.guideImageUrl || 'assets/uploads/payments/generic-steps.png';
                 return `
                 <div id="method-detail-${escapeHtml(m.id || i)}" class="method-detail hidden bg-white border border-slate-200 rounded-2xl p-5 md:p-6 shadow-sm space-y-5">
                     <div class="flex flex-col md:flex-row gap-6 items-start">
@@ -121,7 +128,7 @@
                             </div>
                         ` : ''}
                     </div>
-                    ${(m.guideImageUrl || steps.length) ? `
+                    ${(guideImg || steps.length) ? `
                         <div class="pt-4 border-t border-slate-100 space-y-3">
                             <div class="flex items-center justify-between gap-2">
                                 <p class="text-xs font-extrabold uppercase tracking-wider text-indigo-700 flex items-center gap-1.5">
@@ -129,9 +136,9 @@
                                 </p>
                                 <span class="text-[11px] text-slate-400 font-semibold">Follow steps 1–${steps.length || 4}</span>
                             </div>
-                            ${m.guideImageUrl ? `
-                                <a href="${escapeHtml(m.guideImageUrl)}" target="_blank" rel="noopener" class="block rounded-2xl overflow-hidden border border-slate-200 bg-slate-50 hover:border-indigo-400 transition shadow-sm">
-                                    <img src="${escapeHtml(m.guideImageUrl)}" alt="${escapeHtml(m.name)} Payment Guide" class="w-full h-auto object-contain" loading="lazy">
+                            ${guideImg ? `
+                                <a href="${escapeHtml(guideImg)}" target="_blank" rel="noopener" class="block rounded-2xl overflow-hidden border border-slate-200 bg-slate-50 hover:border-indigo-400 transition shadow-sm">
+                                    <img src="${escapeHtml(guideImg)}" alt="${escapeHtml(m.name)} Payment Guide" class="w-full h-auto object-contain" loading="lazy">
                                 </a>
                             ` : ''}
                             ${steps.length ? `
