@@ -128,7 +128,9 @@
                     ${methods.map((m, idx) => `
                         <label class="flex items-center gap-3 p-3.5 rounded-2xl border border-slate-200 cursor-pointer hover:border-indigo-500 transition">
                             <input type="radio" name="pay_method" value="${escapeHtml(m.name)}" ${idx === 0 ? 'checked' : ''} class="text-indigo-600">
-                            <i class="${escapeHtml(m.icon)} text-indigo-600 text-lg w-6 text-center"></i>
+                            ${m.logoUrl
+                                ? `<img src="${escapeHtml(m.logoUrl)}" alt="${escapeHtml(m.name)}" class="w-7 h-7 object-contain rounded-md flex-shrink-0">`
+                                : `<i class="${escapeHtml(m.icon)} text-indigo-600 text-lg w-6 text-center"></i>`}
                             <div class="flex-1 min-w-0">
                                 <p class="text-sm font-bold text-slate-800">${escapeHtml(m.name)}</p>
                                 <p class="text-xs text-slate-500 truncate">${escapeHtml(m.details)}</p>

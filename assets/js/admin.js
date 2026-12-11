@@ -1209,7 +1209,9 @@
                             ${methods.map((m, idx) => `
                                 <div class="p-3.5 rounded-2xl border border-slate-200 admin-surface flex items-center justify-between gap-3">
                                     <div class="flex items-center gap-3 min-w-0">
-                                        <span class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center"><i class="${escapeHtml(m.icon)}"></i></span>
+                                        ${m.logoUrl
+                                            ? `<span class="w-10 h-10 rounded-xl bg-white border border-slate-200 flex items-center justify-center p-1 flex-shrink-0 overflow-hidden"><img src="${escapeHtml(m.logoUrl)}" alt="${escapeHtml(m.name)}" class="w-full h-full object-contain"></span>`
+                                            : `<span class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center flex-shrink-0"><i class="${escapeHtml(m.icon)}"></i></span>`}
                                         <div class="min-w-0">
                                             <p class="font-bold text-sm truncate">${escapeHtml(m.name)} ${m.enabled === false ? '<span class="text-[10px] bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded ml-1">Off</span>' : ''}</p>
                                             <p class="text-xs admin-muted text-slate-500 truncate">${escapeHtml(m.details)}</p>
@@ -1326,7 +1328,7 @@
     function openGatewayModal(idx = null) {
         const { escapeHtml } = Store;
         const existing = idx !== null ? state.data.paymentMethods[idx] : null;
-        const g = existing || { name: '', icon: 'fa-solid fa-credit-card', details: '', networkNote: '', qrUrl: '', enabled: true };
+        const g = existing || { name: '', icon: 'fa-solid fa-credit-card', logoUrl: '', details: '', networkNote: '', qrUrl: '', enabled: true };
         openModal(`
             <div class="flex items-center justify-between mb-4">
                 <h3 class="text-lg font-extrabold">${existing ? 'Edit Payment Gateway' : 'Add Payment Gateway'}</h3>
@@ -1334,7 +1336,14 @@
             </div>
             <form id="gw-form" class="space-y-4 text-sm">
                 <div><label class="block text-xs font-bold uppercase mb-1">Gateway Name</label><input type="text" id="gf-name" required value="${escapeHtml(g.name)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none"></div>
-                <div><label class="block text-xs font-bold uppercase mb-1">FontAwesome Icon</label><input type="text" id="gf-icon" value="${escapeHtml(g.icon)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none"></div>
+                <div>
+                    <label class="block text-xs font-bold uppercase mb-1">Gateway Logo Image URL / Upload (optional)</label>
+                    <div class="flex gap-2">
+                        <input type="text" id="gf-logo" value="${escapeHtml(g.logoUrl || '')}" placeholder="https://... or upload PNG/SVG" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                        <label class="px-3 py-2 rounded-xl bg-slate-100 admin-surface text-xs font-bold cursor-pointer flex items-center">Upload<input type="file" accept="image/*" class="hidden" onchange="window.DevBoxAdmin.handleImageUpload(this, 'gf-logo')"></label>
+                    </div>
+                </div>
+                <div><label class="block text-xs font-bold uppercase mb-1">Fallback FontAwesome Icon</label><input type="text" id="gf-icon" value="${escapeHtml(g.icon)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none"></div>
                 <div><label class="block text-xs font-bold uppercase mb-1">Wallet Address / Account</label><input type="text" id="gf-det" required value="${escapeHtml(g.details)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none"></div>
                 <div><label class="block text-xs font-bold uppercase mb-1">Network Note (optional)</label><input type="text" id="gf-note" value="${escapeHtml(g.networkNote || '')}" placeholder="e.g. Network: TRC20" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none"></div>
                 <div>
@@ -1350,10 +1359,10 @@
         `);
         document.getElementById('gw-form').onsubmit = async (e) => {
             e.preventDefault();
-            const item = { id: existing?.id || 'gw-' + Date.now(), name: document.getElementById('gf-name').value.trim(), icon: document.getElementById('gf-icon').value.trim(), details: document.getElementById('gf-det').value.trim(), networkNote: document.getElementById('gf-note').value.trim(), qrUrl: document.getElementById('gf-qr').value.trim(), enabled: document.getElementById('gf-en').checked };
+            const item = { id: existing?.id || 'gw-' + Date.now(), name: document.getElementById('gf-name').value.trim(), logoUrl: document.getElementById('gf-logo').value.trim(), icon: document.getElementById('gf-icon').value.trim(), details: document.getElementById('gf-det').value.trim(), networkNote: document.getElementById('gf-note').value.trim(), qrUrl: document.getElementById('gf-qr').value.trim(), enabled: document.getElementById('gf-en').checked };
             if (existing) state.data.paymentMethods[idx] = item;
             else state.data.paymentMethods.push(item);
-            closeModal(); await persist('Gateway saved!'); renderContent();
+            await persist('Gateway saved!', e.target); closeModal(); renderContent();
         };
     }
 
