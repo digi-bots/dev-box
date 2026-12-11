@@ -15,6 +15,7 @@
     let cachedData = null;
     let hybridServerAvailable = false;
     let firebaseActive = false;
+    let lastSaveReport = { ok: true, target: 'local', error: null, timestamp: null };
 
     function ensureBridgeScript() {
         if (window.DevBoxFirebase) return Promise.resolve(window.DevBoxFirebase);
@@ -165,27 +166,46 @@
         localStorage.setItem(STORAGE_KEY, JSON.stringify(newData));
         localStorage.setItem(OVERRIDE_KEY, 'true');
 
+        let target = 'local';
+        let ok = true;
+        let error = null;
+
         if (!skipFirebase && firebaseActive && window.DevBoxFirebase && window.DevBoxFirebase.isReady()) {
             const cur = getCurrentUser();
             if (cur && cur.role === 'admin') {
                 try {
                     await window.DevBoxFirebase.saveConfigAndCatalog(newData);
+                    target = 'firebase';
                 } catch (e) {
-                    console.warn('Firestore config save skipped:', e.message);
+                    console.warn('Firestore config save error:', e.message);
+                    ok = false;
+                    target = 'local-fallback';
+                    error = e.message || 'Firestore write rejected';
                 }
+            } else {
+                ok = false;
+                target = 'local-fallback';
+                error = 'Firebase Admin session required to sync to Firestore.';
             }
         }
 
         if (!skipServer && hybridServerAvailable) {
             try {
-                await fetch('./api/site-data', {
+                const res = await fetch('./api/site-data', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(newData)
                 });
+                if (res.ok && target === 'local') target = 'hybrid-server';
             } catch {}
         }
+
+        lastSaveReport = { ok, target, error, timestamp: new Date().toISOString() };
         return cachedData;
+    }
+
+    function getLastSaveReport() {
+        return lastSaveReport;
     }
 
     async function resetToDefault() {
@@ -303,17 +323,37 @@
     }
 
     async function saveScriptItem(script, data) {
+        let fbOk = true;
+        let fbErr = null;
         if (isFirebaseMode()) {
-            await window.DevBoxFirebase.saveScript(script);
+            try {
+                await window.DevBoxFirebase.saveScript(script);
+            } catch (e) {
+                fbOk = false;
+                fbErr = e.message || 'Firestore script save error';
+            }
         }
         await saveData(data, { skipFirebase: true });
+        if (isFirebaseMode()) {
+            lastSaveReport = { ok: fbOk, target: fbOk ? 'firebase' : 'local-fallback', error: fbErr, timestamp: new Date().toISOString() };
+        }
     }
 
     async function deleteScriptItem(script, data) {
+        let fbOk = true;
+        let fbErr = null;
         if (isFirebaseMode()) {
-            await window.DevBoxFirebase.deleteScript(script.slug || script.id);
+            try {
+                await window.DevBoxFirebase.deleteScript(script.slug || script.id);
+            } catch (e) {
+                fbOk = false;
+                fbErr = e.message || 'Firestore script delete error';
+            }
         }
         await saveData(data, { skipFirebase: true });
+        if (isFirebaseMode()) {
+            lastSaveReport = { ok: fbOk, target: fbOk ? 'firebase' : 'local-fallback', error: fbErr, timestamp: new Date().toISOString() };
+        }
     }
 
     function generateLicenseKey() {
@@ -506,6 +546,7 @@
         checkHybridServer,
         loadData,
         saveData,
+        getLastSaveReport,
         resetToDefault,
         hasLocalChanges,
         isHybridServer,

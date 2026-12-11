@@ -5,6 +5,7 @@
     const Store = window.DevBoxStore;
     const ADMIN_SESSION_KEY = 'devbox_admin_authed';
     const THEME_KEY = 'devbox_admin_theme';
+    const SIDEBAR_COLLAPSE_KEY = 'devbox_admin_sidebar_collapsed';
 
     let state = {
         data: null,
@@ -17,7 +18,8 @@
         reqFilter: 'all',
         userSubTab: 'users',
         selectedPageSlug: 'privacy-policy',
-        dark: localStorage.getItem(THEME_KEY) === 'dark'
+        dark: localStorage.getItem(THEME_KEY) === 'dark',
+        sidebarCollapsed: localStorage.getItem(SIDEBAR_COLLAPSE_KEY) === 'true'
     };
 
     const NAV_ITEMS = [
@@ -33,13 +35,80 @@
         { id: 'settings', label: 'SEO, Branding & Sync', icon: 'fa-brands fa-github' }
     ];
 
-    function toast(msg) {
+    let toastTimer = null;
+    function toast(msg, isError = false) {
         const el = document.getElementById('admin-toast');
         const txt = document.getElementById('admin-toast-msg');
+        const ico = document.getElementById('admin-toast-icon');
         if (!el || !txt) return;
         txt.textContent = msg;
+        if (ico) {
+            ico.className = isError
+                ? 'fa-solid fa-triangle-exclamation text-red-400 flex-shrink-0'
+                : 'fa-solid fa-circle-check text-emerald-400 flex-shrink-0';
+        }
+        el.classList.toggle('bg-red-950', isError);
+        el.classList.toggle('bg-slate-900', !isError);
         el.classList.remove('translate-x-full', 'opacity-0');
-        setTimeout(() => el.classList.add('translate-x-full', 'opacity-0'), 2800);
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add('translate-x-full', 'opacity-0'), isError ? 5000 : 3200);
+    }
+
+    function showSaveBanner(msg, ok = true, targetLabel = '') {
+        const banner = document.getElementById('admin-save-banner');
+        const textEl = document.getElementById('admin-save-banner-text');
+        const iconEl = document.getElementById('admin-save-banner-icon');
+        if (!banner || !textEl || !iconEl) return;
+        const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        if (ok) {
+            banner.className = 'mx-3 sm:mx-4 md:mx-6 mt-3 px-4 py-2.5 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-800 text-xs sm:text-sm font-semibold flex items-center justify-between gap-2 shadow-sm transition-all';
+            iconEl.className = 'fa-solid fa-circle-check text-emerald-600 flex-shrink-0';
+            textEl.textContent = `${msg}${targetLabel ? ` • ${targetLabel}` : ''} (${timeStr})`;
+        } else {
+            banner.className = 'mx-3 sm:mx-4 md:mx-6 mt-3 px-4 py-2.5 rounded-xl border border-red-200 bg-red-50 text-red-800 text-xs sm:text-sm font-semibold flex items-center justify-between gap-2 shadow-sm transition-all';
+            iconEl.className = 'fa-solid fa-triangle-exclamation text-red-600 flex-shrink-0';
+            textEl.textContent = msg;
+        }
+    }
+
+    function showSaveConfirmation(baseMsg, btnEl = null) {
+        const report = Store.getLastSaveReport ? Store.getLastSaveReport() : { ok: true, target: 'local' };
+        const targetMap = {
+            'firebase': 'Synced to Cloud Firestore',
+            'hybrid-server': 'Saved to Node Server',
+            'local': 'Saved locally'
+        };
+        if (report.ok) {
+            const label = targetMap[report.target] || 'Saved';
+            toast(`${baseMsg} (${label})`, false);
+            showSaveBanner(baseMsg, true, label);
+            if (btnEl) {
+                const orig = btnEl.dataset.origHtml || btnEl.innerHTML;
+                btnEl.disabled = false;
+                btnEl.innerHTML = '<i class="fa-solid fa-check mr-1.5"></i> Saved!';
+                setTimeout(() => { btnEl.innerHTML = orig; }, 1800);
+            }
+        } else {
+            const errMsg = `Save failed in Firestore: ${report.error || 'Permission denied'}. Saved locally only.`;
+            toast(errMsg, true);
+            showSaveBanner(errMsg, false);
+            if (btnEl) {
+                const orig = btnEl.dataset.origHtml || btnEl.innerHTML;
+                btnEl.disabled = false;
+                btnEl.innerHTML = orig;
+            }
+        }
+    }
+
+    function setFormSubmitting(formEl) {
+        if (!formEl) return null;
+        const btn = formEl.querySelector('button[type="submit"]');
+        if (btn) {
+            if (!btn.dataset.origHtml) btn.dataset.origHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i> Saving...';
+        }
+        return btn;
     }
 
     function applyTheme() {
@@ -52,6 +121,31 @@
         state.dark = !state.dark;
         localStorage.setItem(THEME_KEY, state.dark ? 'dark' : 'light');
         applyTheme();
+    }
+
+    function applySidebarCollapse() {
+        const sb = document.getElementById('admin-sidebar');
+        const brandText = document.getElementById('sidebar-brand-text');
+        const foldIcon = document.getElementById('sidebar-fold-icon');
+        const content = document.getElementById('admin-content');
+        if (!sb) return;
+        const collapsed = !!state.sidebarCollapsed;
+        sb.classList.toggle('lg:w-20', collapsed);
+        sb.classList.toggle('w-72', !collapsed);
+        if (brandText) brandText.classList.toggle('lg:hidden', collapsed);
+        if (foldIcon) foldIcon.className = collapsed ? 'fa-solid fa-angles-right text-xs' : 'fa-solid fa-angles-left text-xs';
+        document.querySelectorAll('.admin-side-label').forEach(el => el.classList.toggle('lg:hidden', collapsed));
+        if (content) {
+            content.classList.toggle('max-w-full', collapsed);
+            content.classList.toggle('max-w-7xl', !collapsed);
+        }
+        renderNav();
+    }
+
+    function toggleSidebarCollapse() {
+        state.sidebarCollapsed = !state.sidebarCollapsed;
+        localStorage.setItem(SIDEBAR_COLLAPSE_KEY, state.sidebarCollapsed ? 'true' : 'false');
+        applySidebarCollapse();
     }
 
     function toggleSidebar(open) {
@@ -85,10 +179,11 @@
         }
     }
 
-    async function persist(msg = 'Changes saved!') {
+    async function persist(msg = 'Changes saved!', formEl = null) {
+        const btn = setFormSubmitting(formEl);
         await Store.saveData(state.data);
         updateHybridPill();
-        toast(msg);
+        showSaveConfirmation(msg, btn);
     }
 
     function openModal(html) {
@@ -102,13 +197,15 @@
 
     function renderNav() {
         const nav = document.getElementById('admin-nav');
+        if (!nav) return;
+        const c = !!state.sidebarCollapsed;
         nav.innerHTML = NAV_ITEMS.map(item => {
             const active = state.activeTab === item.id;
             return `
-                <button type="button" onclick="window.DevBoxAdmin.switchTab('${item.id}')"
-                    class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold transition ${active ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}">
-                    <i class="${item.icon} w-5 text-center"></i>
-                    <span class="truncate">${item.label}</span>
+                <button type="button" onclick="window.DevBoxAdmin.switchTab('${item.id}')" title="${item.label}"
+                    class="w-full flex items-center ${c ? 'lg:justify-center px-3 lg:px-0' : 'gap-3 px-3.5'} gap-3 py-2.5 rounded-xl font-semibold transition ${active ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}">
+                    <i class="${item.icon} w-5 text-center flex-shrink-0"></i>
+                    <span class="truncate ${c ? 'lg:hidden' : ''}">${item.label}</span>
                 </button>
             `;
         }).join('');
@@ -511,10 +608,11 @@
             } else {
                 state.data.scripts.unshift(payload);
             }
-            closeModal();
+            const btn = setFormSubmitting(this);
             await Store.saveScriptItem(payload, state.data);
             updateHybridPill();
-            toast(existing ? 'Script updated!' : 'New script added!');
+            closeModal();
+            showSaveConfirmation(existing ? 'Script updated!' : 'New script added!', btn);
             renderContent();
         };
     }
@@ -947,7 +1045,7 @@
                 adButtonUrl: document.getElementById('hf-dash-url').value.trim(),
                 adDescription: document.getElementById('hf-dash-desc').value.trim()
             };
-            await persist('Homepage & dashboard layout saved!');
+            await persist('Homepage & dashboard layout saved!', this);
         };
     }
 
@@ -1173,7 +1271,7 @@
                 autoApproveTasks: document.getElementById('ts-auto-task').checked,
                 autoApproveDonations: document.getElementById('ts-auto-don').checked
             });
-            await persist('Task & unlock flow settings saved!');
+            await persist('Task & unlock flow settings saved!', form);
         };
     }
 
@@ -1341,7 +1439,7 @@
                 content: document.getElementById('pf-content').value,
                 updated_at: Store.formatDate(new Date())
             };
-            await persist('Page saved!');
+            await persist('Page saved!', form);
         };
     }
 
@@ -1666,7 +1764,7 @@
                 if (window.DevBoxFirebase) {
                     window.DevBoxFirebase.setLocalConfigOverride(cfg);
                 }
-                await persist('Firebase config saved! Reloading connection...');
+                await persist('Firebase config saved!', fbForm);
                 if (cfg.enabled && cfg.apiKey && cfg.projectId && window.DevBoxFirebase) {
                     try {
                         await window.DevBoxFirebase.init(cfg);
@@ -1740,7 +1838,7 @@
                 state.data.adminConfig.adminEmail = document.getElementById('bf-admemail').value.trim();
                 state.data.adminConfig.adminPassword = document.getElementById('bf-admpass').value;
                 document.getElementById('sidebar-brand-name').textContent = state.data.branding.siteName;
-                await persist('SEO, branding & settings saved!');
+                await persist('SEO, branding & settings saved!', bForm);
             };
         }
     }
@@ -1797,7 +1895,7 @@
                         document.getElementById('admin-login-gate').classList.add('hidden');
                         document.getElementById('admin-shell').classList.remove('hidden');
                         document.getElementById('sidebar-brand-name').textContent = state.data.branding?.siteName || 'Dev-Box';
-                        renderNav();
+                        applySidebarCollapse();
                         renderContent();
                     } catch (ex) {
                         err.textContent = ex.message || 'Firebase Admin login failed.';
@@ -1812,7 +1910,7 @@
                     document.getElementById('admin-login-gate').classList.add('hidden');
                     document.getElementById('admin-shell').classList.remove('hidden');
                     document.getElementById('sidebar-brand-name').textContent = state.data.branding?.siteName || 'Dev-Box';
-                    renderNav();
+                    applySidebarCollapse();
                     renderContent();
                 } else {
                     err.textContent = 'Invalid admin email or password.';
@@ -1824,13 +1922,14 @@
 
         document.getElementById('admin-shell').classList.remove('hidden');
         document.getElementById('sidebar-brand-name').textContent = state.data.branding?.siteName || 'Dev-Box';
-        renderNav();
+        applySidebarCollapse();
         renderContent();
     }
 
     window.DevBoxAdmin = {
         switchTab,
         toggleSidebar,
+        toggleSidebarCollapse,
         toggleTheme,
         closeModal,
         openScriptModal,
@@ -1846,9 +1945,15 @@
             renderContent();
         },
         setOrderStatus: async (orderId, status) => {
-            await Store.setOrderStatus(orderId, status, state.data);
-            updateHybridPill();
-            toast(`Order marked as ${status}!`);
+            try {
+                await Store.setOrderStatus(orderId, status, state.data);
+                updateHybridPill();
+                showSaveBanner(`Order marked as ${status}!`, true, Store.isFirebaseMode() ? 'Synced to Cloud Firestore' : 'Saved');
+                toast(`Order marked as ${status}!`);
+            } catch (e) {
+                showSaveBanner(`Order update failed: ${e.message}`, false);
+                toast(`Order update failed: ${e.message}`, true);
+            }
             renderContent();
         },
         viewOrderProof: (orderId) => {
@@ -2017,20 +2122,18 @@
         setScriptPage: (p) => { state.scriptPage = p; renderContent(); },
         toggleScriptFlag: async (id, key) => {
             const s = state.data.scripts.find(x => x.id === id);
-            if (s) { s[key] = !s[key]; await Store.saveScriptItem(s, state.data); updateHybridPill(); toast('Updated!'); renderContent(); }
+            if (s) { s[key] = !s[key]; await Store.saveScriptItem(s, state.data); updateHybridPill(); showSaveConfirmation('Script flag updated!'); renderContent(); }
         },
         toggleScriptStatus: async (id) => {
             const s = state.data.scripts.find(x => x.id === id);
-            if (s) { s.status = s.status === 'draft' ? 'published' : 'draft'; await Store.saveScriptItem(s, state.data); updateHybridPill(); toast('Status updated!'); renderContent(); }
+            if (s) { s.status = s.status === 'draft' ? 'published' : 'draft'; await Store.saveScriptItem(s, state.data); updateHybridPill(); showSaveConfirmation('Script status updated!'); renderContent(); }
         },
         deleteScript: async (id) => {
             if (!confirm('Delete this script?')) return;
             const target = state.data.scripts.find(x => x.id === id);
             state.data.scripts = state.data.scripts.filter(x => x.id !== id);
-            if (target) await Store.deleteScriptItem(target, state.data);
+            if (target) { await Store.deleteScriptItem(target, state.data); updateHybridPill(); showSaveConfirmation('Script deleted!'); }
             else await persist('Script deleted!');
-            updateHybridPill();
-            toast('Script deleted!');
             renderContent();
         },
         deleteCategory: async (idx) => {
@@ -2084,16 +2187,43 @@
         setReqFilter: (f) => { state.reqFilter = f; renderContent(); },
         updateRequestStatus: async (id, status) => {
             const r = state.data.requests.find(x => x.id === id);
-            if (r) { r.status = status; await Store.updateRequestItem(r, state.data); toast('Request status updated!'); renderContent(); }
+            if (r) {
+                r.status = status;
+                try {
+                    await Store.updateRequestItem(r, state.data);
+                    showSaveBanner('Request status updated!', true, Store.isFirebaseMode() ? 'Synced to Cloud Firestore' : 'Saved');
+                    toast('Request status updated!');
+                } catch (e) {
+                    showSaveBanner('Failed to update request: ' + e.message, false);
+                    toast('Failed: ' + e.message, true);
+                }
+                renderContent();
+            }
         },
         saveRequestNote: async (id) => {
             const r = state.data.requests.find(x => x.id === id);
             const inp = document.getElementById(`req-note-${id}`);
-            if (r && inp) { r.admin_note = inp.value.trim(); await Store.updateRequestItem(r, state.data); toast('Developer note saved!'); }
+            if (r && inp) {
+                r.admin_note = inp.value.trim();
+                try {
+                    await Store.updateRequestItem(r, state.data);
+                    showSaveBanner('Developer note saved!', true, Store.isFirebaseMode() ? 'Synced to Cloud Firestore' : 'Saved');
+                    toast('Developer note saved!');
+                } catch (e) {
+                    showSaveBanner('Failed to save note: ' + e.message, false);
+                    toast('Failed: ' + e.message, true);
+                }
+            }
         },
         deleteRequest: async (id) => {
-            await Store.deleteRequestItem(id, state.data);
-            toast('Request deleted!');
+            try {
+                await Store.deleteRequestItem(id, state.data);
+                showSaveBanner('Request deleted!', true, Store.isFirebaseMode() ? 'Synced to Cloud Firestore' : 'Saved');
+                toast('Request deleted!');
+            } catch (e) {
+                showSaveBanner('Failed to delete request: ' + e.message, false);
+                toast('Failed: ' + e.message, true);
+            }
             renderContent();
         },
         selectPage: (sl) => { state.selectedPageSlug = sl; renderContent(); },

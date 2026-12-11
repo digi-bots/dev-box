@@ -11,7 +11,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/app.css">
 </head>
-<body class="min-h-full bg-slate-50 text-slate-800 font-sans">
+<body class="min-h-full bg-slate-50 text-slate-800 font-sans overflow-x-hidden">
 
     <!-- Admin Login Gate -->
     <div id="admin-login-gate" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 hidden">
@@ -63,30 +63,34 @@
         <div id="sidebar-backdrop" onclick="window.DevBoxAdmin.toggleSidebar(false)" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 hidden lg:hidden"></div>
 
         <!-- Sidebar -->
-        <aside id="admin-sidebar" class="fixed lg:sticky top-0 left-0 z-50 w-72 h-screen bg-slate-900 text-slate-200 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 flex-shrink-0">
-            <div class="h-16 px-5 border-b border-slate-800 flex items-center justify-between">
-                <a href="index.html" class="flex items-center gap-2.5">
-                    <div class="w-9 h-9 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-500 flex items-center justify-center text-white font-extrabold shadow-md">
+        <aside id="admin-sidebar" class="fixed lg:sticky top-0 left-0 z-50 w-72 h-screen bg-slate-900 text-slate-200 flex flex-col transform -translate-x-full lg:translate-x-0 transition-all duration-200 flex-shrink-0">
+            <div class="h-16 px-4 border-b border-slate-800 flex items-center justify-between gap-2">
+                <a href="index.html" class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-9 h-9 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-500 flex items-center justify-center text-white font-extrabold shadow-md flex-shrink-0">
                         <i class="fa-solid fa-bolt"></i>
                     </div>
-                    <div>
-                        <p class="font-extrabold text-white text-sm leading-tight" id="sidebar-brand-name">Dev-Box</p>
-                        <p class="text-[10px] font-semibold text-indigo-400 uppercase tracking-wider">Hybrid CMS</p>
+                    <div id="sidebar-brand-text" class="min-w-0">
+                        <p class="font-extrabold text-white text-sm leading-tight truncate" id="sidebar-brand-name">Dev-Box</p>
+                        <p class="text-[10px] font-semibold text-indigo-400 uppercase tracking-wider truncate">Hybrid CMS</p>
                     </div>
                 </a>
-                <button type="button" onclick="window.DevBoxAdmin.toggleSidebar(false)" class="lg:hidden w-8 h-8 rounded-lg bg-slate-800 text-slate-400 flex items-center justify-center">
+                <button type="button" id="sidebar-fold-btn" onclick="window.DevBoxAdmin.toggleSidebarCollapse()" title="Fold / Expand Menu"
+                    class="hidden lg:flex w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 items-center justify-center flex-shrink-0 transition">
+                    <i id="sidebar-fold-icon" class="fa-solid fa-angles-left text-xs"></i>
+                </button>
+                <button type="button" onclick="window.DevBoxAdmin.toggleSidebar(false)" class="lg:hidden w-8 h-8 rounded-lg bg-slate-800 text-slate-400 flex items-center justify-center flex-shrink-0">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
 
             <nav id="admin-nav" class="flex-1 overflow-y-auto p-3 space-y-1 text-sm"></nav>
 
-            <div class="p-4 border-t border-slate-800 space-y-2">
-                <a href="index.html" target="_blank" class="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs transition">
-                    <i class="fa-solid fa-arrow-up-right-from-square"></i> View Live Site
+            <div id="sidebar-footer-actions" class="p-3 border-t border-slate-800 space-y-2">
+                <a href="index.html" target="_blank" title="View Live Site" class="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs transition">
+                    <i class="fa-solid fa-arrow-up-right-from-square"></i> <span class="admin-side-label">View Live Site</span>
                 </a>
-                <button type="button" onclick="window.DevBoxAdmin.adminLogout()" class="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 font-semibold text-xs transition">
-                    <i class="fa-solid fa-right-from-bracket"></i> Sign Out
+                <button type="button" onclick="window.DevBoxAdmin.adminLogout()" title="Sign Out" class="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 font-semibold text-xs transition">
+                    <i class="fa-solid fa-right-from-bracket"></i> <span class="admin-side-label">Sign Out</span>
                 </button>
             </div>
         </aside>
@@ -94,15 +98,18 @@
         <!-- Main Workspace -->
         <div class="flex-1 flex flex-col min-w-0">
             <!-- Top Bar -->
-            <header class="sticky top-0 z-30 h-16 admin-card bg-white border-b border-slate-200 px-4 md:px-6 flex items-center justify-between gap-3">
-                <div class="flex items-center gap-3 min-w-0">
-                    <button type="button" onclick="window.DevBoxAdmin.toggleSidebar(true)" class="lg:hidden w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
+            <header class="sticky top-0 z-30 h-16 admin-card bg-white border-b border-slate-200 px-3 sm:px-4 md:px-6 flex items-center justify-between gap-2 sm:gap-3">
+                <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+                    <button type="button" onclick="window.DevBoxAdmin.toggleSidebar(true)" aria-label="Open Menu" class="lg:hidden w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center flex-shrink-0">
                         <i class="fa-solid fa-bars"></i>
                     </button>
-                    <h2 id="admin-page-title" class="text-base md:text-lg font-extrabold truncate">Dashboard Overview</h2>
+                    <button type="button" onclick="window.DevBoxAdmin.toggleSidebarCollapse()" title="Toggle Menu Width (Full View)" class="hidden lg:flex w-9 h-9 rounded-xl border border-slate-200 admin-surface text-slate-600 hover:text-indigo-600 items-center justify-center flex-shrink-0 transition">
+                        <i class="fa-solid fa-bars-staggered text-sm"></i>
+                    </button>
+                    <h2 id="admin-page-title" class="text-sm sm:text-base md:text-lg font-extrabold truncate">Dashboard Overview</h2>
                 </div>
 
-                <div class="flex items-center gap-2 md:gap-3 flex-shrink-0">
+                <div class="flex items-center gap-1.5 sm:gap-2 md:gap-3 flex-shrink-0">
                     <span id="hybrid-status-pill" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-100">
                         <i class="fa-solid fa-database"></i> <span>Static Hybrid</span>
                     </span>
@@ -111,18 +118,29 @@
                         <i id="theme-icon" class="fa-solid fa-moon"></i>
                     </button>
                     <button type="button" onclick="window.DevBoxAdmin.switchTab('settings')"
-                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-xs font-bold shadow-md shadow-indigo-500/25 hover:opacity-95 transition">
+                        class="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-xs font-bold shadow-md shadow-indigo-500/25 hover:opacity-95 transition">
                         <i class="fa-brands fa-github"></i> <span class="hidden sm:inline">GitHub Sync</span>
                     </button>
                 </div>
             </header>
 
+            <!-- Save Confirmation Banner -->
+            <div id="admin-save-banner" class="hidden mx-3 sm:mx-4 md:mx-6 mt-3 px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-semibold flex items-center justify-between gap-2 shadow-sm transition-all">
+                <div class="flex items-center gap-2 min-w-0">
+                    <i id="admin-save-banner-icon" class="fa-solid fa-circle-check flex-shrink-0"></i>
+                    <span id="admin-save-banner-text" class="truncate">Settings saved!</span>
+                </div>
+                <button type="button" onclick="document.getElementById('admin-save-banner').classList.add('hidden')" class="opacity-70 hover:opacity-100 flex-shrink-0">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
             <!-- Content Container -->
-            <main id="admin-content" class="flex-1 p-4 md:p-6 pb-24 lg:pb-8 max-w-7xl w-full mx-auto"></main>
+            <main id="admin-content" class="flex-1 p-3 sm:p-4 md:p-6 pb-24 lg:pb-8 max-w-7xl w-full mx-auto transition-all duration-200"></main>
         </div>
 
         <!-- Mobile Quick Bottom Bar -->
-        <nav class="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white admin-card border-t border-slate-200" style="padding-bottom: env(safe-area-inset-bottom, 0px);">
+        <nav class="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white admin-card border-t border-slate-200 shadow-[0_-4px_12px_rgba(0,0,0,0.06)]" style="padding-bottom: env(safe-area-inset-bottom, 0px);">
             <div class="grid grid-cols-5 h-16 text-[10px] font-semibold">
                 <button type="button" onclick="window.DevBoxAdmin.switchTab('overview')" class="flex flex-col items-center justify-center gap-1 text-slate-600 hover:text-indigo-600">
                     <i class="fa-solid fa-chart-pie text-base"></i><span>Overview</span>
@@ -130,14 +148,14 @@
                 <button type="button" onclick="window.DevBoxAdmin.switchTab('scripts')" class="flex flex-col items-center justify-center gap-1 text-slate-600 hover:text-indigo-600">
                     <i class="fa-solid fa-code text-base"></i><span>Scripts</span>
                 </button>
-                <button type="button" onclick="window.DevBoxAdmin.switchTab('menus')" class="flex flex-col items-center justify-center gap-1 text-slate-600 hover:text-indigo-600">
-                    <i class="fa-solid fa-bars-staggered text-base"></i><span>Menus</span>
-                </button>
-                <button type="button" onclick="window.DevBoxAdmin.switchTab('requests')" class="flex flex-col items-center justify-center gap-1 text-slate-600 hover:text-indigo-600">
-                    <i class="fa-solid fa-lightbulb text-base"></i><span>Requests</span>
+                <button type="button" onclick="window.DevBoxAdmin.switchTab('users')" class="flex flex-col items-center justify-center gap-1 text-slate-600 hover:text-indigo-600">
+                    <i class="fa-solid fa-users text-base"></i><span>Logs</span>
                 </button>
                 <button type="button" onclick="window.DevBoxAdmin.switchTab('settings')" class="flex flex-col items-center justify-center gap-1 text-slate-600 hover:text-indigo-600">
-                    <i class="fa-brands fa-github text-base"></i><span>Sync</span>
+                    <i class="fa-solid fa-sliders text-base"></i><span>Settings</span>
+                </button>
+                <button type="button" onclick="window.DevBoxAdmin.toggleSidebar(true)" class="flex flex-col items-center justify-center gap-1 text-indigo-600 font-bold">
+                    <i class="fa-solid fa-bars text-base"></i><span>Menu</span>
                 </button>
             </div>
         </nav>
@@ -150,9 +168,9 @@
     </div>
 
     <!-- Admin Toast -->
-    <div id="admin-toast" class="fixed top-20 right-4 z-[10060] transform translate-x-full opacity-0 transition-all duration-300 flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-slate-900 text-white text-sm font-semibold shadow-xl pointer-events-none">
-        <i class="fa-solid fa-circle-check text-emerald-400"></i>
-        <span id="admin-toast-msg">Saved!</span>
+    <div id="admin-toast" class="fixed top-20 left-3 right-3 sm:left-auto sm:right-4 sm:max-w-sm z-[10060] transform translate-x-full opacity-0 transition-all duration-300 flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-slate-900 text-white text-xs sm:text-sm font-semibold shadow-xl pointer-events-none">
+        <i id="admin-toast-icon" class="fa-solid fa-circle-check text-emerald-400 flex-shrink-0"></i>
+        <span id="admin-toast-msg" class="truncate">Saved!</span>
     </div>
 
     <script src="assets/js/firebase-bridge.js"></script>

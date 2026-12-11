@@ -10,6 +10,7 @@
 
 html, body {
     overscroll-behavior-y: contain;
+    overflow-x: clip;
     touch-action: manipulation;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
