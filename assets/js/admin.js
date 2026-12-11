@@ -1489,10 +1489,17 @@
                                 const st = (l.status || 'approved').toLowerCase();
                                 const badgeCls = st === 'approved' ? 'bg-emerald-100 text-emerald-700' : (st === 'pending' ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700');
                                 const proofStr = (l.proofs || []).map(p => `${p.step}: ${p.file}`).join(' | ');
+                                const linkedScript = (state.data.scripts || []).find(s => s.slug === l.scriptSlug);
+                                const hasLink = !!(l.deliveryUrl && l.deliveryUrl !== '#') || !!(linkedScript && linkedScript.download_url && linkedScript.download_url !== '#');
+                                const needsDelivery = st === 'pending' && !hasLink;
                                 return `
                                     <tr>
                                         <td class="px-4 py-3 font-bold">${escapeHtml(l.username)}</td>
-                                        <td class="px-4 py-3 max-w-xs truncate">${escapeHtml(l.scriptTitle)}</td>
+                                        <td class="px-4 py-3 max-w-xs truncate">
+                                            <span>${escapeHtml(l.scriptTitle)}</span>
+                                            ${needsDelivery ? '<div class="mt-0.5"><span class="inline-block px-2 py-0.5 rounded bg-orange-100 text-orange-700 text-[10px] font-bold">Manual Delivery Needed</span></div>' : ''}
+                                            ${l.deliveryUrl ? `<div class="text-[11px] text-emerald-600 truncate"><i class="fa-solid fa-link mr-1"></i>${escapeHtml(l.deliveryUrl)}</div>` : ''}
+                                        </td>
                                         <td class="px-4 py-3 text-xs">
                                             <span class="font-semibold">${escapeHtml(l.method)}</span> ${l.amount > 0 ? `<span class="text-emerald-600 font-bold">($${Number(l.amount).toFixed(2)})</span>` : ''}
                                             ${l.transactionId ? `<div class="font-mono text-[11px] text-slate-400">TX: ${escapeHtml(l.transactionId)}</div>` : ''}
@@ -1502,6 +1509,7 @@
                                         <td class="px-4 py-3 text-xs admin-muted text-slate-500">${escapeHtml(l.date)}</td>
                                         <td class="px-4 py-3 whitespace-nowrap space-x-1">
                                             ${(l.proofs && l.proofs.length) || l.transactionId ? `<button type="button" onclick="window.DevBoxAdmin.viewOrderProof(${l.id})" class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold hover:bg-indigo-100">Proof</button>` : ''}
+                                            <button type="button" onclick="window.DevBoxAdmin.openDeliverOrderModal(${l.id})" class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 text-xs font-bold hover:bg-amber-100"><i class="fa-solid fa-paper-plane mr-1"></i>Deliver</button>
                                             ${st !== 'approved' ? `<button type="button" onclick="window.DevBoxAdmin.setOrderStatus(${l.id}, 'approved')" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-bold hover:bg-emerald-100">Approve</button>` : ''}
                                             ${st !== 'rejected' ? `<button type="button" onclick="window.DevBoxAdmin.setOrderStatus(${l.id}, 'rejected')" class="px-2.5 py-1 rounded-lg bg-red-50 text-red-600 text-xs font-bold hover:bg-red-100">Reject</button>` : ''}
                                         </td>
@@ -1990,6 +1998,71 @@
                     <button type="button" onclick="window.DevBoxAdmin.closeModal(); window.DevBoxAdmin.setOrderStatus(${order.id}, 'approved')" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Approve</button>
                 </div>
             `);
+        },
+        openDeliverOrderModal: (orderId) => {
+            const { escapeHtml } = Store;
+            const order = (state.data.unlockLogs || []).find(l => Number(l.id) === Number(orderId));
+            if (!order) return;
+            const linkedScript = (state.data.scripts || []).find(s => s.slug === order.scriptSlug);
+            const curUrl = order.deliveryUrl || (linkedScript && linkedScript.download_url && linkedScript.download_url !== '#' ? linkedScript.download_url : '');
+            const curPass = order.zipPassword || (linkedScript && linkedScript.zip_password) || 'dev-box-open-source';
+            openModal(`
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-lg font-extrabold">Manual Delivery — ${escapeHtml(order.username)}</h3>
+                    <button type="button" onclick="window.DevBoxAdmin.closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <form id="deliver-order-form" class="space-y-4 text-sm">
+                    <div class="p-3 rounded-xl bg-slate-50 admin-surface border border-slate-200 text-xs space-y-1">
+                        <p><strong>Script:</strong> ${escapeHtml(order.scriptTitle)}</p>
+                        <p><strong>Method:</strong> ${escapeHtml(order.method)} ${order.transactionId ? `| <strong>TX:</strong> ${escapeHtml(order.transactionId)}` : ''}</p>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase mb-1">Delivery Download URL (Drive / Mega / Direct ZIP) *</label>
+                        <input type="url" id="df-url" required value="${escapeHtml(curUrl)}" placeholder="https://drive.google.com/..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none font-mono text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase mb-1">ZIP Password</label>
+                        <input type="text" id="df-pass" value="${escapeHtml(curPass)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none font-mono text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase mb-1">Delivery Note to User (Optional)</label>
+                        <input type="text" id="df-note" value="${escapeHtml(order.deliveryNote || '')}" placeholder="e.g. Uploaded v2.1 package. Contact support if any issue." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none text-xs">
+                    </div>
+                    <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                        <input type="checkbox" id="df-sync-script" class="w-4 h-4 accent-indigo-600">
+                        <span>Also save this Download URL permanently to the script (for future orders)</span>
+                    </label>
+                    <div class="flex justify-end gap-2 pt-2">
+                        <button type="button" onclick="window.DevBoxAdmin.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold">Cancel</button>
+                        <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700"><i class="fa-solid fa-paper-plane mr-1"></i> Approve & Deliver Now</button>
+                    </div>
+                </form>
+            `);
+            document.getElementById('deliver-order-form').onsubmit = async (e) => {
+                e.preventDefault();
+                const btn = setFormSubmitting(e.target);
+                const deliveryUrl = document.getElementById('df-url').value.trim();
+                const zipPassword = document.getElementById('df-pass').value.trim();
+                const deliveryNote = document.getElementById('df-note').value.trim();
+                const alsoUpdateScript = document.getElementById('df-sync-script').checked;
+                try {
+                    await Store.setOrderStatus(order.id, 'approved', state.data, {
+                        deliveryUrl,
+                        zipPassword,
+                        deliveryNote,
+                        alsoUpdateScript
+                    });
+                    updateHybridPill();
+                    closeModal();
+                    showSaveBanner(`Delivered "${order.scriptTitle}" to ${order.username}!`, true, Store.isFirebaseMode() ? 'Synced to Cloud Firestore' : 'Saved');
+                    toast('Order approved & delivered!', false);
+                    renderContent();
+                } catch (err) {
+                    if (btn) { btn.disabled = false; btn.innerHTML = 'Approve & Deliver Now'; }
+                    showSaveBanner('Delivery failed: ' + err.message, false);
+                    toast('Delivery failed: ' + err.message, true);
+                }
+            };
         },
         parseFirebaseSnippet: () => {
             const raw = document.getElementById('fb-raw-snippet')?.value || '';

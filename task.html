@@ -491,7 +491,7 @@
                 const submitBtn = document.getElementById('submit-task-btn');
                 if (submitBtn) { submitBtn.disabled = true; submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i> Submitting...'; }
 
-                await submitOrderRequest({
+                const entry = await submitOrderRequest({
                     slug: script.slug,
                     type: 'Task',
                     method: 'Free Task',
@@ -500,9 +500,12 @@
                     autoApprove
                 }, data);
 
-                window.showToast(autoApprove ? 'Task verified! Download unlocked.' : 'Task proof submitted for admin review!');
+                const isApprovedNow = entry && entry.status === 'approved';
+                window.showToast(isApprovedNow
+                    ? 'Task verified! Download unlocked.'
+                    : (entry && entry.manualDelivery ? 'Request submitted! Download link will be delivered manually.' : 'Task proof submitted for admin review!'));
                 setTimeout(() => {
-                    window.location.href = autoApprove
+                    window.location.href = isApprovedNow
                         ? `script.html?slug=${encodeURIComponent(script.slug)}`
                         : 'orders.html';
                 }, 700);

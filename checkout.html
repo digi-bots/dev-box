@@ -262,7 +262,7 @@
                 const autoApprove = tCfg.autoApproveDonations !== false;
                 submitBtn.disabled = true;
                 submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i> Submitting...';
-                await submitOrderRequest({
+                const entry = await submitOrderRequest({
                     slug: script.slug,
                     type: 'Donation',
                     method: `Donation (${selectedMethodName})`,
@@ -271,9 +271,12 @@
                     proofs: [{ step: 'Payment Screenshot', file: tempInput.value, previewDataUrl: compressedProofUrl }],
                     autoApprove
                 }, data);
-                window.showToast(autoApprove ? 'Payment verified! Download unlocked.' : 'Payment proof submitted for review!');
+                const isApprovedNow = entry && entry.status === 'approved';
+                window.showToast(isApprovedNow
+                    ? 'Payment verified! Download unlocked.'
+                    : (entry && entry.manualDelivery ? 'Payment submitted! Download link will be delivered manually.' : 'Payment proof submitted for review!'));
                 setTimeout(() => {
-                    window.location.href = autoApprove
+                    window.location.href = isApprovedNow
                         ? `script.html?slug=${encodeURIComponent(script.slug)}`
                         : 'orders.html';
                 }, 700);

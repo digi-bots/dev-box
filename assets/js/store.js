@@ -389,7 +389,10 @@
     async function submitOrderRequest({ slug, type = 'Task', method = 'Free Task', amount = 0, transactionId = '', proofs = [], autoApprove = true }, data) {
         const user = getCurrentUser();
         const script = (data.scripts || []).find(s => s.slug === slug);
-        const status = autoApprove ? 'approved' : 'pending';
+        const scriptDl = script && script.download_url ? String(script.download_url).trim() : '';
+        const hasDownloadLink = !!(scriptDl && scriptDl !== '#');
+        // If product has no download link yet, force pending for manual admin delivery
+        const status = (autoApprove && hasDownloadLink) ? 'approved' : 'pending';
         const licenseKey = (script && script.license_api) ? generateLicenseKey() : '';
         const zipPassword = (script && script.zip_password) || 'dev-box-open-source';
 
@@ -413,6 +416,9 @@
             method,
             amount: Number(amount || 0),
             status,
+            manualDelivery: !hasDownloadLink,
+            deliveryUrl: hasDownloadLink ? scriptDl : '',
+            deliveryNote: '',
             licenseKey,
             zipPassword,
             transactionId: transactionId || '',
@@ -438,29 +444,56 @@
         return submitOrderRequest({ slug, type, method, amount, autoApprove: true }, data);
     }
 
-    async function setOrderStatus(orderId, newStatus, data) {
+    async function setOrderStatus(orderId, newStatus, data, extra = {}) {
         const logs = data.unlockLogs || [];
         const order = logs.find(l => Number(l.id) === Number(orderId));
         if (!order) return null;
         order.status = newStatus;
+        if (extra.deliveryUrl !== undefined) {
+            order.deliveryUrl = String(extra.deliveryUrl || '').trim();
+        }
+        if (extra.zipPassword !== undefined && String(extra.zipPassword).trim()) {
+            order.zipPassword = String(extra.zipPassword).trim();
+        }
+        if (extra.deliveryNote !== undefined) {
+            order.deliveryNote = String(extra.deliveryNote || '').trim();
+        }
+        const script = (data.scripts || []).find(s => s.slug === order.scriptSlug);
         if (newStatus === 'approved') {
-            const script = (data.scripts || []).find(s => s.slug === order.scriptSlug);
             if (script) {
                 if (!order.zipPassword) order.zipPassword = script.zip_password || 'dev-box-open-source';
                 if (script.license_api && !order.licenseKey) order.licenseKey = generateLicenseKey();
+                if (!order.deliveryUrl && script.download_url && script.download_url !== '#') {
+                    order.deliveryUrl = script.download_url;
+                }
                 script.downloads = (script.downloads || 0) + 1;
+            }
+            if (order.deliveryUrl && order.deliveryUrl !== '#') {
+                order.manualDelivery = false;
             }
         }
         if (isFirebaseMode()) {
             await window.DevBoxFirebase.updateOrderStatus(order.id, {
                 status: order.status,
+                deliveryUrl: order.deliveryUrl || '',
+                deliveryNote: order.deliveryNote || '',
+                manualDelivery: !!order.manualDelivery,
                 zipPassword: order.zipPassword || '',
                 licenseKey: order.licenseKey || ''
             });
             if (newStatus === 'approved') {
                 await window.DevBoxFirebase.incrementScriptDownloads(order.scriptSlug);
             }
+            if (extra.alsoUpdateScript && order.deliveryUrl && script) {
+                script.download_url = order.deliveryUrl;
+                if (order.zipPassword) script.zip_password = order.zipPassword;
+                await saveScriptItem(script, data);
+            }
         } else {
+            if (extra.alsoUpdateScript && order.deliveryUrl && script) {
+                script.download_url = order.deliveryUrl;
+                if (order.zipPassword) script.zip_password = order.zipPassword;
+            }
             await saveData(data);
         }
         return order;
