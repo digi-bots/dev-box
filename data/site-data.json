@@ -12,10 +12,12 @@
     "logoUrl": "assets/uploads/branding/dev-box-logo.png",
     "faviconUrl": "assets/uploads/branding/dev-box-favicon.png",
     "themeColor": "#6366f1",
-    "footerBio": "Dev-Box is a developer-run platform for sharing original source code projects. Every project is built and maintained by the site owner and made available for learning, reference, and development use. Support the creator with a donation, or download select open-source projects for free.",
+    "footerBio": "Dev-Box is a developer-run platform under ADBOX (www.adbox.pro.bd) for sharing original source code projects. Every project is built and maintained for learning, reference, and development use. Support the creator with a donation, or download select open-source projects for free.",
     "copyright": "\u00a9 2026 Dev-Box. All rights reserved.",
     "telegramUrl": "https://t.me/devbox",
-    "youtubeUrl": "https://www.youtube.com/@devbox"
+    "youtubeUrl": "https://www.youtube.com/@devbox",
+    "parentName": "ADBOX",
+    "parentUrl": "https://www.adbox.pro.bd"
   },
   "hero": {
     "badge": "Premium Code Marketplace",
@@ -335,6 +337,12 @@
         "id": "ft-disclaimer",
         "label": "Disclaimer",
         "url": "page.html?slug=disclaimer",
+        "visible": true
+      },
+      {
+        "id": "ft-adbox",
+        "label": "ADBOX",
+        "url": "https://www.adbox.pro.bd",
         "visible": true
       }
     ]

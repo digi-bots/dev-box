@@ -396,12 +396,17 @@
 
         const branding = data.branding || {};
         const logoSrc = branding.logoUrl || DEFAULT_LOGO;
+        const parentName = branding.parentName || 'ADBOX';
+        const parentUrl = branding.parentUrl || 'https://www.adbox.pro.bd';
         const footerLinks = (data.menus && data.menus.footer) || [];
         const mobileNav = (data.menus && data.menus.mobileBottom) || [];
 
         const linksHtml = footerLinks
             .filter(l => l.visible !== false)
-            .map(l => `<a href="${escapeHtml(l.url)}" class="hover:text-indigo-600 transition">${escapeHtml(l.label)}</a>`)
+            .map(l => {
+                const isExt = /^https?:\/\//i.test(l.url || '');
+                return `<a href="${escapeHtml(l.url)}" ${isExt ? 'target="_blank" rel="noopener"' : ''} class="hover:text-indigo-600 transition">${escapeHtml(l.label)}</a>`;
+            })
             .join('');
 
         const mobileNavItems = mobileNav
@@ -420,9 +425,18 @@
         el.innerHTML = `
             <footer class="bg-white border-t border-slate-200 mt-auto pb-24 md:pb-0">
                 <div class="max-w-4xl mx-auto px-4 py-12 text-center">
-                    <a href="index.html" class="inline-flex items-center gap-2 text-2xl font-extrabold text-slate-800 mb-4">
+                    <a href="index.html" class="inline-flex items-center gap-2 text-2xl font-extrabold text-slate-800 mb-3">
                         <img src="${escapeHtml(logoSrc)}" alt="${escapeHtml(branding.siteName || 'Dev-Box')}" class="h-10 object-contain">
                     </a>
+
+                    <div class="mb-4">
+                        <a href="${escapeHtml(parentUrl)}" target="_blank" rel="noopener"
+                           class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-100 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100 transition">
+                            <i class="fa-solid fa-layer-group text-[10px]"></i>
+                            <span>A Project by ${escapeHtml(parentName)}</span>
+                            <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-70"></i>
+                        </a>
+                    </div>
 
                     <p class="text-sm text-slate-500 leading-relaxed max-w-2xl mx-auto mb-8">
                         ${escapeHtml(branding.footerBio || '')}
@@ -436,7 +450,7 @@
                     <div class="h-px bg-slate-100 w-full mb-6"></div>
 
                     <div class="flex flex-col md:flex-row items-center justify-between gap-4 text-sm text-slate-500">
-                        <p>${escapeHtml(branding.copyright || '© 2026 Dev-Box. All rights reserved.')}</p>
+                        <p>${escapeHtml(branding.copyright || '© 2026 Dev-Box. All rights reserved.')} • Powered by <a href="${escapeHtml(parentUrl)}" target="_blank" rel="noopener" class="font-bold text-indigo-600 hover:underline">${escapeHtml(parentName)}</a></p>
                         <div class="flex flex-wrap justify-center gap-4">
                             ${linksHtml}
                         </div>
