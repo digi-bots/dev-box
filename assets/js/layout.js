@@ -297,10 +297,12 @@
                                 <i class="fa-solid fa-clock-rotate-left w-4 text-center text-indigo-600"></i> My Activity
                             </a>
                         ` : ''}
-                        <a href="admin.html" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold text-indigo-600 bg-indigo-50 mt-3">
-                            <i class="fa-solid fa-gauge-high w-4 text-center"></i>
-                            Hybrid Admin Panel
-                        </a>
+                        ${user && user.role === 'admin' ? `
+                            <a href="admin.html" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold text-indigo-600 bg-indigo-50 mt-3">
+                                <i class="fa-solid fa-gauge-high w-4 text-center"></i>
+                                Admin Panel
+                            </a>
+                        ` : ''}
                     </div>
                     ${drawerFooterHtml}
                 </div>
