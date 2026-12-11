@@ -1768,13 +1768,19 @@
 
         if (!isAuthed) {
             document.getElementById('admin-login-gate').classList.remove('hidden');
+            const demoBox = document.getElementById('admin-demo-box');
+            const demoText = document.getElementById('admin-demo-text');
             const demoBtn = document.getElementById('demo-admin-btn');
-            if (isFb && demoBtn) {
-                demoBtn.classList.add('hidden');
-            } else if (demoBtn) {
+            if (!isFb && demoBox && demoBtn) {
+                const admEm = state.data.adminConfig?.adminEmail || 'admin@dev-box.com';
+                const admPw = state.data.adminConfig?.adminPassword || 'admin123';
+                if (demoText) {
+                    demoText.innerHTML = `<p class="font-bold text-slate-800">Static Mode Admin:</p><p>Email: <code class="font-mono text-indigo-600">${Store.escapeHtml(admEm)}</code> • Pass: <code class="font-mono text-indigo-600">${Store.escapeHtml(admPw)}</code></p>`;
+                }
+                demoBox.classList.remove('hidden');
                 demoBtn.onclick = () => {
-                    document.getElementById('adm-email').value = state.data.adminConfig?.adminEmail || 'admin@dev-box.com';
-                    document.getElementById('adm-pass').value = state.data.adminConfig?.adminPassword || 'admin123';
+                    document.getElementById('adm-email').value = admEm;
+                    document.getElementById('adm-pass').value = admPw;
                 };
             }
             document.getElementById('admin-login-form').onsubmit = async (e) => {
