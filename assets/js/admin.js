@@ -1236,31 +1236,42 @@
     // 6. REQUESTS MODERATION
     function renderRequestsTab() {
         const { escapeHtml } = Store;
-        const reqs = (state.data.requests || []).filter(r => state.reqFilter === 'all' || (r.status || '').toLowerCase() === state.reqFilter);
+        const statusTags = ['pending', 'reviewed', 'in progress', 'fixed', 'solved', 'completed', 'rejected'];
+        const getTags = (r) => (Array.isArray(r.statuses) && r.statuses.length) ? r.statuses.map(x => String(x).toLowerCase()) : [String(r.status || 'pending').toLowerCase()];
+        const reqs = (state.data.requests || []).filter(r => state.reqFilter === 'all' || getTags(r).includes(state.reqFilter));
         return `
             <div class="space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div class="flex flex-wrap gap-2">
-                        ${['all', 'pending', 'in progress', 'completed', 'rejected'].map(st => `
+                        ${['all', ...statusTags].map(st => `
                             <button type="button" onclick="window.DevBoxAdmin.setReqFilter('${st}')"
                                 class="px-3.5 py-1.5 rounded-xl text-xs font-bold capitalize ${state.reqFilter === st ? 'bg-indigo-600 text-white' : 'admin-card bg-white border border-slate-200'}">${st}</button>
                         `).join('')}
                     </div>
                 </div>
                 <div class="space-y-3">
-                    ${reqs.map(r => `
+                    ${reqs.map(r => {
+                        const curTags = getTags(r);
+                        return `
                         <div class="admin-card bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
                             <div class="flex flex-col md:flex-row md:items-center justify-between gap-2">
                                 <div>
                                     <h4 class="font-extrabold text-base">${escapeHtml(r.title)}</h4>
-                                    <p class="text-xs admin-muted text-slate-400">By <strong>${escapeHtml(r.author)}</strong> • ${escapeHtml(r.date)} • <strong>${r.votes || 0} votes</strong></p>
+                                    <p class="text-xs admin-muted text-slate-400">By <strong>${escapeHtml(r.author)}</strong> • ${escapeHtml(r.date)} • <strong>${r.votes || 0} votes</strong>${Number(r.bountyAmount || 0) > 0 ? ` • <span class="text-amber-600 font-bold">$${Number(r.bountyAmount).toFixed(0)} Bounty</span>` : ''}</p>
                                 </div>
                                 <div class="flex items-center gap-2">
                                     <select onchange="window.DevBoxAdmin.updateRequestStatus(${r.id}, this.value)" class="px-3 py-1.5 rounded-xl border border-slate-200 admin-input text-xs font-bold">
-                                        ${['pending', 'in progress', 'completed', 'rejected'].map(opt => `<option value="${opt}" ${(r.status || '').toLowerCase() === opt ? 'selected' : ''}>${opt}</option>`).join('')}
+                                        ${statusTags.map(opt => `<option value="${opt}" ${(r.status || '').toLowerCase() === opt ? 'selected' : ''}>${opt}</option>`).join('')}
                                     </select>
                                     <button type="button" onclick="window.DevBoxAdmin.deleteRequest(${r.id})" class="p-2 text-slate-400 hover:text-red-600"><i class="fa-solid fa-trash"></i></button>
                                 </div>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="text-[11px] font-bold admin-muted text-slate-400 mr-1">Multi-Status Tags:</span>
+                                ${statusTags.map(tg => {
+                                    const active = curTags.includes(tg);
+                                    return `<button type="button" onclick="window.DevBoxAdmin.toggleRequestStatusTag(${r.id}, '${tg}')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold capitalize border transition ${active ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-slate-50 admin-surface border-slate-200 text-slate-500 hover:border-indigo-400'}">${active ? '✓ ' : ''}${tg}</button>`;
+                                }).join('')}
                             </div>
                             <p class="text-sm admin-muted text-slate-600">${escapeHtml(r.description)}</p>
                             <div class="flex flex-col sm:flex-row gap-2">
@@ -1270,8 +1281,8 @@
                                     class="flex-1 px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">
                                 <button type="button" onclick="window.DevBoxAdmin.saveRequestNote(${r.id})" class="px-3.5 py-2 rounded-xl bg-indigo-50 text-indigo-600 text-xs font-bold hover:bg-indigo-100">Save Note &amp; Link</button>
                             </div>
-                        </div>
-                    `).join('')}
+                        </div>`;
+                    }).join('')}
                 </div>
             </div>
         `;
@@ -2843,6 +2854,8 @@
             const r = state.data.requests.find(x => x.id === id);
             if (r) {
                 r.status = status;
+                if (!Array.isArray(r.statuses) || r.statuses.length <= 1) r.statuses = [status];
+                else if (!r.statuses.includes(status)) r.statuses.push(status);
                 try {
                     await Store.updateRequestItem(r, state.data);
                     showSaveBanner('Request status updated!', true, Store.isFirebaseMode() ? 'Synced to Cloud Firestore' : 'Saved');
@@ -2853,6 +2866,28 @@
                 }
                 renderContent();
             }
+        },
+        toggleRequestStatusTag: async (id, tag) => {
+            const r = state.data.requests.find(x => x.id === id);
+            if (!r) return;
+            let tags = Array.isArray(r.statuses) && r.statuses.length ? [...r.statuses] : [r.status || 'pending'];
+            if (tags.includes(tag)) {
+                tags = tags.filter(t => t !== tag);
+                if (!tags.length) tags = ['pending'];
+            } else {
+                if (tag !== 'pending') tags = tags.filter(t => t !== 'pending');
+                tags.push(tag);
+            }
+            r.statuses = tags;
+            r.status = tags[tags.length - 1];
+            try {
+                await Store.updateRequestItem(r, state.data);
+                showSaveBanner(`Updated tags: ${tags.join(', ')}`, true, Store.isFirebaseMode() ? 'Synced to Cloud Firestore' : 'Saved');
+                toast('Status tags updated!');
+            } catch (e) {
+                toast('Failed: ' + e.message, true);
+            }
+            renderContent();
         },
         saveRequestNote: async (id) => {
             const r = state.data.requests.find(x => x.id === id);

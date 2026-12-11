@@ -32,12 +32,22 @@
             <div id="submit"></div>
 
             <!-- Filters and Sorting -->
-            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-3">
                 <h2 class="text-lg font-bold text-slate-800">Community Requests</h2>
-                <div class="flex bg-slate-100 p-1 rounded-xl" id="filter-buttons">
-                    <button data-sort="popular" class="sort-btn px-4 py-1.5 text-xs font-bold rounded-lg transition bg-white text-indigo-600 shadow-sm">Popular</button>
-                    <button data-sort="newest" class="sort-btn px-4 py-1.5 text-xs font-bold rounded-lg transition text-slate-500 hover:text-slate-800">Newest</button>
-                    <button data-sort="oldest" class="sort-btn px-4 py-1.5 text-xs font-bold rounded-lg transition text-slate-500 hover:text-slate-800">Oldest</button>
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="flex bg-slate-100 p-1 rounded-xl" id="status-filter-buttons">
+                        <button data-status="all" class="status-filter-btn px-3 py-1.5 text-xs font-bold rounded-lg transition bg-white text-indigo-600 shadow-sm">All</button>
+                        <button data-status="reviewed" class="status-filter-btn px-3 py-1.5 text-xs font-bold rounded-lg transition text-slate-500 hover:text-slate-800">Reviewed</button>
+                        <button data-status="fixed" class="status-filter-btn px-3 py-1.5 text-xs font-bold rounded-lg transition text-slate-500 hover:text-slate-800">Fixed</button>
+                        <button data-status="solved" class="status-filter-btn px-3 py-1.5 text-xs font-bold rounded-lg transition text-slate-500 hover:text-slate-800">Solved</button>
+                        <button data-status="in progress" class="status-filter-btn px-3 py-1.5 text-xs font-bold rounded-lg transition text-slate-500 hover:text-slate-800">In Progress</button>
+                        <button data-status="pending" class="status-filter-btn px-3 py-1.5 text-xs font-bold rounded-lg transition text-slate-500 hover:text-slate-800">Pending</button>
+                    </div>
+                    <div class="flex bg-slate-100 p-1 rounded-xl" id="filter-buttons">
+                        <button data-sort="popular" class="sort-btn px-4 py-1.5 text-xs font-bold rounded-lg transition bg-white text-indigo-600 shadow-sm">Popular</button>
+                        <button data-sort="newest" class="sort-btn px-4 py-1.5 text-xs font-bold rounded-lg transition text-slate-500 hover:text-slate-800">Newest</button>
+                        <button data-sort="oldest" class="sort-btn px-4 py-1.5 text-xs font-bold rounded-lg transition text-slate-500 hover:text-slate-800">Oldest</button>
+                    </div>
                 </div>
             </div>
 
@@ -69,6 +79,7 @@
 
             const params = new URLSearchParams(window.location.search);
             let currentSort = params.get('sort') || 'popular';
+            let currentStatusFilter = params.get('status') || 'all';
             let currentPage = 1;
             const perPage = 10;
 
@@ -146,6 +157,7 @@
                             uid: user.uid || '',
                             votes: 1,
                             status: 'pending',
+                            statuses: ['pending'],
                             author: user.username,
                             date: window.DevBoxStore.formatDate(new Date()),
                             title,
@@ -190,15 +202,25 @@
 
             function statusBadgeClass(status) {
                 const s = (status || '').toLowerCase();
-                if (s === 'completed') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+                if (s === 'solved' || s === 'completed') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+                if (s === 'fixed') return 'bg-teal-50 text-teal-700 border-teal-200';
+                if (s === 'reviewed') return 'bg-indigo-50 text-indigo-700 border-indigo-200';
                 if (s === 'in progress') return 'bg-blue-50 text-blue-700 border-blue-200';
                 if (s === 'rejected') return 'bg-red-50 text-red-700 border-red-200';
                 return 'bg-amber-50 text-amber-700 border-amber-200';
             }
 
+            function getRequestStatuses(r) {
+                if (Array.isArray(r.statuses) && r.statuses.length) return r.statuses;
+                return [r.status || 'pending'];
+            }
+
             function renderRequests() {
                 const voted = getVotedRequests();
-                const list = [...(data.requests || [])];
+                let list = [...(data.requests || [])];
+                if (currentStatusFilter !== 'all') {
+                    list = list.filter(r => getRequestStatuses(r).some(s => String(s).toLowerCase() === currentStatusFilter));
+                }
                 if (currentSort === 'popular') list.sort((a, b) => (b.votes || 0) - (a.votes || 0));
                 else if (currentSort === 'newest') list.sort((a, b) => new Date(b.date) - new Date(a.date));
                 else if (currentSort === 'oldest') list.sort((a, b) => new Date(a.date) - new Date(b.date));
@@ -207,8 +229,9 @@
                 if (currentPage > totalPages) currentPage = totalPages;
                 const items = list.slice((currentPage - 1) * perPage, currentPage * perPage);
 
-                document.getElementById('requests-container').innerHTML = items.map(r => {
+                document.getElementById('requests-container').innerHTML = items.length ? items.map(r => {
                     const isVoted = voted.includes(Number(r.id));
+                    const tags = getRequestStatuses(r);
                     return `
                         <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col md:flex-row gap-5 items-start relative overflow-hidden">
                             <div class="w-full md:w-24 flex-shrink-0 flex flex-row md:flex-col items-center md:border-r border-slate-100 pr-0 md:pr-4 mr-0 md:mr-2 pb-3 md:pb-0 border-b md:border-b-0">
@@ -219,9 +242,7 @@
                             </div>
                             <div class="flex-1 min-w-0">
                                 <div class="flex flex-wrap items-center gap-2 mb-2">
-                                    <span class="text-[10px] px-2.5 py-1 rounded-md font-bold uppercase tracking-wider border ${statusBadgeClass(r.status)}">
-                                        ${escapeHtml(r.status || 'pending')}
-                                    </span>
+                                    ${tags.map(tg => `<span class="text-[10px] px-2.5 py-1 rounded-md font-bold uppercase tracking-wider border ${statusBadgeClass(tg)}">${escapeHtml(tg)}</span>`).join('')}
                                     ${Number(r.bountyAmount || 0) > 0 ? `<span class="text-[10px] px-2.5 py-1 rounded-md font-extrabold uppercase bg-amber-100 text-amber-800 border border-amber-300"><i class="fa-solid fa-bolt mr-1"></i>$${Number(r.bountyAmount).toFixed(0)} Bounty${r.bountyVerified ? ' ✓' : ' (Pending)'}</span>` : ''}
                                     <span class="text-xs text-slate-400">Requested by <strong>${escapeHtml(r.author)}</strong> on ${escapeHtml(r.date)}</span>
                                 </div>
@@ -242,7 +263,7 @@
                             </div>
                         </div>
                     `;
-                }).join('');
+                }).join('') : `<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">No requests match this status filter.</div>`;
 
                 document.querySelectorAll('.vote-btn').forEach(btn => {
                     btn.addEventListener('click', async function () {
@@ -283,6 +304,28 @@
                     currentSort = this.getAttribute('data-sort');
                     currentPage = 1;
                     document.querySelectorAll('.sort-btn').forEach(x => {
+                        x.classList.remove('bg-white', 'text-indigo-600', 'shadow-sm');
+                        x.classList.add('text-slate-500');
+                    });
+                    this.classList.add('bg-white', 'text-indigo-600', 'shadow-sm');
+                    this.classList.remove('text-slate-500');
+                    renderRequests();
+                });
+            });
+
+            document.querySelectorAll('.status-filter-btn').forEach(btn => {
+                if (btn.getAttribute('data-status') === currentStatusFilter) {
+                    document.querySelectorAll('.status-filter-btn').forEach(x => {
+                        x.classList.remove('bg-white', 'text-indigo-600', 'shadow-sm');
+                        x.classList.add('text-slate-500');
+                    });
+                    btn.classList.add('bg-white', 'text-indigo-600', 'shadow-sm');
+                    btn.classList.remove('text-slate-500');
+                }
+                btn.addEventListener('click', function () {
+                    currentStatusFilter = this.getAttribute('data-status');
+                    currentPage = 1;
+                    document.querySelectorAll('.status-filter-btn').forEach(x => {
                         x.classList.remove('bg-white', 'text-indigo-600', 'shadow-sm');
                         x.classList.add('text-slate-500');
                     });

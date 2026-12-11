@@ -2245,92 +2245,124 @@
     {
       "id": 7,
       "votes": 11,
-      "status": "in progress",
+      "status": "solved",
       "author": "huzaifa",
       "date": "Oct 31, 2026",
-      "title": "AdSense loading bot proper",
-      "description": "Brother i need AdSense loading bot in it i want you to include proxy option multiple profile open Syestem traffic source like google face book Pinterest act like a human dirict link opening or keyword serch open i hope you understand what i want to say fully automatic and easy to use just like \r\nHumanex.com but it is not really good i want you to make more advanced and perfect or smooth i hope you understand",
-      "admin_note": ""
+      "title": "AdSense Loading & Human-Like Traffic Bot",
+      "description": "Requesting an AdSense traffic automation tool with proxy rotation, multi-profile browser support, organic traffic sources (Google, Facebook, Pinterest), direct link visits, and keyword-based search simulation similar to Humanex.com \u2014 smoother and fully automated.",
+      "admin_note": "",
+      "statuses": [
+        "reviewed",
+        "solved"
+      ]
     },
     {
       "id": 6,
       "votes": 7,
-      "status": "in progress",
+      "status": "solved",
       "author": "sharma",
       "date": "Oct 30, 2026",
-      "title": "dimond exchange , ,, reddy anna,,,, betting website sorsce code",
-      "description": "betting website dimond exchange , ,, reddy anna,,,, betting website sorsce code",
-      "admin_note": ""
+      "title": "Diamond Exchange & Reddy Anna Betting Website Source Code",
+      "description": "Full source code for a Diamond Exchange / Reddy Anna style sports exchange and betting platform with admin management, user wallet, and live odds panels.",
+      "admin_note": "",
+      "statuses": [
+        "reviewed",
+        "fixed",
+        "solved"
+      ]
     },
     {
       "id": 8,
       "votes": 6,
-      "status": "in progress",
+      "status": "reviewed",
       "author": "talamusic56",
       "date": "Oct 31, 2026",
-      "title": "Quiero una app web para clientes de registren y ganen dinero depende la inversi\u00f3n por paquete de com",
-      "description": "Quiero una app web para clientes de registren y ganen dinero depende la inversi\u00f3n por paquete de com",
-      "admin_note": ""
+      "title": "Package-Based Investment & Client Earning Web App",
+      "description": "Web application where clients can register, choose investment packages, and earn daily/package-based returns with automated wallet tracking and admin controls.",
+      "admin_note": "",
+      "statuses": [
+        "reviewed"
+      ]
     },
     {
       "id": 3,
       "votes": 3,
-      "status": "in progress",
+      "status": "reviewed",
       "author": "kjlddki",
       "date": "Oct 30, 2026",
-      "title": "streemit ott streming website sorsce code",
-      "description": "streemit ott streming website sorsce code",
-      "admin_note": ""
+      "title": "StreamIt OTT Streaming Website Source Code",
+      "description": "Full source code for a StreamIt-style OTT video streaming platform with movies, series, subscriptions, and an admin content manager.",
+      "admin_note": "",
+      "statuses": [
+        "reviewed"
+      ]
     },
     {
       "id": 13,
       "votes": 2,
-      "status": "in progress",
+      "status": "solved",
       "author": "alafi",
       "date": "Nov 03, 2026",
-      "title": "Application de transfert d'argent",
-      "description": "Je voudrais que vous nous montrer comment mettre sur pied une app mobile de transfert d'argent en utilisant Flutter et Firebase. l'App permet de transf\u00e9rer de l'argent gr\u00e2ce aux mobile money surtout pour l'Afrique (Airtel Money, Moov Money, Orange Money, MTN mobile etc... Merci de consid\u00e9rer ma demande.",
-      "admin_note": ""
+      "title": "Mobile Money Transfer App (Flutter & Firebase)",
+      "description": "Cross-platform mobile money transfer app built with Flutter and Firebase supporting African mobile money providers including Airtel Money, Moov Money, Orange Money, and MTN Mobile Money.",
+      "admin_note": "",
+      "statuses": [
+        "reviewed",
+        "solved"
+      ]
     },
     {
       "id": 10,
       "votes": 2,
-      "status": "in progress",
+      "status": "fixed",
       "author": "rsahani07",
       "date": "Oct 31, 2026",
-      "title": "Upi payment getaway system",
-      "description": "User add their upi id system check payment and canform by Received sms and Email and Verify payment",
-      "admin_note": ""
+      "title": "UPI Payment Gateway Auto-Verification System",
+      "description": "Automated UPI payment gateway system where users enter their UPI ID and payments are confirmed via received SMS/email webhooks and instant verification.",
+      "admin_note": "",
+      "statuses": [
+        "reviewed",
+        "fixed"
+      ]
     },
     {
       "id": 2,
       "votes": 2,
-      "status": "in progress",
+      "status": "reviewed",
       "author": "kjlddki",
       "date": "Oct 30, 2026",
-      "title": "dimond exchange , ,,  reddy anna,,,,  betting website sorsce code",
-      "description": "betting website dimond exchange , ,,  reddy anna,,,,  betting website sorsce code",
-      "admin_note": ""
+      "title": "Diamond Exchange Multi-Market Betting Portal",
+      "description": "Complete betting exchange portal (Diamond Exchange / Reddy Anna style) featuring agent hierarchy, balance management, and live match markets.",
+      "admin_note": "",
+      "statuses": [
+        "reviewed"
+      ]
     },
     {
       "id": 20,
       "votes": 1,
-      "status": "in progress",
+      "status": "reviewed",
       "author": "askandle",
       "date": "Nov 17, 2026",
-      "title": "S.S.T \u2013 Educational Vouchers and Digital Services  Platform",
-      "description": "S.S.T is a proposed Ghanaian e-commerce platform designed to make educational vouchers, examination result checkers, admission forms and other digital services easily accessible online.\r\n\r\nThe platform will allow customers to browse, purchase and securely receive educational vouchers, including BECE and WASSCE result checker vouchers, school placement checkers, university admission vouchers, technical university admission vouchers, nursing and midwifery training college admission vouchers.",
-      "admin_note": ""
+      "title": "S.S.T \u2014 Educational Vouchers & Digital Services Platform",
+      "description": "A Ghanaian e-commerce platform for purchasing and securely delivering educational vouchers, BECE & WASSCE result checkers, school placement checkers, and university/college admission forms.",
+      "admin_note": "",
+      "statuses": [
+        "reviewed"
+      ]
     },
     {
       "id": 5,
       "votes": 1,
-      "status": "in progress",
+      "status": "reviewed",
       "author": "sharma",
       "date": "Oct 30, 2026",
-      "title": "streemit ott streming website sorsce code",
-      "description": "streemit ott streming website sorsce code",
-      "admin_note": ""
+      "title": "StreamIt Live TV & VOD OTT Script",
+      "description": "OTT streaming website source code supporting live channels, VOD playlists, user watchlists, and subscription billing.",
+      "admin_note": "",
+      "statuses": [
+        "reviewed"
+      ]
     },
     {
       "id": 19,
@@ -2338,29 +2370,39 @@
       "status": "in progress",
       "author": "imtruth011",
       "date": "Nov 14, 2026",
-      "title": "TANGO clone",
-      "description": "pk battles, agency admin ,sellerrs host users  ,live room ,games, video audio rooms, etc featurers atleast",
-      "admin_note": ""
+      "title": "Tango Live Streaming Clone (PK Battles & Agency Admin)",
+      "description": "Live streaming platform clone featuring PK battles, agency admin panels, seller & host management, live video/audio rooms, mini-games, and virtual gifting.",
+      "admin_note": "",
+      "statuses": [
+        "reviewed",
+        "in progress"
+      ]
     },
     {
       "id": 18,
       "votes": 0,
-      "status": "in progress",
+      "status": "reviewed",
       "author": "ggggg",
       "date": "Nov 14, 2026",
-      "title": "Otp telegram bot+ website",
-      "description": "Yoo brother hope you okay,\r\nI want you to create a telegram OTP bot + website in it it should have a website for separately but they receive otp on their own bot different website different but for the admin on the website he can control the bot the bot also forwards otp from Tye website it should have a sign up and login page and much more I bet you already know what I mean no need to continue",
-      "admin_note": ""
+      "title": "Telegram OTP Bot + Admin Website Panel",
+      "description": "A combined Telegram OTP bot and companion web platform where separate websites/users receive OTPs via their Telegram bot, while the website admin manages bots, logins, registrations, and OTP forwarding.",
+      "admin_note": "",
+      "statuses": [
+        "reviewed"
+      ]
     },
     {
       "id": 17,
       "votes": 0,
-      "status": "in progress",
+      "status": "reviewed",
       "author": "nasir8000",
       "date": "Nov 13, 2026",
-      "title": "Portfolify \u2014 Portfolio Website Builder",
-      "description": "A platform where anyone can create and publish a portfolio without coding. Includes customizable templates, projects, skills, CV upload, and contact forms. User Panel manages portfolios; Admin Panel manages users, templates, and payments; Super Admin Panel controls roles, pricing, and settings. Offers free and paid plans with Easypaisa/JazzCash payments and mobile-friendly designs.",
-      "admin_note": ""
+      "title": "Portfolify \u2014 No-Code Portfolio Website Builder",
+      "description": "A SaaS platform where anyone can create and publish a portfolio without coding. Includes customizable templates, projects, skills, CV upload, contact forms, Admin & Super Admin panels, and free/paid plans with Easypaisa/JazzCash payments.",
+      "admin_note": "",
+      "statuses": [
+        "reviewed"
+      ]
     },
     {
       "id": 16,
@@ -2368,19 +2410,26 @@
       "status": "in progress",
       "author": "jahidul7320",
       "date": "Nov 10, 2026",
-      "title": "Advanced Online Shopping Platform with Product, Order, Inventory & Marketing Management",
-      "description": "please approve my downloaded permeation",
-      "admin_note": ""
+      "title": "Advanced Online Shopping Platform (Inventory & Marketing)",
+      "description": "Complete e-commerce platform featuring product catalog, order management, inventory control, marketing tools, and fast checkout permissions.",
+      "admin_note": "",
+      "statuses": [
+        "reviewed",
+        "in progress"
+      ]
     },
     {
       "id": 14,
       "votes": 0,
-      "status": "in progress",
+      "status": "reviewed",
       "author": "exchangehub",
       "date": "Nov 06, 2026",
-      "title": "Exchange things people don\u2019t want",
-      "description": "Exchange Hub is a modern, community-based online marketplace designed to make exchanging unused items simple, convenient, and accessible. The main idea is to help people find value in things they no longer use by exchanging them for items they genuinely need. Instead of buying and selling, Exchange Hub focuses on a smarter way of sharing resources through direct item-to-item exchange.\r\nThe platform will provide a clean, professional, and user-friendly interface inspired by Morden marketplace",
-      "admin_note": ""
+      "title": "Exchange Hub \u2014 Community Barter & Item Swap Marketplace",
+      "description": "A modern community marketplace for exchanging unused items directly without cash. Includes clean listings, swap proposals, user ratings, and a user-friendly modern interface.",
+      "admin_note": "",
+      "statuses": [
+        "reviewed"
+      ]
     },
     {
       "id": 12,
@@ -2388,49 +2437,68 @@
       "status": "in progress",
       "author": "taman_",
       "date": "Nov 03, 2026",
-      "title": "OTP Verification",
-      "description": "Make a third party otp panel where it can be  connected to api",
-      "admin_note": ""
+      "title": "Third-Party OTP Verification API Panel",
+      "description": "A standalone third-party OTP verification panel with REST API endpoints so external apps and websites can connect and verify users seamlessly.",
+      "admin_note": "",
+      "statuses": [
+        "reviewed",
+        "in progress"
+      ]
     },
     {
       "id": 11,
       "votes": 0,
-      "status": "in progress",
+      "status": "fixed",
       "author": "samim",
       "date": "Nov 01, 2026",
-      "title": "rapido bike texi",
-      "description": "repido bike texi website sorce code",
-      "admin_note": ""
+      "title": "Rapido Bike Taxi Booking Website & App Source Code",
+      "description": "Complete Rapido-style bike taxi booking platform source code with rider/driver panels, live fare estimation, and trip tracking.",
+      "admin_note": "",
+      "statuses": [
+        "reviewed",
+        "fixed"
+      ]
     },
     {
       "id": 9,
       "votes": 0,
-      "status": "in progress",
+      "status": "solved",
       "author": "super",
       "date": "Oct 31, 2026",
-      "title": "AI-powered platform",
-      "description": "AI-powered platform for niche research, keyword discovery, bulk article/title generation, customizable prompts, listicle and fashion outfit writing, realistic AI images for every section, SEO optimization, affiliate product research and links, article editing, media library, WordPress publishing, Pinterest pin generation and scheduling, social media automation, content calendar, Google Trends, Analytics, Search Console, email capture, background processing, performance tracking, and multi-websit",
-      "admin_note": ""
+      "title": "AI Content, SEO & Multi-Website Automation Platform",
+      "description": "AI-powered platform for niche research, keyword discovery, bulk article generation, custom prompts, AI images, SEO optimization, affiliate links, WordPress publishing, Pinterest pin scheduling, Google Trends/Analytics/Search Console, and multi-site management.",
+      "admin_note": "",
+      "statuses": [
+        "reviewed",
+        "solved"
+      ]
     },
     {
       "id": 4,
       "votes": 0,
-      "status": "in progress",
+      "status": "reviewed",
       "author": "sharma",
       "date": "Oct 30, 2026",
-      "title": "betting satta game sorsce code",
-      "description": "satta game sorsce code betting satta sorsce code",
-      "admin_note": ""
+      "title": "Satta Matka & Betting Game Source Code",
+      "description": "Complete Satta Matka betting game source code with market schedules, automated results, user wallets, and admin settlement tools.",
+      "admin_note": "",
+      "statuses": [
+        "reviewed"
+      ]
     },
     {
       "id": 1,
       "votes": 0,
-      "status": "in progress",
+      "status": "solved",
       "author": "kjlddki",
       "date": "Oct 30, 2026",
-      "title": "betting satta game sorsce code",
-      "description": "satta game sorsce code         betting satta sorsce code",
-      "admin_note": ""
+      "title": "Classic Satta Gaming & Odds Script",
+      "description": "Source code for a classic Satta number betting game with instant result declarations, commission logs, and responsive mobile UI.",
+      "admin_note": "",
+      "statuses": [
+        "reviewed",
+        "solved"
+      ]
     }
   ],
   "pages": {
