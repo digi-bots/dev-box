@@ -66,6 +66,8 @@ const server = http.createServer((req, res) => {
         else if (pathname.startsWith('/tasks/')) filePath = path.join(ROOT, 'task.html');
         else if (pathname.startsWith('/checkout/')) filePath = path.join(ROOT, 'checkout.html');
         else if (pathname === '/scripts') filePath = path.join(ROOT, 'scripts.html');
+        else if (pathname === '/events') filePath = path.join(ROOT, 'events.html');
+        else if (pathname === '/submit-script') filePath = path.join(ROOT, 'submit-script.html');
         else if (pathname === '/requests') filePath = path.join(ROOT, 'requests.html');
         else if (pathname === '/admin') filePath = path.join(ROOT, 'admin.html');
         else if (pathname === '/login') filePath = path.join(ROOT, 'login.html');

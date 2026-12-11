@@ -186,6 +186,10 @@
             taskSettings: data.taskSettings || {},
             dashboardConfig: data.dashboardConfig || {},
             announcement: data.announcement || {},
+            welcomeGuide: data.welcomeGuide || {},
+            eventsConfig: data.eventsConfig || {},
+            sponsors: data.sponsors || [],
+            broadcastNotifications: data.broadcastNotifications || [],
             firebaseConfig: data.firebaseConfig || {}
         };
         await fbDb.collection('config').doc('site').set(sitePayload);
@@ -237,6 +241,10 @@
             taskSettings: data.taskSettings || {},
             dashboardConfig: data.dashboardConfig || {},
             announcement: data.announcement || {},
+            welcomeGuide: data.welcomeGuide || {},
+            eventsConfig: data.eventsConfig || {},
+            sponsors: data.sponsors || [],
+            broadcastNotifications: data.broadcastNotifications || [],
             firebaseConfig: data.firebaseConfig || {}
         };
         await fbDb.collection('config').doc('site').set(sitePayload);
@@ -361,6 +369,11 @@
         } catch {}
     }
 
+    async function updateUserFields(uid, fields) {
+        if (!fbDb || !uid || !fields) return;
+        await fbDb.collection('users').doc(uid).update(fields);
+    }
+
     async function getUserReferrals(username) {
         if (!fbDb || !username) return [];
         try {
@@ -432,6 +445,7 @@
         loginWithUsernameOrEmail,
         registerAccount,
         updateUserWishlist,
+        updateUserFields,
         getUserReferrals,
         changePassword,
         logoutFirebase,

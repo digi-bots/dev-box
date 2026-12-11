@@ -4,7 +4,8 @@
 (function (window) {
     const {
         escapeHtml, getCurrentUser, logout,
-        captureReferralFromUrl, getNotifications, markNotificationSeen, markAllNotificationsSeen
+        captureReferralFromUrl, getNotifications, markNotificationSeen, markAllNotificationsSeen,
+        consumeShowWelcomeModal
     } = window.DevBoxStore;
 
     const DEFAULT_LOGO = 'assets/uploads/branding/dev-box-logo.png';
@@ -205,7 +206,7 @@
             indigo: 'bg-indigo-100 text-indigo-600'
         };
         const notifItemsHtml = notifs.length ? notifs.map(n => `
-            <a href="${escapeHtml(n.url || 'dashboard.html')}" onclick="window.DevBoxLayout.openNotifItem('${escapeHtml(n.id)}')"
+            <a href="${escapeHtml(n.url || 'dashboard.html')}" onclick="window.DevBoxLayout.openNotifItem('${escapeHtml(n.id)}', event, '${escapeHtml(n.url || '')}')"
                class="flex items-start gap-3 px-4 py-3 hover:bg-slate-50 transition border-b border-slate-50 ${n.unread ? 'bg-indigo-50/40' : ''}">
                 <div class="w-8 h-8 rounded-xl ${notifColorMap[n.color] || notifColorMap.indigo} flex items-center justify-center flex-shrink-0 mt-0.5 text-xs">
                     <i class="${escapeHtml(n.icon || 'fa-solid fa-bell')}"></i>
@@ -254,6 +255,7 @@
         let userActionsHtml = '';
         if (user) {
             const initials = (user.username || 'U').slice(0, 1).toUpperCase();
+            const isVip = !!user.vip;
             userActionsHtml = `
                 ${themeToggleBtn}
                 ${notifBellHtml}
@@ -262,19 +264,32 @@
                 </a>
                 <div class="relative" id="profile-dropdown-container">
                     <button type="button" onclick="window.DevBoxLayout.toggleProfileDropdown()" class="flex items-center gap-2 focus:outline-none">
-                        <div class="w-9 h-9 rounded-full bg-gradient-to-tr from-indigo-500 to-purple-500 text-white flex items-center justify-center font-bold shadow-md">
+                        <div class="relative w-9 h-9 rounded-full ${isVip ? 'bg-gradient-to-tr from-amber-500 to-yellow-400 ring-2 ring-amber-300' : 'bg-gradient-to-tr from-indigo-500 to-purple-500'} text-white flex items-center justify-center font-bold shadow-md">
                             ${escapeHtml(initials)}
+                            ${isVip ? '<span title="VIP Crown Member" class="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-amber-500 text-white text-[9px] flex items-center justify-center border border-white"><i class="fa-solid fa-crown"></i></span>' : ''}
                         </div>
-                        <span class="hidden md:block text-sm font-semibold text-slate-700 max-w-[110px] truncate">${escapeHtml(user.username)}</span>
+                        <span class="hidden md:flex items-center gap-1 text-sm font-semibold text-slate-700 max-w-[130px] truncate">
+                            <span class="truncate">${escapeHtml(user.username)}</span>
+                            ${isVip ? '<i class="fa-solid fa-crown text-amber-500 text-xs flex-shrink-0" title="VIP Crown"></i>' : ''}
+                        </span>
                         <i class="fa-solid fa-chevron-down text-xs text-slate-400 hidden md:block"></i>
                     </button>
-                    <div id="profile-dropdown" class="absolute right-0 mt-2 w-52 bg-white rounded-xl shadow-xl border border-slate-100 py-2 hidden z-[10000]">
+                    <div id="profile-dropdown" class="absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-xl border border-slate-100 py-2 hidden z-[10000]">
                         <div class="px-4 py-2 border-b border-slate-100 mb-1">
-                            <p class="text-xs font-bold text-slate-800 truncate">${escapeHtml(user.username)}</p>
+                            <p class="text-xs font-bold text-slate-800 truncate flex items-center gap-1.5">
+                                <span>${escapeHtml(user.username)}</span>
+                                ${isVip ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 text-[9px] font-extrabold"><i class="fa-solid fa-crown mr-0.5"></i>VIP</span>' : ''}
+                            </p>
                             <p class="text-[11px] text-slate-400 truncate">${escapeHtml(user.email || '')}</p>
                         </div>
                         <a href="dashboard.html" class="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-indigo-600">
                             <i class="fa-solid fa-gauge w-4 mr-2 text-slate-400"></i> Dashboard
+                        </a>
+                        <a href="events.html" class="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-amber-600 font-semibold">
+                            <i class="fa-solid fa-crown w-4 mr-2 text-amber-500"></i> Events &amp; VIP Crown
+                        </a>
+                        <a href="submit-script.html" class="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-indigo-600">
+                            <i class="fa-solid fa-cloud-arrow-up w-4 mr-2 text-indigo-500"></i> Post a Script
                         </a>
                         <a href="dashboard.html#wishlist" class="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-indigo-600">
                             <i class="fa-solid fa-heart w-4 mr-2 text-rose-400"></i> Saved Scripts
@@ -446,6 +461,12 @@
                     </div>
                     <div class="flex-1 overflow-y-auto p-3 space-y-1">
                         ${mobileDrawerHtml}
+                        <a href="events.html" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border-b border-amber-100">
+                            <i class="fa-solid fa-crown w-4 text-center text-amber-500"></i> Events, VIP &amp; Giveaways
+                        </a>
+                        <a href="submit-script.html" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold text-slate-800 hover:bg-slate-50 border-b border-slate-100">
+                            <i class="fa-solid fa-cloud-arrow-up w-4 text-center text-indigo-600"></i> Post Your Script
+                        </a>
                         ${user ? `
                             <a href="dashboard.html" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold text-slate-800 hover:bg-slate-50 border-b border-slate-100">
                                 <i class="fa-solid fa-gauge w-4 text-center text-indigo-600"></i> Dashboard
@@ -642,6 +663,67 @@
 
         renderAnnouncementAndMaintenance(data);
         applyPublicTheme();
+        const wg = (data && data.welcomeGuide) || {};
+        if (wg.enabled !== false && wg.showModalOnLogin !== false && consumeShowWelcomeModal && consumeShowWelcomeModal()) {
+            openWelcomeGuideModal(data);
+        }
+    }
+
+    function openWelcomeGuideModal(dataArg) {
+        const data = dataArg || lastLoadedData;
+        if (!data) return;
+        const wg = data.welcomeGuide || {};
+        const ev = data.eventsConfig || {};
+        const tgChannel = ev.telegramChannelUrl || (data.branding && data.branding.telegramUrl) || '';
+        const tgGroup = ev.telegramGroupUrl || (data.branding && data.branding.telegramGroupUrl) || '';
+        const existing = document.getElementById('devbox-welcome-modal');
+        if (existing) existing.remove();
+
+        const steps = (wg.instructions || []).map((line, i) => `
+            <li class="flex items-start gap-2.5 text-xs text-slate-600">
+                <span class="w-5 h-5 rounded-full bg-indigo-100 text-indigo-600 font-extrabold flex items-center justify-center flex-shrink-0 text-[10px]">${i + 1}</span>
+                <span class="leading-relaxed">${escapeHtml(line)}</span>
+            </li>
+        `).join('');
+
+        const modal = document.createElement('div');
+        modal.id = 'devbox-welcome-modal';
+        modal.className = 'fixed inset-0 z-[10070] flex items-center justify-center p-4';
+        modal.innerHTML = `
+            <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onclick="document.getElementById('devbox-welcome-modal').remove()"></div>
+            <div class="relative w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-slate-100 p-6 md:p-8 z-10 max-h-[90vh] overflow-y-auto">
+                <button type="button" onclick="document.getElementById('devbox-welcome-modal').remove()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center hover:bg-slate-200"><i class="fa-solid fa-xmark"></i></button>
+                <div class="flex items-center gap-3 mb-4">
+                    <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-600 to-purple-600 text-white flex items-center justify-center text-xl shadow-lg flex-shrink-0">
+                        <i class="fa-solid fa-rocket"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-xl font-extrabold text-slate-900">${escapeHtml(wg.title || 'Welcome to Dev-Box!')}</h3>
+                        <p class="text-xs text-indigo-600 font-bold">Quick-Start Instructions &amp; Community Events</p>
+                    </div>
+                </div>
+                <p class="text-sm text-slate-600 leading-relaxed mb-4">${escapeHtml(wg.welcomeMessage || '')}</p>
+                ${steps ? `<div class="bg-slate-50 rounded-2xl p-4 border border-slate-100 mb-5"><p class="text-[11px] font-extrabold uppercase text-slate-500 mb-2.5">How to Get Started</p><ul class="space-y-2">${steps}</ul></div>` : ''}
+                ${(tgChannel || tgGroup) ? `
+                    <div class="p-3.5 rounded-2xl bg-sky-50 border border-sky-100 mb-5">
+                        <p class="text-xs font-bold text-sky-900 mb-2"><i class="fa-brands fa-telegram text-sky-500 mr-1"></i> Join Official Telegram for Giveaways &amp; Updates</p>
+                        <div class="flex flex-wrap gap-2">
+                            ${tgChannel ? `<a href="${escapeHtml(tgChannel)}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-xl bg-sky-500 text-white text-xs font-bold hover:bg-sky-600 transition"><i class="fa-brands fa-telegram mr-1"></i> Join Channel</a>` : ''}
+                            ${tgGroup ? `<a href="${escapeHtml(tgGroup)}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-xl bg-white border border-sky-200 text-sky-700 text-xs font-bold hover:bg-sky-100 transition"><i class="fa-solid fa-users mr-1"></i> Join Group</a>` : ''}
+                        </div>
+                    </div>
+                ` : ''}
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <a href="${escapeHtml(wg.guideBtnUrl || 'scripts.html')}" onclick="document.getElementById('devbox-welcome-modal').remove()" class="flex-1 py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold text-sm text-center shadow-md">
+                        ${escapeHtml(wg.guideBtnText || 'Explore Scripts')}
+                    </a>
+                    <a href="events.html" onclick="document.getElementById('devbox-welcome-modal').remove()" class="flex-1 py-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 font-bold text-sm text-center hover:bg-amber-100">
+                        <i class="fa-solid fa-crown mr-1 text-amber-500"></i> Events &amp; VIP
+                    </a>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(modal);
     }
 
     function renderAnnouncementAndMaintenance(data) {
@@ -731,8 +813,14 @@
         if (nd) nd.classList.toggle('hidden');
     }
 
-    function openNotifItem(id) {
+    function openNotifItem(id, event, url) {
         if (markNotificationSeen && id) markNotificationSeen(id);
+        if (url === '#open-welcome-guide') {
+            if (event && event.preventDefault) event.preventDefault();
+            const nd = document.getElementById('notif-dropdown');
+            if (nd) nd.classList.add('hidden');
+            openWelcomeGuideModal(lastLoadedData);
+        }
     }
 
     function markAllNotifsRead() {
@@ -818,6 +906,7 @@
         openNotifItem,
         markAllNotifsRead,
         dismissAnnouncementPopup,
+        openWelcomeGuideModal,
         triggerPwaInstall
     };
 })(window);

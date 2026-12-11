@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Post Your Script — Dev-Box</title>
+    <meta name="theme-color" content="#6366f1">
+    <link rel="icon" href="assets/uploads/branding/dev-box-favicon.png">
+    <link rel="apple-touch-icon" href="assets/uploads/branding/dev-box-favicon.png">
+    <link rel="manifest" href="manifest.json">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body class="min-h-full bg-slate-50 text-slate-800 font-sans flex flex-col">
+
+    <header id="site-header"></header>
+
+    <main id="submit-main" class="flex-1 w-full max-w-4xl mx-auto px-4 md:px-6 pt-6 md:pt-10 pb-28 md:pb-12 relative z-0"></main>
+
+    <div id="site-footer"></div>
+
+    <script src="assets/js/firebase-bridge.js"></script>
+    <script src="assets/js/store.js"></script>
+    <script src="assets/js/layout.js"></script>
+    <script>
+        (async function () {
+            await window.DevBoxStore.checkHybridServer();
+            const data = await window.DevBoxStore.loadData();
+            const { escapeHtml, getCurrentUser, getUserOrders, submitOrderRequest } = window.DevBoxStore;
+
+            window.DevBoxLayout.renderHeader(data);
+            window.DevBoxLayout.renderFooter(data);
+            window.DevBoxLayout.syncSeoMeta(data, `Post Your Script — ${data.branding.siteName}`);
+
+            const ev = data.eventsConfig || {};
+            const user = getCurrentUser();
+            const main = document.getElementById('submit-main');
+
+            if (ev.userSubmissionEnabled === false) {
+                main.innerHTML = `<div class="bg-white rounded-3xl border border-slate-200 p-10 text-center"><h1 class="text-xl font-extrabold mb-2">Script Submissions Paused</h1><p class="text-sm text-slate-500">Admin has temporarily paused community script posts.</p></div>`;
+                return;
+            }
+
+            if (!user) {
+                main.innerHTML = `
+                    <div class="bg-white rounded-3xl border border-slate-200 p-8 md:p-10 text-center shadow-sm">
+                        <div class="w-16 h-16 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center text-2xl mx-auto mb-4"><i class="fa-solid fa-cloud-arrow-up"></i></div>
+                        <h1 class="text-2xl font-extrabold text-slate-900 mb-2">Post Your Script on ${escapeHtml(data.branding.siteName || 'Dev-Box')}</h1>
+                        <p class="text-sm text-slate-500 max-w-md mx-auto mb-6">Log in or sign up to publish your PHP scripts, templates, or tools. Once approved by Admin, your post goes live across the marketplace and you receive notifications on every update.</p>
+                        <a href="login.html?redirect=${encodeURIComponent('submit-script.html')}" class="inline-block px-7 py-3 rounded-xl bg-indigo-600 text-white font-bold text-sm shadow">Log In to Post Script</a>
+                    </div>
+                `;
+                return;
+            }
+
+            const cats = (data.categories || []).filter(c => c.visible !== false);
+            const mySubmissions = getUserOrders(data, user.username).filter(o => o.type === 'Script Submission');
+
+            function renderMySubmissions() {
+                const list = getUserOrders(data, user.username).filter(o => o.type === 'Script Submission');
+                if (!list.length) return `<p class="text-xs text-slate-400">You have not submitted any scripts yet.</p>`;
+                return `
+                    <div class="space-y-3">
+                        ${list.map(o => {
+                            const st = (o.status || 'pending').toLowerCase();
+                            const badge = st === 'approved'
+                                ? '<span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-700 text-[11px] font-bold uppercase">Approved &amp; Live</span>'
+                                : (st === 'rejected'
+                                    ? '<span class="px-2.5 py-1 rounded-lg bg-red-100 text-red-700 text-[11px] font-bold uppercase">Rejected</span>'
+                                    : '<span class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-700 text-[11px] font-bold uppercase">Pending Admin Review</span>');
+                            return `
+                                <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                    <div>
+                                        <p class="font-bold text-sm text-slate-800">${escapeHtml(o.scriptTitle)}</p>
+                                        <p class="text-xs text-slate-500">Submitted on ${escapeHtml(o.date || '')}</p>
+                                        ${o.deliveryNote ? `<p class="text-xs text-indigo-700 font-medium mt-1">${escapeHtml(o.deliveryNote)}</p>` : ''}
+                                    </div>
+                                    <div class="flex items-center gap-2">
+                                        ${badge}
+                                        ${st === 'approved' && o.deliveryUrl ? `<a href="${escapeHtml(o.deliveryUrl)}" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-bold">View Live</a>` : ''}
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                `;
+            }
+
+            main.innerHTML = `
+                <div class="mb-6">
+                    <h1 class="text-2xl md:text-3xl font-extrabold text-slate-900 flex items-center gap-2">
+                        <i class="fa-solid fa-cloud-arrow-up text-indigo-600"></i> Post Your Script / Product
+                    </h1>
+                    <p class="text-sm text-slate-500 mt-1">Submit your script just like an admin post. After Admin approval, it goes live in the marketplace and you get notified instantly.</p>
+                </div>
+
+                <form id="user-script-form" class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 md:p-8 space-y-4 text-sm mb-8">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="md:col-span-2">
+                            <label class="block text-xs font-bold uppercase mb-1">Script / Product Title *</label>
+                            <input type="text" id="us-title" required placeholder="e.g. Modern POS & Inventory PHP Script" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase mb-1">Category *</label>
+                            <select id="us-cat" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 outline-none">
+                                ${cats.map(c => `<option value="${escapeHtml(c.slug)}" data-name="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`).join('')}
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase mb-1">Min Donation ($ USD)</label>
+                            <input type="number" step="0.5" min="1" id="us-price" value="5" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 outline-none">
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-xs font-bold uppercase mb-1">Thumbnail Image URL or Upload</label>
+                            <div class="flex gap-2">
+                                <input type="text" id="us-thumb" placeholder="https://.../thumbnail.jpg" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 outline-none">
+                                <label class="px-4 py-2.5 rounded-xl bg-slate-100 text-xs font-bold cursor-pointer flex items-center">
+                                    Upload <input type="file" accept="image/*" id="us-thumb-file" class="hidden">
+                                </label>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase mb-1">Demo URL (Optional)</label>
+                            <input type="url" id="us-demo" placeholder="https://youtu.be/..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase mb-1">Download URL (Drive / GitHub / ZIP)</label>
+                            <input type="text" id="us-dl" placeholder="https://drive.google.com/..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase mb-1">ZIP Password</label>
+                            <input type="text" id="us-pass" value="dev-box-open-source" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 outline-none">
+                        </div>
+                        <div class="flex items-end pb-2">
+                            <label class="flex items-center gap-2 font-semibold text-xs cursor-pointer">
+                                <input type="checkbox" id="us-free" checked class="w-4 h-4 accent-emerald-600"> Allow Free Unlock via Tasks
+                            </label>
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-xs font-bold uppercase mb-1">Description *</label>
+                            <textarea id="us-desc" rows="4" required placeholder="Explain what your script does, tech stack, and setup steps..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 outline-none"></textarea>
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-xs font-bold uppercase mb-1">Key Features (one per line)</label>
+                            <textarea id="us-feat" rows="3" placeholder="Responsive Design&#10;Admin Dashboard&#10;Easy Installation" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 outline-none"></textarea>
+                        </div>
+                    </div>
+                    <button type="submit" class="px-6 py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold text-sm shadow-lg hover:opacity-95 transition">
+                        <i class="fa-solid fa-paper-plane mr-1.5"></i> Submit Script for Admin Review
+                    </button>
+                </form>
+
+                <section class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm">
+                    <h2 class="text-lg font-extrabold text-slate-900 mb-4">Your Submitted Scripts (${mySubmissions.length})</h2>
+                    <div id="my-sub-list">${renderMySubmissions()}</div>
+                </section>
+            `;
+
+            document.getElementById('us-thumb-file').onchange = async function () {
+                const file = this.files && this.files[0];
+                if (!file) return;
+                let dataUrl = '';
+                if (window.DevBoxFirebase && window.DevBoxFirebase.compressImageFile) {
+                    dataUrl = await window.DevBoxFirebase.compressImageFile(file, 720, 0.7);
+                } else {
+                    const r = new FileReader();
+                    dataUrl = await new Promise(res => { r.onload = ev => res(ev.target.result); r.readAsDataURL(file); });
+                }
+                document.getElementById('us-thumb').value = dataUrl;
+                window.showToast('Thumbnail attached!');
+            };
+
+            document.getElementById('user-script-form').onsubmit = async (e) => {
+                e.preventDefault();
+                const title = document.getElementById('us-title').value.trim();
+                const catSel = document.getElementById('us-cat');
+                const catSlug = catSel.value;
+                const catName = catSel.options[catSel.selectedIndex]?.dataset.name || catSlug;
+                const price = Number(document.getElementById('us-price').value || 1);
+                const thumb = document.getElementById('us-thumb').value.trim() || 'assets/uploads/branding/dev-box-favicon.png';
+                const demo = document.getElementById('us-demo').value.trim();
+                const dl = document.getElementById('us-dl').value.trim();
+                const zipPass = document.getElementById('us-pass').value.trim() || 'dev-box-open-source';
+                const freeViaTasks = document.getElementById('us-free').checked;
+                const desc = document.getElementById('us-desc').value.trim();
+                const feat = document.getElementById('us-feat').value.split('\n').map(x => x.trim()).filter(Boolean);
+
+                const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + Date.now().toString().slice(-4);
+                const scriptPayload = {
+                    id: Date.now(),
+                    slug,
+                    title,
+                    category: catSlug,
+                    category_name: catName,
+                    thumbnail: thumb,
+                    min_donation: price,
+                    free_via_tasks: freeViaTasks,
+                    license_api: false,
+                    demo_url: demo,
+                    download_url: dl || '#',
+                    zip_password: zipPass,
+                    description: desc,
+                    features: feat.length ? feat : ['Clean Source Code', 'Ready to Deploy'],
+                    featured: false,
+                    status: 'published',
+                    downloads: 0,
+                    submittedBy: user.username
+                };
+
+                await submitOrderRequest({
+                    slug,
+                    scriptTitle: title,
+                    type: 'Script Submission',
+                    method: 'Community Post',
+                    amount: 0,
+                    autoApprove: false,
+                    extra: { scriptPayload }
+                }, data);
+
+                window.showToast('Script submitted for Admin approval!');
+                e.target.reset();
+                document.getElementById('my-sub-list').innerHTML = renderMySubmissions();
+            };
+        })();
+    </script>
+</body>
+</html>

@@ -162,9 +162,95 @@
                 `;
             }).join('');
 
+            const ev = data.eventsConfig || {};
+            const lucky = ev.luckyDraw || {};
+            const vip = ev.vip || {};
+            const tgShop = ev.tgShop || {};
+            const tgChannel = ev.telegramChannelUrl || (data.branding && data.branding.telegramUrl) || '';
+            const tgGroup = ev.telegramGroupUrl || (data.branding && data.branding.telegramGroupUrl) || '';
+            const sponsors = (data.sponsors || []).filter(s => s.enabled !== false);
+
+            const eventsStripHtml = `
+                <section class="px-4 md:px-0 pt-5 md:pt-7">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        ${lucky.enabled !== false ? `
+                            <a href="events.html#lucky-draw" class="group rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 p-4 text-white shadow-md hover:shadow-lg transition flex items-center gap-3.5">
+                                <div class="w-11 h-11 rounded-xl bg-white/20 flex items-center justify-center text-xl flex-shrink-0"><i class="fa-solid fa-trophy"></i></div>
+                                <div class="min-w-0 flex-1">
+                                    <p class="text-[10px] font-extrabold uppercase tracking-wider text-amber-100">Weekly Event</p>
+                                    <p class="text-sm font-extrabold truncate">${escapeHtml(lucky.prizeText || '$50–$100 Lucky Draw')}</p>
+                                    <p class="text-[11px] text-amber-100 truncate">Donate to enter • ${escapeHtml(lucky.scheduleText || 'Every week')}</p>
+                                </div>
+                                <i class="fa-solid fa-chevron-right text-xs opacity-80 group-hover:translate-x-1 transition"></i>
+                            </a>
+                        ` : ''}
+                        ${vip.enabled !== false ? `
+                            <a href="events.html#vip-access" class="group rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 p-4 text-white shadow-md hover:shadow-lg transition flex items-center gap-3.5">
+                                <div class="w-11 h-11 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center text-xl flex-shrink-0"><i class="fa-solid fa-crown"></i></div>
+                                <div class="min-w-0 flex-1">
+                                    <p class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-200">VIP Crown • $${Number(vip.price || 29.99).toFixed(2)}</p>
+                                    <p class="text-sm font-extrabold truncate">1-Click Lifetime Access</p>
+                                    <p class="text-[11px] text-indigo-100 truncate">All scripts unlocked + immediate support</p>
+                                </div>
+                                <i class="fa-solid fa-chevron-right text-xs opacity-80 group-hover:translate-x-1 transition"></i>
+                            </a>
+                        ` : ''}
+                        ${tgShop.enabled !== false ? `
+                            <a href="events.html#tg-seller" class="group rounded-2xl bg-gradient-to-r from-sky-500 to-cyan-600 p-4 text-white shadow-md hover:shadow-lg transition flex items-center gap-3.5">
+                                <div class="w-11 h-11 rounded-xl bg-white/20 flex items-center justify-center text-xl flex-shrink-0"><i class="fa-brands fa-telegram"></i></div>
+                                <div class="min-w-0 flex-1">
+                                    <p class="text-[10px] font-extrabold uppercase tracking-wider text-sky-100">Earn Commission</p>
+                                    <p class="text-sm font-extrabold truncate">TG Shop Seller (${escapeHtml(tgShop.botHandle || '@adboxshopbot')})</p>
+                                    <p class="text-[11px] text-sky-100 truncate">${escapeHtml(tgShop.commissionText || 'Share scripts & earn')}</p>
+                                </div>
+                                <i class="fa-solid fa-chevron-right text-xs opacity-80 group-hover:translate-x-1 transition"></i>
+                            </a>
+                        ` : ''}
+                    </div>
+                    ${(tgChannel || tgGroup) ? `
+                        <div class="mt-3 px-4 py-2.5 rounded-2xl bg-sky-50 border border-sky-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <span class="font-bold text-sky-900 flex items-center gap-2"><i class="fa-brands fa-telegram text-sky-500 text-base"></i> Join our Telegram Channel &amp; Group for all giveaways, events &amp; updates!</span>
+                            <div class="flex flex-wrap gap-2">
+                                ${tgChannel ? `<a href="${escapeHtml(tgChannel)}" target="_blank" rel="noopener" class="px-3 py-1 rounded-lg bg-sky-500 text-white font-bold hover:bg-sky-600 transition">Join Channel</a>` : ''}
+                                ${tgGroup ? `<a href="${escapeHtml(tgGroup)}" target="_blank" rel="noopener" class="px-3 py-1 rounded-lg bg-white border border-sky-200 text-sky-700 font-bold hover:bg-sky-100 transition">Join Group</a>` : ''}
+                                <a href="submit-script.html" class="px-3 py-1 rounded-lg bg-indigo-600 text-white font-bold hover:bg-indigo-700 transition"><i class="fa-solid fa-cloud-arrow-up mr-1"></i> Post Script</a>
+                            </div>
+                        </div>
+                    ` : ''}
+                </section>
+            `;
+
+            const sponsorsHomeHtml = sponsors.length ? `
+                <section class="mt-12 px-4 md:px-0">
+                    <div class="flex flex-wrap items-end justify-between gap-3 mb-5">
+                        <div>
+                            <h2 class="text-xl md:text-2xl font-extrabold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-star text-amber-500"></i> Sponsors &amp; Useful Sites</h2>
+                            <p class="text-xs text-slate-500 mt-1">Featured tools, apps &amp; partner platforms.</p>
+                        </div>
+                        <a href="events.html#sponsors" class="text-xs font-bold text-indigo-600 hover:underline"><i class="fa-solid fa-bullhorn mr-1"></i> Sponsor Your Site / App</a>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        ${sponsors.map(sp => `
+                            <a href="${escapeHtml(sp.url || '#')}" target="_blank" rel="noopener" class="group bg-white rounded-2xl border border-slate-200 p-4 hover:border-indigo-400 hover:shadow-md transition flex items-start gap-3.5">
+                                <img src="${escapeHtml(sp.logoUrl || 'assets/uploads/branding/dev-box-favicon.png')}" alt="${escapeHtml(sp.name)}" class="w-12 h-12 rounded-xl object-contain bg-slate-50 border border-slate-100 p-1.5 flex-shrink-0">
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex items-center gap-2">
+                                        <h3 class="font-bold text-sm text-slate-800 truncate group-hover:text-indigo-600">${escapeHtml(sp.name)}</h3>
+                                        ${sp.badge ? `<span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-bold flex-shrink-0">${escapeHtml(sp.badge)}</span>` : ''}
+                                    </div>
+                                    <p class="text-xs text-slate-500 line-clamp-2 mt-1">${escapeHtml(sp.role || '')}</p>
+                                </div>
+                            </a>
+                        `).join('')}
+                    </div>
+                </section>
+            ` : '';
+
             document.getElementById('home-main').innerHTML = `
+                ${eventsStripHtml}
+
                 <!-- Hero Section -->
-                <section class="px-4 md:px-0 pt-6 md:pt-10 mb-12">
+                <section class="px-4 md:px-0 pt-5 md:pt-8 mb-12">
                     <div class="relative bg-slate-900 rounded-[2rem] overflow-hidden shadow-2xl">
                         <div class="absolute inset-0 bg-gradient-to-br from-indigo-600/30 via-slate-900 to-purple-600/30 pointer-events-none"></div>
                         <div class="absolute inset-0 opacity-10 pointer-events-none" style="background-image: radial-gradient(rgba(255,255,255,0.22) 1px, transparent 1px); background-size: 24px 24px;"></div>
@@ -238,6 +324,8 @@
                 ` : ''}
 
                 ${recentHtml}
+
+                ${sponsorsHomeHtml}
 
                 ${hero.showHowItWorks !== false ? `
                 <!-- How it works -->

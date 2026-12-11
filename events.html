@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Events, VIP Crown &amp; Sponsors — Dev-Box</title>
+    <meta name="theme-color" content="#6366f1">
+    <link rel="icon" href="assets/uploads/branding/dev-box-favicon.png">
+    <link rel="apple-touch-icon" href="assets/uploads/branding/dev-box-favicon.png">
+    <link rel="manifest" href="manifest.json">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body class="min-h-full bg-slate-50 text-slate-800 font-sans flex flex-col">
+
+    <header id="site-header"></header>
+
+    <main id="events-main" class="flex-1 w-full max-w-6xl mx-auto px-4 md:px-6 pt-6 md:pt-10 pb-28 md:pb-12 relative z-0"></main>
+
+    <div id="site-footer"></div>
+
+    <script src="assets/js/firebase-bridge.js"></script>
+    <script src="assets/js/store.js"></script>
+    <script src="assets/js/layout.js"></script>
+    <script>
+        (async function () {
+            await window.DevBoxStore.checkHybridServer();
+            const data = await window.DevBoxStore.loadData();
+            const { escapeHtml, getCurrentUser, getUserOrders, submitOrderRequest, isFirebaseMode } = window.DevBoxStore;
+
+            window.DevBoxLayout.renderHeader(data);
+            window.DevBoxLayout.renderFooter(data);
+            window.DevBoxLayout.syncSeoMeta(data, `Events, VIP Crown & Sponsors — ${data.branding.siteName}`);
+
+            const ev = data.eventsConfig || {};
+            const lucky = ev.luckyDraw || {};
+            const vip = ev.vip || {};
+            const tgShop = ev.tgShop || {};
+            const sponsors = (data.sponsors || []).filter(s => s.enabled !== false);
+            const gateways = (data.paymentMethods || []).filter(g => g.enabled !== false);
+            const tgChannel = ev.telegramChannelUrl || (data.branding && data.branding.telegramUrl) || '';
+            const tgGroup = ev.telegramGroupUrl || (data.branding && data.branding.telegramGroupUrl) || '';
+
+            const user = getCurrentUser();
+            const orders = user ? getUserOrders(data, user.username) : [];
+            const hasDonated = orders.some(o => (o.status === 'approved' || !o.status) && Number(o.amount || 0) > 0);
+            const pendingVip = orders.find(o => o.type === 'VIP Access' && o.status === 'pending');
+            const pendingSeller = orders.find(o => o.type === 'TG Seller App' && o.status === 'pending');
+
+            let selectedVipMethod = gateways[0] ? gateways[0].name : 'Binance Pay';
+            let selectedSpMethod = gateways[0] ? gateways[0].name : 'Binance Pay';
+            let spLogoData = '';
+
+            function renderGatewayPicker(prefix, selectedName) {
+                return gateways.map(g => {
+                    const checked = g.name === selectedName;
+                    return `
+                        <label class="flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition ${checked ? 'border-indigo-500 bg-indigo-50/50' : 'border-slate-200 hover:border-indigo-300'}">
+                            <input type="radio" name="${prefix}-gw" value="${escapeHtml(g.name)}" ${checked ? 'checked' : ''} onchange="window.updateGwChoice('${prefix}', '${escapeHtml(g.name)}')" class="accent-indigo-600">
+                            ${g.logoUrl
+                                ? `<img src="${escapeHtml(g.logoUrl)}" alt="${escapeHtml(g.name)}" class="w-7 h-7 rounded object-contain flex-shrink-0">`
+                                : `<i class="${escapeHtml(g.icon || 'fa-solid fa-wallet')} text-indigo-600 w-6 text-center"></i>`}
+                            <div class="min-w-0 flex-1">
+                                <p class="text-xs font-bold text-slate-800">${escapeHtml(g.name)}</p>
+                                <p class="text-[11px] text-slate-500 truncate">${escapeHtml(g.details || '')}</p>
+                            </div>
+                        </label>
+                    `;
+                }).join('');
+            }
+
+            const tgBannerHtml = (tgChannel || tgGroup) ? `
+                <div class="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                    ${tgChannel ? `<a href="${escapeHtml(tgChannel)}" target="_blank" rel="noopener" class="px-4 py-2 rounded-full bg-sky-500 text-white text-xs font-bold shadow hover:bg-sky-600 transition"><i class="fa-brands fa-telegram mr-1.5"></i> Join Telegram Channel</a>` : ''}
+                    ${tgGroup ? `<a href="${escapeHtml(tgGroup)}" target="_blank" rel="noopener" class="px-4 py-2 rounded-full bg-white/15 border border-white/25 text-white text-xs font-bold hover:bg-white/25 transition"><i class="fa-solid fa-users mr-1.5"></i> Join Community Group</a>` : ''}
+                </div>
+            ` : '';
+
+            document.getElementById('events-main').innerHTML = `
+                <!-- Events Header -->
+                <section class="bg-gradient-to-br from-slate-900 via-indigo-950 to-purple-950 rounded-3xl p-6 md:p-10 text-white text-center shadow-xl mb-8 relative overflow-hidden">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/30 text-amber-300 text-xs font-extrabold uppercase mb-3">
+                        <i class="fa-solid fa-sparkles"></i> Events, VIP Crown &amp; Earn
+                    </span>
+                    <h1 class="text-3xl md:text-4xl font-extrabold mb-2">Giveaways, VIP Access &amp; Partner Program</h1>
+                    <p class="text-sm md:text-base text-slate-300 max-w-2xl mx-auto">Join our official Telegram Channel &amp; Group to participate in all giveaways, VIP drops, and seller income opportunities.</p>
+                    ${tgBannerHtml}
+                </section>
+
+                <!-- 1. Weekly Lucky Draw Event -->
+                ${lucky.enabled !== false ? `
+                <section id="lucky-draw" class="bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 p-[2px] rounded-3xl shadow-md mb-8">
+                    <div class="bg-white rounded-[22px] p-6 md:p-8 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+                        <div class="space-y-2 flex-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-extrabold uppercase"><i class="fa-solid fa-trophy mr-1"></i> ${escapeHtml(lucky.prizeText || '$50 – $100 Weekly Giveaway')}</span>
+                                <span class="text-xs font-bold text-slate-500"><i class="fa-regular fa-clock mr-1"></i> ${escapeHtml(lucky.scheduleText || 'Every Week')}</span>
+                                ${hasDonated ? `<span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-xs font-extrabold"><i class="fa-solid fa-check-circle mr-1"></i> You Are Entered!</span>` : ''}
+                            </div>
+                            <h2 class="text-2xl font-extrabold text-slate-900">${escapeHtml(lucky.title || 'Weekly Donor Lucky Draw')}</h2>
+                            <p class="text-sm text-slate-600 leading-relaxed">${escapeHtml(lucky.description || '')}</p>
+                            ${lucky.lastWinner ? `<p class="text-xs font-bold text-emerald-700 bg-emerald-50 inline-block px-3 py-1 rounded-lg border border-emerald-200"><i class="fa-solid fa-award mr-1"></i> Recent Winner: ${escapeHtml(lucky.lastWinner)}</p>` : ''}
+                        </div>
+                        <div class="flex flex-col sm:flex-row lg:flex-col gap-2 w-full lg:w-56 flex-shrink-0">
+                            <a href="scripts.html" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold text-xs text-center shadow hover:opacity-95 transition">
+                                <i class="fa-solid fa-heart mr-1.5"></i> Donate on a Script
+                            </a>
+                            ${tgChannel ? `<a href="${escapeHtml(tgChannel)}" target="_blank" rel="noopener" class="w-full py-2.5 px-4 rounded-xl bg-sky-50 border border-sky-200 text-sky-700 font-bold text-xs text-center hover:bg-sky-100 transition"><i class="fa-brands fa-telegram mr-1"></i> Join TG Draw Channel</a>` : ''}
+                        </div>
+                    </div>
+                </section>
+                ` : ''}
+
+                <!-- 2. VIP Crown Lifetime Access -->
+                ${vip.enabled !== false ? `
+                <section id="vip-access" class="bg-white rounded-3xl border-2 border-amber-300 shadow-lg p-6 md:p-8 mb-8">
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+                        <div>
+                            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-extrabold uppercase mb-3">
+                                <i class="fa-solid fa-crown text-amber-500"></i> ${escapeHtml(vip.badgeLabel || 'VIP CROWN')}
+                            </div>
+                            <h2 class="text-2xl md:text-3xl font-extrabold text-slate-900 mb-2">${escapeHtml(vip.title || 'VIP Crown Lifetime Access')}</h2>
+                            <p class="text-sm text-slate-600 leading-relaxed mb-5">${escapeHtml(vip.description || '')}</p>
+                            <div class="flex items-baseline gap-2 mb-5">
+                                <span class="text-4xl font-extrabold text-slate-900">$${Number(vip.price || 29.99).toFixed(2)}</span>
+                                <span class="text-xs font-bold uppercase text-amber-600 bg-amber-50 px-2.5 py-1 rounded-full">One-Time • Lifetime</span>
+                            </div>
+                            <ul class="space-y-2.5 mb-5">
+                                ${(vip.perks || []).map(p => `<li class="flex items-center gap-2.5 text-sm font-medium text-slate-700"><i class="fa-solid fa-crown text-amber-500 text-xs"></i> ${escapeHtml(p)}</li>`).join('')}
+                            </ul>
+                        </div>
+
+                        <div class="bg-slate-50 rounded-2xl border border-slate-200 p-5">
+                            ${user && user.vip ? `
+                                <div class="text-center py-6">
+                                    <div class="w-16 h-16 rounded-full bg-gradient-to-br from-amber-400 to-orange-500 text-white flex items-center justify-center text-3xl mx-auto mb-3 shadow-lg">
+                                        <i class="fa-solid fa-crown"></i>
+                                    </div>
+                                    <h3 class="text-lg font-extrabold text-slate-900">VIP Crown Active!</h3>
+                                    <p class="text-xs text-slate-500 mt-1 mb-4">You have 1-click lifetime access on every script and immediate priority admin support.</p>
+                                    <div class="flex flex-wrap justify-center gap-2">
+                                        <a href="scripts.html" class="px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">Browse All Scripts</a>
+                                        <a href="chat.html" class="px-4 py-2.5 rounded-xl bg-amber-500 text-white text-xs font-bold"><i class="fa-solid fa-headset mr-1"></i> Priority VIP Chat</a>
+                                    </div>
+                                </div>
+                            ` : pendingVip ? `
+                                <div class="text-center py-6">
+                                    <div class="w-14 h-14 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center text-2xl mx-auto mb-3"><i class="fa-solid fa-hourglass-half"></i></div>
+                                    <h3 class="font-extrabold text-slate-800">VIP Request Pending Review</h3>
+                                    <p class="text-xs text-slate-500 mt-1 mb-4">TX ID: <code>${escapeHtml(pendingVip.transactionId || 'Submitted')}</code>. Admin will activate your VIP Crown shortly.</p>
+                                    <a href="orders.html" class="inline-block px-4 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold">Check Status</a>
+                                </div>
+                            ` : `
+                                <h3 class="font-extrabold text-base text-slate-800 mb-3">Unlock VIP Crown Now</h3>
+                                ${!user ? `
+                                    <p class="text-xs text-slate-500 mb-4">Please log in or create a free account first to activate VIP Crown on your profile.</p>
+                                    <a href="login.html?redirect=${encodeURIComponent('events.html#vip-access')}" class="block w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white text-center font-bold text-sm shadow">Log In to Get VIP Crown</a>
+                                ` : `
+                                    <form id="vip-request-form" class="space-y-3 text-sm">
+                                        <div class="space-y-2 max-h-48 overflow-y-auto pr-1">${renderGatewayPicker('vip', selectedVipMethod)}</div>
+                                        <div id="vip-gw-details" class="p-3 rounded-xl bg-white border border-slate-200 text-xs text-slate-600"></div>
+                                        <div>
+                                            <label class="block text-xs font-bold uppercase mb-1">Transaction / Reference ID *</label>
+                                            <input type="text" id="vip-tx" required placeholder="Paste payment TX ID" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white outline-none text-xs">
+                                        </div>
+                                        <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold text-sm shadow-lg hover:opacity-95 transition">
+                                            <i class="fa-solid fa-crown mr-1.5"></i> Pay $${Number(vip.price || 29.99).toFixed(2)} &amp; Request VIP Crown
+                                        </button>
+                                    </form>
+                                `}
+                            `}
+                        </div>
+                    </div>
+                </section>
+                ` : ''}
+
+                <!-- 3. Telegram Shop Seller Program -->
+                ${tgShop.enabled !== false ? `
+                <section id="tg-seller" class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 md:p-8 mb-8">
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+                        <div>
+                            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-100 text-sky-700 text-xs font-extrabold uppercase mb-3">
+                                <i class="fa-brands fa-telegram"></i> ${escapeHtml(tgShop.commissionText || 'Earn Seller Commission')}
+                            </div>
+                            <h2 class="text-2xl font-extrabold text-slate-900 mb-2">${escapeHtml(tgShop.title || 'Telegram Shop Seller Program')}</h2>
+                            <p class="text-sm text-slate-600 leading-relaxed mb-4">${escapeHtml(tgShop.description || '')}</p>
+                            <div class="flex flex-wrap gap-2 mb-4">
+                                <a href="${escapeHtml(tgShop.botUrl || 'https://t.me/adboxshopbot')}" target="_blank" rel="noopener" class="px-4 py-2.5 rounded-xl bg-sky-500 text-white text-xs font-bold hover:bg-sky-600 transition shadow">
+                                    <i class="fa-solid fa-robot mr-1.5"></i> Open Shop Bot (${escapeHtml(tgShop.botHandle || '@adboxshopbot')})
+                                </a>
+                                ${tgChannel ? `<a href="${escapeHtml(tgChannel)}" target="_blank" rel="noopener" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200 transition">Join Channel</a>` : ''}
+                                ${tgGroup ? `<a href="${escapeHtml(tgGroup)}" target="_blank" rel="noopener" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200 transition">Join Group</a>` : ''}
+                            </div>
+                        </div>
+
+                        <div class="bg-slate-50 rounded-2xl border border-slate-200 p-5">
+                            ${user && user.tgSeller ? `
+                                <div class="text-center py-5">
+                                    <div class="w-14 h-14 rounded-full bg-sky-100 text-sky-600 flex items-center justify-center text-2xl mx-auto mb-3"><i class="fa-brands fa-telegram"></i></div>
+                                    <h3 class="font-extrabold text-slate-800">Approved Telegram Shop Seller!</h3>
+                                    <p class="text-xs text-slate-500 mt-1 mb-4">Handle: <strong>${escapeHtml(user.tgUsername || '')}</strong>. Open the Telegram shop bot to list &amp; share products.</p>
+                                    <a href="${escapeHtml(tgShop.botUrl || 'https://t.me/adboxshopbot')}" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-xl bg-sky-500 text-white text-xs font-bold">Launch ${escapeHtml(tgShop.botHandle || '@adboxshopbot')}</a>
+                                </div>
+                            ` : pendingSeller ? `
+                                <div class="text-center py-5">
+                                    <div class="w-14 h-14 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center text-2xl mx-auto mb-3"><i class="fa-solid fa-hourglass-half"></i></div>
+                                    <h3 class="font-extrabold text-slate-800">Seller Application Pending</h3>
+                                    <p class="text-xs text-slate-500 mt-1">Admin is reviewing your Telegram Seller application.</p>
+                                </div>
+                            ` : !user ? `
+                                <h3 class="font-extrabold text-base text-slate-800 mb-2">Apply as Telegram Shop Seller</h3>
+                                <p class="text-xs text-slate-500 mb-4">Sign in first to apply with your Telegram username.</p>
+                                <a href="login.html?redirect=${encodeURIComponent('events.html#tg-seller')}" class="block w-full py-3 rounded-xl bg-sky-500 text-white text-center font-bold text-sm">Log In to Apply</a>
+                            ` : `
+                                <h3 class="font-extrabold text-base text-slate-800 mb-3">Apply to Sell via ${escapeHtml(tgShop.botHandle || '@adboxshopbot')}</h3>
+                                <form id="tg-seller-form" class="space-y-3 text-sm">
+                                    <div>
+                                        <label class="block text-xs font-bold uppercase mb-1">Your Telegram Username (Required) *</label>
+                                        <input type="text" id="tg-handle" required placeholder="@yourusername" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white outline-none text-xs">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold uppercase mb-1">Products / Audience Note</label>
+                                        <textarea id="tg-note" rows="2" placeholder="What scripts/products will you share or sell?" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white outline-none text-xs"></textarea>
+                                    </div>
+                                    <label class="flex items-center gap-2 text-xs font-semibold text-slate-600">
+                                        <input type="checkbox" required class="accent-sky-500"> I have an active Telegram account and joined the official channel/group.
+                                    </label>
+                                    <button type="submit" class="w-full py-3 rounded-xl bg-sky-500 text-white font-bold text-sm hover:bg-sky-600 transition">Submit Seller Application</button>
+                                </form>
+                            `}
+                        </div>
+                    </div>
+                </section>
+                ` : ''}
+
+                <!-- 4. Sponsors & Useful Sites Showcase + Request -->
+                <section id="sponsors" class="space-y-6">
+                    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                        <div>
+                            <h2 class="text-2xl font-extrabold text-slate-900 flex items-center gap-2"><i class="fa-solid fa-star text-amber-500"></i> Featured Sponsors &amp; Useful Sites</h2>
+                            <p class="text-sm text-slate-500 mt-1">Trusted apps, developer tools &amp; partner websites. Want your project featured here?</p>
+                        </div>
+                        <a href="#sponsor-apply" class="px-4 py-2 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-bold hover:bg-indigo-100 whitespace-nowrap">Sponsor Your Project</a>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        ${sponsors.map(sp => `
+                            <a href="${escapeHtml(sp.url || '#')}" target="_blank" rel="noopener" class="group bg-white rounded-2xl border border-slate-200 p-5 hover:border-indigo-400 hover:shadow-lg transition flex flex-col">
+                                <div class="flex items-center gap-3 mb-3">
+                                    <img src="${escapeHtml(sp.logoUrl || 'assets/uploads/branding/dev-box-favicon.png')}" alt="${escapeHtml(sp.name)}" class="w-12 h-12 rounded-xl object-contain bg-slate-50 border border-slate-100 p-1.5 flex-shrink-0">
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex items-center gap-2">
+                                            <h3 class="font-extrabold text-slate-900 truncate group-hover:text-indigo-600">${escapeHtml(sp.name)}</h3>
+                                            ${sp.badge ? `<span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-bold flex-shrink-0">${escapeHtml(sp.badge)}</span>` : ''}
+                                        </div>
+                                        <p class="text-[11px] text-slate-400 truncate">${escapeHtml(sp.url || '')}</p>
+                                    </div>
+                                </div>
+                                <p class="text-xs text-slate-600 leading-relaxed flex-1">${escapeHtml(sp.role || '')}</p>
+                                <span class="mt-3 text-xs font-bold text-indigo-600 inline-flex items-center gap-1">Visit Site <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i></span>
+                            </a>
+                        `).join('')}
+                    </div>
+
+                    ${ev.sponsorEnabled !== false ? `
+                    <div id="sponsor-apply" class="bg-white rounded-3xl border border-slate-200 p-6 md:p-8 shadow-sm">
+                        <h3 class="text-lg font-extrabold text-slate-900 mb-1">Sponsor Your App, Website or Project</h3>
+                        <p class="text-xs text-slate-500 mb-5">Suggested sponsorship donation: <strong>$${Number(ev.sponsorMinDonation || 10).toFixed(2)}</strong>. Once verified by Admin, your site card &amp; logo appear on Dev-Box.</p>
+                        ${!user ? `
+                            <a href="login.html?redirect=${encodeURIComponent('events.html#sponsor-apply')}" class="inline-block px-6 py-3 rounded-xl bg-indigo-600 text-white text-xs font-bold">Log In to Submit Sponsor Request</a>
+                        ` : `
+                            <form id="sponsor-request-form" class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                                <div>
+                                    <label class="block text-xs font-bold uppercase mb-1">App / Website Name *</label>
+                                    <input type="text" id="sp-name" required placeholder="e.g. My Dev Tool" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 outline-none text-xs">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold uppercase mb-1">Website / App URL *</label>
+                                    <input type="url" id="sp-url" required placeholder="https://example.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 outline-none text-xs">
+                                </div>
+                                <div class="md:col-span-2">
+                                    <label class="block text-xs font-bold uppercase mb-1">Logo URL or Upload Image</label>
+                                    <div class="flex gap-2">
+                                        <input type="text" id="sp-logo" placeholder="https://.../logo.png" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 outline-none text-xs">
+                                        <label class="px-3.5 py-2.5 rounded-xl bg-slate-100 text-xs font-bold cursor-pointer flex items-center">
+                                            Upload <input type="file" accept="image/*" id="sp-logo-file" class="hidden">
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="md:col-span-2">
+                                    <label class="block text-xs font-bold uppercase mb-1">What does your site / app do? *</label>
+                                    <input type="text" id="sp-role" required maxlength="180" placeholder="Short description of your site or service..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 outline-none text-xs">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold uppercase mb-1">Donation Amount (USD) *</label>
+                                    <input type="number" step="0.5" min="1" id="sp-amt" required value="${Number(ev.sponsorMinDonation || 10)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 outline-none text-xs">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold uppercase mb-1">Payment Transaction ID *</label>
+                                    <input type="text" id="sp-tx" required placeholder="Payment TX ID" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 outline-none text-xs">
+                                </div>
+                                <div class="md:col-span-2 space-y-2">
+                                    <label class="block text-xs font-bold uppercase">Payment Gateway</label>
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${renderGatewayPicker('sp', selectedSpMethod)}</div>
+                                    <div id="sp-gw-details" class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600"></div>
+                                </div>
+                                <div class="md:col-span-2">
+                                    <button type="submit" class="px-6 py-3 rounded-xl bg-indigo-600 text-white font-bold text-xs hover:bg-indigo-700 transition">
+                                        <i class="fa-solid fa-paper-plane mr-1.5"></i> Submit Sponsor Request
+                                    </button>
+                                </div>
+                            </form>
+                        `}
+                    </div>
+                    ` : ''}
+                </section>
+            `;
+
+            window.updateGwChoice = function (prefix, name) {
+                if (prefix === 'vip') selectedVipMethod = name;
+                else selectedSpMethod = name;
+                const gw = gateways.find(g => g.name === name);
+                const box = document.getElementById(`${prefix}-gw-details`);
+                if (box && gw) {
+                    box.innerHTML = `<p class="font-bold text-slate-800">${escapeHtml(gw.name)}</p><p class="mt-0.5">${escapeHtml(gw.details || '')}</p>${gw.instructions ? `<p class="text-[11px] text-slate-500 mt-1">${escapeHtml(gw.instructions)}</p>` : ''}${gw.qrUrl ? `<img src="${escapeHtml(gw.qrUrl)}" class="w-24 h-24 rounded-lg border mt-2 object-contain">` : ''}`;
+                }
+            };
+            window.updateGwChoice('vip', selectedVipMethod);
+            window.updateGwChoice('sp', selectedSpMethod);
+
+            const vipForm = document.getElementById('vip-request-form');
+            if (vipForm) {
+                vipForm.onsubmit = async (e) => {
+                    e.preventDefault();
+                    const tx = document.getElementById('vip-tx').value.trim();
+                    await submitOrderRequest({
+                        slug: 'vip-crown-lifetime',
+                        scriptTitle: vip.title || 'VIP Crown Lifetime Access',
+                        type: 'VIP Access',
+                        method: selectedVipMethod,
+                        amount: Number(vip.price || 29.99),
+                        transactionId: tx,
+                        autoApprove: false
+                    }, data);
+                    window.showToast('VIP Crown request submitted! Check My Activity for updates.');
+                    setTimeout(() => window.location.reload(), 900);
+                };
+            }
+
+            const tgForm = document.getElementById('tg-seller-form');
+            if (tgForm) {
+                tgForm.onsubmit = async (e) => {
+                    e.preventDefault();
+                    const handle = document.getElementById('tg-handle').value.trim();
+                    const note = document.getElementById('tg-note').value.trim();
+                    await submitOrderRequest({
+                        slug: 'tg-shop-seller',
+                        scriptTitle: `TG Seller (${handle})`,
+                        type: 'TG Seller App',
+                        method: tgShop.botHandle || '@adboxshopbot',
+                        amount: 0,
+                        transactionId: handle,
+                        autoApprove: false,
+                        extra: { tgPayload: { tgUsername: handle, note } }
+                    }, data);
+                    window.showToast('Telegram Shop Seller application submitted!');
+                    setTimeout(() => window.location.reload(), 900);
+                };
+            }
+
+            const spLogoFile = document.getElementById('sp-logo-file');
+            if (spLogoFile) {
+                spLogoFile.onchange = async function () {
+                    const file = this.files && this.files[0];
+                    if (!file) return;
+                    if (window.DevBoxFirebase && window.DevBoxFirebase.compressImageFile) {
+                        spLogoData = await window.DevBoxFirebase.compressImageFile(file, 360, 0.7);
+                    } else {
+                        const r = new FileReader();
+                        spLogoData = await new Promise(res => { r.onload = ev => res(ev.target.result); r.readAsDataURL(file); });
+                    }
+                    document.getElementById('sp-logo').value = spLogoData;
+                    window.showToast('Logo attached!');
+                };
+            }
+
+            const spForm = document.getElementById('sponsor-request-form');
+            if (spForm) {
+                spForm.onsubmit = async (e) => {
+                    e.preventDefault();
+                    const spName = document.getElementById('sp-name').value.trim();
+                    const spUrl = document.getElementById('sp-url').value.trim();
+                    const spLogo = document.getElementById('sp-logo').value.trim() || spLogoData;
+                    const spRole = document.getElementById('sp-role').value.trim();
+                    const spAmt = Number(document.getElementById('sp-amt').value || 10);
+                    const spTx = document.getElementById('sp-tx').value.trim();
+                    await submitOrderRequest({
+                        slug: 'sponsor-' + Date.now(),
+                        scriptTitle: `Sponsor: ${spName}`,
+                        type: 'Sponsor Request',
+                        method: selectedSpMethod,
+                        amount: spAmt,
+                        transactionId: spTx,
+                        autoApprove: false,
+                        extra: { sponsorPayload: { name: spName, url: spUrl, logoUrl: spLogo, role: spRole } }
+                    }, data);
+                    window.showToast('Sponsor request submitted! Admin will review & publish it.');
+                    spForm.reset();
+                };
+            }
+        })();
+    </script>
+</body>
+</html>

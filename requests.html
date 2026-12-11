@@ -193,6 +193,13 @@
                                         <strong><i class="fa-solid fa-shield-halved mr-1"></i> Developer Note:</strong> ${escapeHtml(r.admin_note)}
                                     </div>
                                 ` : ''}
+                                ${r.scriptUrl ? `
+                                    <div class="mt-2">
+                                        <a href="${escapeHtml(r.scriptUrl)}" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition">
+                                            <i class="fa-solid fa-arrow-up-right-from-square"></i> View Published Script
+                                        </a>
+                                    </div>
+                                ` : ''}
                             </div>
                         </div>
                     `;

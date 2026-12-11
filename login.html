@@ -119,6 +119,7 @@
                 try {
                     const profile = await window.DevBoxFirebase.loginWithUsernameOrEmail(rawUser, p);
                     window.DevBoxStore.setCurrentUser(profile);
+                    if (profile.role !== 'admin') window.DevBoxStore.markShowWelcomeModal();
                     window.location.href = getSafeRedirect(profile.role === 'admin' ? 'admin.html' : 'dashboard.html');
                 } catch (err) {
                     errEl.textContent = err.message || 'Invalid email/username or password.';
@@ -137,6 +138,7 @@
             const user = (loadedData?.users || []).find(x => x.username.toLowerCase() === u || (x.email || '').toLowerCase() === u);
             if (user && (!user.password || user.password === p)) {
                 window.DevBoxStore.setCurrentUser(user);
+                window.DevBoxStore.markShowWelcomeModal();
                 window.location.href = getSafeRedirect('dashboard.html');
                 return;
             }

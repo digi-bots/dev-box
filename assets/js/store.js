@@ -390,17 +390,22 @@
         return pending || orders[0];
     }
 
-    async function submitOrderRequest({ slug, type = 'Task', method = 'Free Task', amount = 0, transactionId = '', proofs = [], autoApprove = true }, data) {
+    async function submitOrderRequest({ slug, scriptTitle = '', type = 'Task', method = 'Free Task', amount = 0, transactionId = '', proofs = [], autoApprove = true, extra = {} }, data) {
         const user = getCurrentUser();
-        const script = (data.scripts || []).find(s => s.slug === slug);
+        const isReviewType = ['VIP Access', 'Sponsor Request', 'Script Submission', 'TG Seller App'].includes(type);
+        const script = (!isReviewType && slug) ? (data.scripts || []).find(s => s.slug === slug) : null;
         const scriptDl = script && script.download_url ? String(script.download_url).trim() : '';
         const hasDownloadLink = !!(scriptDl && scriptDl !== '#');
-        // If product has no download link yet, force pending for manual admin delivery
-        const status = (autoApprove && hasDownloadLink) ? 'approved' : 'pending';
+
+        let status = 'pending';
+        if (!isReviewType) {
+            // If product has no download link yet, force pending for manual admin delivery
+            status = (autoApprove && hasDownloadLink) ? 'approved' : 'pending';
+        }
         const licenseKey = (script && script.license_api) ? generateLicenseKey() : '';
         const zipPassword = (script && script.zip_password) || 'dev-box-open-source';
 
-        if (status === 'approved') {
+        if (status === 'approved' && !isReviewType) {
             const list = getUnlockedSlugs();
             if (!list.includes(slug)) {
                 list.push(slug);
@@ -410,18 +415,18 @@
         }
 
         data.unlockLogs = data.unlockLogs || [];
-        const entry = {
+        const entry = Object.assign({
             id: Date.now(),
             uid: user && user.uid ? user.uid : '',
             username: user ? user.username : 'Guest',
-            scriptSlug: slug,
-            scriptTitle: script ? script.title : slug,
+            scriptSlug: slug || type.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+            scriptTitle: scriptTitle || (script ? script.title : slug) || type,
             type,
             method,
             amount: Number(amount || 0),
             status,
-            manualDelivery: !hasDownloadLink,
-            deliveryUrl: hasDownloadLink ? scriptDl : '',
+            manualDelivery: !isReviewType && !hasDownloadLink,
+            deliveryUrl: (!isReviewType && hasDownloadLink) ? scriptDl : '',
             deliveryNote: '',
             licenseKey,
             zipPassword,
@@ -429,12 +434,12 @@
             proofs: proofs || [],
             date: new Date().toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }),
             timestamp: new Date().toISOString()
-        };
+        }, extra || {});
         data.unlockLogs.unshift(entry);
 
         if (isFirebaseMode()) {
             await window.DevBoxFirebase.saveOrder(entry);
-            if (status === 'approved') {
+            if (status === 'approved' && !isReviewType && script) {
                 await window.DevBoxFirebase.incrementScriptDownloads(slug);
             }
         } else {
@@ -444,8 +449,30 @@
     }
 
     function unlockScript(slug, method, amount, data) {
-        const type = String(method || '').toLowerCase().includes('donation') ? 'Donation' : 'Task';
+        const type = String(method || '').toLowerCase().includes('vip')
+            ? 'VIP Instant'
+            : (String(method || '').toLowerCase().includes('donation') ? 'Donation' : 'Task');
         return submitOrderRequest({ slug, type, method, amount, autoApprove: true }, data);
+    }
+
+    async function toggleUserVip(targetUser, enabled, data) {
+        if (!targetUser) return;
+        targetUser.vip = !!enabled;
+        targetUser.vipSince = enabled ? formatDate(new Date()) : '';
+        const cur = getCurrentUser();
+        if (cur && ((cur.uid && cur.uid === targetUser.uid) || cur.username === targetUser.username)) {
+            cur.vip = targetUser.vip;
+            cur.vipSince = targetUser.vipSince;
+            setCurrentUser(cur);
+        }
+        if (isFirebaseMode() && targetUser.uid && window.DevBoxFirebase.updateUserFields) {
+            await window.DevBoxFirebase.updateUserFields(targetUser.uid, {
+                vip: targetUser.vip,
+                vipSince: targetUser.vipSince
+            });
+        } else {
+            await saveData(data);
+        }
     }
 
     async function setOrderStatus(orderId, newStatus, data, extra = {}) {
@@ -462,9 +489,63 @@
         if (extra.deliveryNote !== undefined) {
             order.deliveryNote = String(extra.deliveryNote || '').trim();
         }
-        const script = (data.scripts || []).find(s => s.slug === order.scriptSlug);
+
+        const isSpecialType = ['VIP Access', 'Sponsor Request', 'Script Submission', 'TG Seller App'].includes(order.type);
+        const script = !isSpecialType ? (data.scripts || []).find(s => s.slug === order.scriptSlug) : null;
+
         if (newStatus === 'approved') {
-            if (script) {
+            if (order.type === 'VIP Access') {
+                const targetUser = (data.users || []).find(u => (order.uid && u.uid === order.uid) || (u.username || '').toLowerCase() === (order.username || '').toLowerCase());
+                if (targetUser) {
+                    await toggleUserVip(targetUser, true, data);
+                } else if (isFirebaseMode() && order.uid && window.DevBoxFirebase.updateUserFields) {
+                    await window.DevBoxFirebase.updateUserFields(order.uid, { vip: true, vipSince: formatDate(new Date()) });
+                }
+                if (!order.deliveryNote) order.deliveryNote = 'VIP Crown Lifetime Access activated! Enjoy 1-click downloads & priority support.';
+            } else if (order.type === 'TG Seller App') {
+                const tgUser = (order.tgPayload && order.tgPayload.tgUsername) || '';
+                const targetUser = (data.users || []).find(u => (order.uid && u.uid === order.uid) || (u.username || '').toLowerCase() === (order.username || '').toLowerCase());
+                if (targetUser) {
+                    targetUser.tgSeller = true;
+                    targetUser.tgUsername = tgUser;
+                }
+                if (isFirebaseMode() && order.uid && window.DevBoxFirebase.updateUserFields) {
+                    await window.DevBoxFirebase.updateUserFields(order.uid, { tgSeller: true, tgUsername: tgUser });
+                }
+                if (!order.deliveryNote) order.deliveryNote = 'Telegram Shop Seller approved! Start sharing products via the Telegram Shop bot.';
+            } else if (order.type === 'Sponsor Request' && order.sponsorPayload) {
+                data.sponsors = data.sponsors || [];
+                const sp = order.sponsorPayload;
+                const spId = 'sp-' + order.id;
+                if (!data.sponsors.some(x => x.id === spId)) {
+                    data.sponsors.unshift({
+                        id: spId,
+                        name: sp.name || order.scriptTitle,
+                        url: sp.url || '#',
+                        logoUrl: sp.logoUrl || 'assets/uploads/branding/dev-box-favicon.png',
+                        role: sp.role || '',
+                        badge: 'Sponsored',
+                        enabled: true
+                    });
+                    await saveData(data);
+                }
+                if (!order.deliveryNote) order.deliveryNote = 'Your sponsored site card is now live on Dev-Box!';
+            } else if (order.type === 'Script Submission' && order.scriptPayload) {
+                const sp = Object.assign({}, order.scriptPayload);
+                sp.id = sp.id || Date.now();
+                sp.slug = sp.slug || (sp.title || 'script').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + String(sp.id).slice(-4);
+                sp.status = 'published';
+                sp.submittedBy = order.username;
+                sp.updated_at = formatDate(new Date());
+                sp.downloads = sp.downloads || 0;
+                data.scripts = data.scripts || [];
+                if (!data.scripts.some(x => x.slug === sp.slug)) {
+                    data.scripts.unshift(sp);
+                }
+                await saveScriptItem(sp, data);
+                order.deliveryUrl = `script.html?slug=${encodeURIComponent(sp.slug)}`;
+                if (!order.deliveryNote) order.deliveryNote = 'Your script has been approved and published live!';
+            } else if (script) {
                 if (!order.zipPassword) order.zipPassword = script.zip_password || 'dev-box-open-source';
                 if (script.license_api && !order.licenseKey) order.licenseKey = generateLicenseKey();
                 if (!order.deliveryUrl && script.download_url && script.download_url !== '#') {
@@ -485,7 +566,7 @@
                 zipPassword: order.zipPassword || '',
                 licenseKey: order.licenseKey || ''
             });
-            if (newStatus === 'approved') {
+            if (newStatus === 'approved' && script) {
                 await window.DevBoxFirebase.incrementScriptDownloads(order.scriptSlug);
             }
             if (extra.alsoUpdateScript && order.deliveryUrl && script) {
@@ -694,12 +775,66 @@
         localStorage.setItem(NOTIF_SEEN_KEY, JSON.stringify(seen.slice(-100)));
     }
 
+    function markShowWelcomeModal() {
+        sessionStorage.setItem('devbox_show_welcome', '1');
+    }
+
+    function consumeShowWelcomeModal() {
+        const val = sessionStorage.getItem('devbox_show_welcome') === '1';
+        if (val) sessionStorage.removeItem('devbox_show_welcome');
+        return val;
+    }
+
     function getNotifications(data) {
         if (!data) return [];
         const user = getCurrentUser();
         const seen = getSeenNotificationIds();
         const items = [];
         const ann = data.announcement || {};
+        const wg = data.welcomeGuide || {};
+        const ev = data.eventsConfig || {};
+
+        if (user && wg.enabled !== false) {
+            const id = 'welcome-guide-' + (user.username || 'user');
+            items.push({
+                id,
+                icon: 'fa-solid fa-book-open',
+                color: 'indigo',
+                title: wg.title || 'Welcome & Quick-Start Guide',
+                text: wg.welcomeMessage || 'Click to view platform instructions, giveaways & VIP perks.',
+                url: '#open-welcome-guide',
+                time: 'Guide',
+                unread: !seen.includes(id)
+            });
+        }
+
+        if (ev.luckyDraw && ev.luckyDraw.enabled) {
+            const id = 'ev-lucky-' + (ev.luckyDraw.prizeText || '').slice(0, 20);
+            items.push({
+                id,
+                icon: 'fa-solid fa-trophy',
+                color: 'amber',
+                title: ev.luckyDraw.title || 'Weekly Donor Lucky Draw',
+                text: `${ev.luckyDraw.prizeText || '$50-$100 Giveaway'} — ${ev.luckyDraw.scheduleText || 'Every week'}`,
+                url: 'events.html#lucky-draw',
+                time: 'Event',
+                unread: !seen.includes(id)
+            });
+        }
+
+        (data.broadcastNotifications || []).filter(b => b.active !== false).slice(0, 8).forEach(b => {
+            const id = 'bn-' + b.id;
+            items.push({
+                id,
+                icon: b.type === 'release' ? 'fa-solid fa-rocket' : (b.type === 'event' ? 'fa-solid fa-gift' : 'fa-solid fa-bullhorn'),
+                color: b.type === 'release' ? 'emerald' : (b.type === 'event' ? 'amber' : 'indigo'),
+                title: b.title || 'Update',
+                text: b.text || '',
+                url: b.url || 'scripts.html',
+                time: b.date || 'Notice',
+                unread: !seen.includes(id)
+            });
+        });
 
         if (ann.topBarEnabled && ann.topBarText) {
             const id = 'ann-bar-' + ann.topBarText.slice(0, 24);
@@ -725,14 +860,14 @@
                         id,
                         icon: 'fa-solid fa-paper-plane',
                         color: 'amber',
-                        title: `${pendingOrders.length} Pending Order${pendingOrders.length > 1 ? 's' : ''}`,
-                        text: `Latest: ${pendingOrders[0].scriptTitle || pendingOrders[0].scriptSlug} (${pendingOrders[0].username})`,
+                        title: `${pendingOrders.length} Pending Request${pendingOrders.length > 1 ? 's' : ''}`,
+                        text: `Latest: ${pendingOrders[0].type || 'Order'} — ${pendingOrders[0].scriptTitle || pendingOrders[0].scriptSlug} (@${pendingOrders[0].username})`,
                         url: 'admin.html',
                         time: pendingOrders[0].date || 'Now',
                         unread: !seen.includes(id)
                     });
                 }
-                const userChats = (data.chatMessages || []).filter(m => m.sender === 'user');
+                const userChats = (data.chatMessages || []).filter(m => m.role !== 'admin');
                 if (userChats.length > 0) {
                     const last = userChats[userChats.length - 1];
                     const id = 'adm-chat-' + last.id;
@@ -740,7 +875,7 @@
                         id,
                         icon: 'fa-solid fa-comment-dots',
                         color: 'indigo',
-                        title: `Support message from @${last.username || 'user'}`,
+                        title: `Support message from @${last.sender || last.username || 'user'}`,
                         text: last.text || '',
                         url: 'admin.html',
                         time: last.time || 'Recent',
@@ -748,18 +883,25 @@
                     });
                 }
             } else {
-                const myOrders = getUserOrders(data, user.username).slice(0, 6);
+                const myOrders = getUserOrders(data, user.username).slice(0, 8);
                 myOrders.forEach(o => {
                     const st = (o.status || 'approved').toLowerCase();
                     const id = `ord-${o.id}-${st}-${o.deliveryUrl ? 'dl' : 'nodl'}`;
+                    const labelMap = {
+                        'VIP Access': 'VIP Crown Access',
+                        'Sponsor Request': 'Sponsor Request',
+                        'Script Submission': 'Your Script Post',
+                        'TG Seller App': 'TG Shop Seller'
+                    };
+                    const kindTitle = labelMap[o.type] || (o.scriptTitle || o.scriptSlug);
                     if (st === 'approved') {
                         items.push({
                             id,
-                            icon: 'fa-solid fa-circle-check',
+                            icon: o.type === 'VIP Access' ? 'fa-solid fa-crown' : 'fa-solid fa-circle-check',
                             color: 'emerald',
-                            title: o.deliveryNote ? 'Package Delivered!' : 'Download Unlocked!',
-                            text: `${o.scriptTitle || o.scriptSlug}${o.deliveryNote ? ' — ' + o.deliveryNote : ' is ready to download.'}`,
-                            url: 'orders.html',
+                            title: o.type === 'Script Submission' ? 'Script Approved & Live!' : (o.deliveryNote ? 'Approved & Updated!' : `${kindTitle} Approved!`),
+                            text: `${o.scriptTitle || o.scriptSlug}${o.deliveryNote ? ' — ' + o.deliveryNote : ' is active/unlocked.'}`,
+                            url: o.type === 'Script Submission' && o.deliveryUrl ? o.deliveryUrl : 'orders.html',
                             time: o.date || 'Recent',
                             unread: !seen.includes(id)
                         });
@@ -768,9 +910,9 @@
                             id,
                             icon: 'fa-solid fa-hourglass-half',
                             color: 'amber',
-                            title: o.manualDelivery ? 'Queued for Manual Delivery' : 'Verification Pending',
+                            title: o.manualDelivery ? 'Queued for Manual Delivery' : `${kindTitle} Pending Review`,
                             text: o.scriptTitle || o.scriptSlug,
-                            url: 'orders.html',
+                            url: o.type === 'Script Submission' ? 'submit-script.html' : 'orders.html',
                             time: o.date || 'Recent',
                             unread: !seen.includes(id)
                         });
@@ -779,9 +921,9 @@
                             id,
                             icon: 'fa-solid fa-circle-xmark',
                             color: 'red',
-                            title: 'Request Needs Attention',
-                            text: `${o.scriptTitle || o.scriptSlug} was marked rejected.`,
-                            url: 'orders.html',
+                            title: `${kindTitle} Rejected`,
+                            text: `${o.scriptTitle || o.scriptSlug}${o.deliveryNote ? ' — ' + o.deliveryNote : ''}`,
+                            url: o.type === 'Script Submission' ? 'submit-script.html' : 'orders.html',
                             time: o.date || 'Recent',
                             unread: !seen.includes(id)
                         });
@@ -789,7 +931,7 @@
                 });
 
                 const adminReplies = (data.chatMessages || []).filter(m =>
-                    m.sender === 'admin' && ((m.uid && user.uid && m.uid === user.uid) || (m.username || '').toLowerCase() === (user.username || '').toLowerCase())
+                    m.role === 'admin' && ((m.uid && user.uid && m.uid === user.uid) || (m.username || '').toLowerCase() === (user.username || '').toLowerCase())
                 ).slice(-3).reverse();
                 adminReplies.forEach(m => {
                     const id = 'chat-adm-' + m.id;
@@ -835,7 +977,10 @@
         submitOrderRequest,
         unlockScript,
         setOrderStatus,
+        toggleUserVip,
         sendChatMessage,
+        markShowWelcomeModal,
+        consumeShowWelcomeModal,
         getGitHubToken,
         setGitHubToken,
         pushToGitHub,

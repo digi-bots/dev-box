@@ -17,7 +17,8 @@
     "telegramUrl": "https://t.me/devbox",
     "youtubeUrl": "https://www.youtube.com/@devbox",
     "parentName": "ADBOX",
-    "parentUrl": "https://www.adbox.pro.bd"
+    "parentUrl": "https://www.adbox.pro.bd",
+    "telegramGroupUrl": "https://t.me/devbox"
   },
   "hero": {
     "badge": "Premium Code Marketplace",
@@ -184,6 +185,56 @@
             "url": "scripts.html?category=trading",
             "icon": "fa-solid fa-folder",
             "badge": "3",
+            "visible": true
+          }
+        ]
+      },
+      {
+        "id": "m-events",
+        "label": "Events & VIP",
+        "url": "events.html",
+        "icon": "fa-solid fa-crown",
+        "visible": true,
+        "newTab": false,
+        "children": [
+          {
+            "id": "ev-lucky",
+            "label": "Weekly Lucky Draw",
+            "url": "events.html#lucky-draw",
+            "icon": "fa-solid fa-trophy",
+            "badge": "$50-$100",
+            "visible": true
+          },
+          {
+            "id": "ev-vip",
+            "label": "VIP Crown Access",
+            "url": "events.html#vip-access",
+            "icon": "fa-solid fa-crown",
+            "badge": "LIFETIME",
+            "visible": true
+          },
+          {
+            "id": "ev-tg",
+            "label": "TG Shop Seller",
+            "url": "events.html#tg-seller",
+            "icon": "fa-brands fa-telegram",
+            "badge": "EARN",
+            "visible": true
+          },
+          {
+            "id": "ev-sp",
+            "label": "Sponsor Your Site",
+            "url": "events.html#sponsors",
+            "icon": "fa-solid fa-bullhorn",
+            "badge": "",
+            "visible": true
+          },
+          {
+            "id": "ev-post",
+            "label": "Post Your Script",
+            "url": "submit-script.html",
+            "icon": "fa-solid fa-cloud-arrow-up",
+            "badge": "NEW",
             "visible": true
           }
         ]
@@ -2582,5 +2633,87 @@
     "maintenanceMode": false,
     "maintenanceTitle": "Scheduled Maintenance",
     "maintenanceMessage": "We are upgrading Dev-Box servers to serve you faster. We will be back shortly!"
-  }
+  },
+  "welcomeGuide": {
+    "enabled": true,
+    "showModalOnLogin": true,
+    "title": "Welcome to Dev-Box!",
+    "welcomeMessage": "Welcome! Download production-ready scripts free via quick tasks, support developers with a small donation, or unlock VIP Lifetime Access.",
+    "instructions": [
+      "Explore 65+ PHP & Web Scripts or request a custom script on the Requests page.",
+      "Unlock any script via Free Task or Donation — check My Activity anytime for your downloads & ZIP passwords.",
+      "Upgrade to VIP Crown for 1-click lifetime access to ALL scripts and immediate priority support.",
+      "Join our Telegram Channel & Group for Weekly $50-$100 Donor Lucky Draws and Telegram Shop Seller income!"
+    ],
+    "guideBtnText": "Explore Scripts",
+    "guideBtnUrl": "scripts.html"
+  },
+  "eventsConfig": {
+    "telegramChannelUrl": "https://t.me/devbox",
+    "telegramGroupUrl": "https://t.me/devbox",
+    "luckyDraw": {
+      "enabled": true,
+      "title": "Weekly Donor Lucky Draw",
+      "prizeText": "$50 – $100 Weekly Giveaway",
+      "scheduleText": "Every Friday • Live on Telegram",
+      "minDonation": 1,
+      "description": "Donate on any script, VIP access, or sponsorship to automatically enter this week's $50–$100 Lucky Draw! Winners are announced in our Telegram Channel & Notifications.",
+      "lastWinner": ""
+    },
+    "vip": {
+      "enabled": true,
+      "price": 29.99,
+      "title": "VIP Crown Lifetime Access",
+      "badgeLabel": "VIP CROWN",
+      "description": "Unlock every script & product in 1 click forever, enjoy immediate VIP Admin support, and get auto-entered into every Weekly Donor Lucky Draw.",
+      "perks": [
+        "1-Click Instant Download on ALL Scripts (Lifetime)",
+        "Immediate Priority Support from Admin",
+        "Exclusive VIP Crown Badge on Profile & Chat",
+        "Automatic Entry into Weekly $50–$100 Donor Giveaways"
+      ]
+    },
+    "tgShop": {
+      "enabled": true,
+      "title": "Telegram Shop Seller Program",
+      "botUrl": "https://t.me/adboxshopbot",
+      "botHandle": "@adboxshopbot",
+      "commissionText": "Earn up to 30% Commission per sale",
+      "description": "Share and sell products via our official Telegram Shop (@adboxshopbot) and earn recurring commission. Active Telegram account required."
+    },
+    "userSubmissionEnabled": true,
+    "sponsorEnabled": true,
+    "sponsorMinDonation": 10
+  },
+  "sponsors": [
+    {
+      "id": "sp-adbox",
+      "name": "ADBOX",
+      "url": "https://www.adbox.pro.bd",
+      "logoUrl": "assets/uploads/branding/dev-box-favicon.png",
+      "role": "Parent digital ecosystem powering Dev-Box, web tools, automation & developer services.",
+      "badge": "Parent Partner",
+      "enabled": true
+    },
+    {
+      "id": "sp-tgshop",
+      "name": "ADBOX Telegram Shop",
+      "url": "https://t.me/adboxshopbot",
+      "logoUrl": "assets/uploads/branding/dev-box-favicon.png",
+      "role": "Official Telegram bot marketplace — sell scripts & earn seller commissions.",
+      "badge": "Official Bot",
+      "enabled": true
+    }
+  ],
+  "broadcastNotifications": [
+    {
+      "id": "bn-welcome-events",
+      "title": "Weekly $50–$100 Lucky Draw & VIP Crown Live!",
+      "text": "Donate to enter our Weekly Giveaway, join @adboxshopbot as a Seller, or unlock VIP Lifetime Access.",
+      "url": "events.html",
+      "type": "event",
+      "date": "Dec 11, 2026",
+      "active": true
+    }
+  ]
 }

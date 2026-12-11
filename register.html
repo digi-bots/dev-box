@@ -124,6 +124,7 @@
                     const profile = await window.DevBoxFirebase.registerAccount({ username, email, password, referredBy });
                     window.DevBoxStore.clearStoredReferrer();
                     window.DevBoxStore.setCurrentUser(profile);
+                    window.DevBoxStore.markShowWelcomeModal();
                     window.location.href = getSafeRedirect('dashboard.html');
                 } catch (err) {
                     errEl.textContent = err.message || 'Registration failed.';
@@ -155,6 +156,7 @@
             await window.DevBoxStore.saveData(loadedData);
             window.DevBoxStore.clearStoredReferrer();
             window.DevBoxStore.setCurrentUser(newUser);
+            window.DevBoxStore.markShowWelcomeModal();
             window.location.href = getSafeRedirect('dashboard.html');
         });
     </script>

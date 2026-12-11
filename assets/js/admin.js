@@ -28,6 +28,7 @@
         { id: 'categories', label: 'Categories', icon: 'fa-solid fa-folder-tree' },
         { id: 'menus', label: 'Menus & Sub-Menus', icon: 'fa-solid fa-bars-staggered' },
         { id: 'homepage', label: 'Homepage & Hero', icon: 'fa-solid fa-wand-magic-sparkles' },
+        { id: 'events', label: 'Events, VIP & Sponsors', icon: 'fa-solid fa-crown' },
         { id: 'requests', label: 'Community Requests', icon: 'fa-solid fa-lightbulb' },
         { id: 'gateways', label: 'Gateways & Tasks', icon: 'fa-solid fa-credit-card' },
         { id: 'pages', label: 'Pages & Legal', icon: 'fa-solid fa-file-lines' },
@@ -228,6 +229,7 @@
             case 'categories': el.innerHTML = renderCategoriesTab(); break;
             case 'menus': el.innerHTML = renderMenusTab(); break;
             case 'homepage': el.innerHTML = renderHomepageTab(); bindHomepageForm(); break;
+            case 'events': el.innerHTML = renderEventsAdminTab(); bindEventsAdminForms(); break;
             case 'requests': el.innerHTML = renderRequestsTab(); break;
             case 'gateways': el.innerHTML = renderGatewaysTab(); bindTaskSettingsForm(); break;
             case 'pages': el.innerHTML = renderPagesTab(); bindPageForm(); break;
@@ -650,6 +652,7 @@
                         <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="sf-free" ${s.free_via_tasks ? 'checked' : ''}> Free via Task</label>
                         <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="sf-lic" ${s.license_api ? 'checked' : ''}> License API Badge</label>
                         <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="sf-feat" ${s.featured ? 'checked' : ''}> Featured on Homepage</label>
+                        <label class="flex items-center gap-2 font-semibold text-indigo-600"><input type="checkbox" id="sf-notify" ${!existing ? 'checked' : ''}> Notify Users in Bell</label>
                     </div>
                     <div class="md:col-span-2">
                         <label class="block text-xs font-bold uppercase mb-1">Description</label>
@@ -704,6 +707,19 @@
                 state.data.scripts.unshift(payload);
             }
             const btn = setFormSubmitting(this);
+            if (document.getElementById('sf-notify')?.checked && payload.status !== 'draft') {
+                state.data.broadcastNotifications = state.data.broadcastNotifications || [];
+                state.data.broadcastNotifications.unshift({
+                    id: 'rel-' + Date.now(),
+                    title: `New Release: ${payload.title}`,
+                    text: `${payload.category_name} — ${payload.free_via_tasks ? 'Free via Task or ' : ''}$${Number(payload.min_donation || 1).toFixed(2)}`,
+                    url: `script.html?slug=${encodeURIComponent(payload.slug)}`,
+                    type: 'release',
+                    date: Store.formatDate(new Date()),
+                    active: true
+                });
+                await Store.saveData(state.data);
+            }
             await Store.saveScriptItem(payload, state.data);
             updateHybridPill();
             closeModal();
@@ -1228,10 +1244,12 @@
                                 </div>
                             </div>
                             <p class="text-sm admin-muted text-slate-600">${escapeHtml(r.description)}</p>
-                            <div class="flex gap-2">
+                            <div class="flex flex-col sm:flex-row gap-2">
                                 <input type="text" id="req-note-${r.id}" value="${escapeHtml(r.admin_note || '')}" placeholder="Add official developer note..."
                                     class="flex-1 px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">
-                                <button type="button" onclick="window.DevBoxAdmin.saveRequestNote(${r.id})" class="px-3.5 py-2 rounded-xl bg-indigo-50 text-indigo-600 text-xs font-bold hover:bg-indigo-100">Save Note</button>
+                                <input type="text" id="req-url-${r.id}" value="${escapeHtml(r.scriptUrl || '')}" placeholder="Fulfilled Script URL (e.g. script.html?slug=...)"
+                                    class="flex-1 px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">
+                                <button type="button" onclick="window.DevBoxAdmin.saveRequestNote(${r.id})" class="px-3.5 py-2 rounded-xl bg-indigo-50 text-indigo-600 text-xs font-bold hover:bg-indigo-100">Save Note &amp; Link</button>
                             </div>
                         </div>
                     `).join('')}
@@ -1541,6 +1559,326 @@
         };
     }
 
+    // 6c. EVENTS, VIP CROWN, TG SHOP, SPONSORS, WELCOME GUIDE & BROADCAST NOTIFICATIONS
+    function renderEventsAdminTab() {
+        const { escapeHtml } = Store;
+        const ev = state.data.eventsConfig || {};
+        const lucky = ev.luckyDraw || {};
+        const vip = ev.vip || {};
+        const tgShop = ev.tgShop || {};
+        const wg = state.data.welcomeGuide || {};
+        const sponsors = state.data.sponsors || [];
+        const broadcasts = state.data.broadcastNotifications || [];
+        const pendingCommunity = (state.data.unlockLogs || []).filter(o =>
+            ['Script Submission', 'VIP Access', 'Sponsor Request', 'TG Seller App'].includes(o.type)
+        );
+
+        return `
+            <div class="space-y-6">
+                <!-- Pending Submissions & Event Requests Queue -->
+                <div class="admin-card bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                        <div>
+                            <h3 class="font-extrabold text-base flex items-center gap-2"><i class="fa-solid fa-inbox text-amber-500"></i> User Script Posts, VIP, Sponsor &amp; Seller Queue</h3>
+                            <p class="text-xs admin-muted text-slate-500">Approving publishes scripts/sponsors live or activates VIP Crown / TG Seller and notifies the user.</p>
+                        </div>
+                        <span class="px-3 py-1 rounded-full bg-amber-50 text-amber-700 text-xs font-bold">${pendingCommunity.filter(x => x.status === 'pending').length} pending</span>
+                    </div>
+                    ${pendingCommunity.length === 0 ? `<p class="text-xs admin-muted text-slate-400">No user script posts, VIP, sponsor, or TG seller requests yet.</p>` : `
+                        <div class="space-y-2.5 max-h-80 overflow-y-auto">
+                            ${pendingCommunity.map(o => {
+                                const st = (o.status || 'pending').toLowerCase();
+                                const badgeCls = st === 'approved' ? 'bg-emerald-100 text-emerald-700' : (st === 'rejected' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700');
+                                return `
+                                    <div class="p-3.5 rounded-xl border border-slate-200 admin-surface flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                                        <div class="min-w-0">
+                                            <div class="flex flex-wrap items-center gap-2 mb-1">
+                                                <span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-700 font-extrabold uppercase text-[10px]">${escapeHtml(o.type)}</span>
+                                                <span class="px-2 py-0.5 rounded font-bold uppercase text-[10px] ${badgeCls}">${escapeHtml(st)}</span>
+                                                <span class="font-bold">@${escapeHtml(o.username)}</span>
+                                                <span class="admin-muted text-slate-400">${escapeHtml(o.date || '')}</span>
+                                            </div>
+                                            <p class="font-bold text-sm truncate">${escapeHtml(o.scriptTitle)}</p>
+                                            <p class="admin-muted text-slate-500">Method: ${escapeHtml(o.method)} ${o.amount > 0 ? `($${Number(o.amount).toFixed(2)})` : ''} ${o.transactionId ? `• TX/Ref: <code>${escapeHtml(o.transactionId)}</code>` : ''}</p>
+                                            ${o.sponsorPayload ? `<p class="text-indigo-600 truncate mt-0.5">${escapeHtml(o.sponsorPayload.url)} — ${escapeHtml(o.sponsorPayload.role)}</p>` : ''}
+                                            ${o.scriptPayload ? `<p class="text-emerald-600 truncate mt-0.5">${escapeHtml(o.scriptPayload.category_name)} • $${Number(o.scriptPayload.min_donation || 1).toFixed(2)} • DL: ${escapeHtml(o.scriptPayload.download_url || '#')}</p>` : ''}
+                                        </div>
+                                        <div class="flex flex-wrap gap-1.5 flex-shrink-0">
+                                            ${st !== 'approved' ? `<button type="button" onclick="window.DevBoxAdmin.setOrderStatus(${o.id}, 'approved')" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold hover:bg-emerald-700">Approve &amp; Activate</button>` : ''}
+                                            ${st !== 'rejected' ? `<button type="button" onclick="window.DevBoxAdmin.setOrderStatus(${o.id}, 'rejected')" class="px-3 py-1.5 rounded-lg bg-red-50 text-red-600 font-bold hover:bg-red-100">Reject</button>` : ''}
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    `}
+                </div>
+
+                <!-- Broadcast Notifications Publisher -->
+                <div class="admin-card bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+                    <div class="border-b border-slate-100 pb-3">
+                        <h3 class="font-extrabold text-base flex items-center gap-2"><i class="fa-solid fa-bell text-indigo-600"></i> Publish Global User Notification</h3>
+                        <p class="text-xs admin-muted text-slate-500">Send notices, event winners, or new update alerts directly to every user's header Notifications Bell.</p>
+                    </div>
+                    <form id="broadcast-form" class="grid grid-cols-1 md:grid-cols-4 gap-3 text-sm">
+                        <input type="text" id="bn-title" required placeholder="Notification Title" class="px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none text-xs">
+                        <input type="text" id="bn-text" required placeholder="Short message..." class="md:col-span-2 px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none text-xs">
+                        <div class="flex gap-2">
+                            <select id="bn-type" class="px-2.5 py-2.5 rounded-xl border border-slate-200 admin-input text-xs outline-none">
+                                <option value="notice">Notice</option>
+                                <option value="event">Event</option>
+                                <option value="release">Release</option>
+                            </select>
+                            <button type="submit" class="px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 whitespace-nowrap">Send</button>
+                        </div>
+                        <input type="text" id="bn-url" placeholder="Link URL (e.g. events.html or scripts.html)" value="events.html" class="md:col-span-4 px-3.5 py-2 rounded-xl border border-slate-200 admin-input outline-none text-xs">
+                    </form>
+                    <div class="space-y-2">
+                        ${broadcasts.map((b, idx) => `
+                            <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 admin-surface text-xs">
+                                <div class="min-w-0">
+                                    <span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-700 font-bold uppercase text-[10px] mr-1">${escapeHtml(b.type || 'notice')}</span>
+                                    <strong>${escapeHtml(b.title)}</strong> — <span class="admin-muted text-slate-500">${escapeHtml(b.text)}</span>
+                                </div>
+                                <button type="button" onclick="window.DevBoxAdmin.deleteBroadcast(${idx})" class="p-1.5 text-slate-400 hover:text-red-600 flex-shrink-0"><i class="fa-solid fa-trash"></i></button>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+
+                <!-- Events, VIP, TG Shop & Welcome Guide Settings -->
+                <form id="events-config-form" class="admin-card bg-white rounded-2xl border border-slate-200 p-6 space-y-6 text-sm">
+                    <h3 class="font-extrabold text-base border-b border-slate-100 pb-3 flex items-center gap-2"><i class="fa-solid fa-sliders text-indigo-600"></i> All Events, VIP Crown, TG Shop &amp; Welcome Guide Controls</h3>
+
+                    <!-- Telegram Channels & Toggles -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold uppercase mb-1">Official Telegram Channel URL</label>
+                            <input type="url" id="ev-tg-chan" value="${escapeHtml(ev.telegramChannelUrl || '')}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input text-xs outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase mb-1">Official Telegram Group URL</label>
+                            <input type="url" id="ev-tg-grp" value="${escapeHtml(ev.telegramGroupUrl || '')}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input text-xs outline-none">
+                        </div>
+                        <label class="flex items-center gap-2 font-semibold text-xs"><input type="checkbox" id="ev-usersub" ${ev.userSubmissionEnabled !== false ? 'checked' : ''}> Allow Users to Post Scripts (submit-script.html)</label>
+                        <div class="flex items-center gap-3">
+                            <label class="flex items-center gap-2 font-semibold text-xs"><input type="checkbox" id="ev-spon-on" ${ev.sponsorEnabled !== false ? 'checked' : ''}> Allow Sponsor Requests</label>
+                            <input type="number" step="1" id="ev-spon-min" value="${Number(ev.sponsorMinDonation || 10)}" class="w-24 px-2.5 py-1.5 rounded-lg border border-slate-200 admin-input text-xs" title="Min Sponsor Donation ($)">
+                        </div>
+                    </div>
+
+                    <!-- Weekly Lucky Draw -->
+                    <div class="p-4 rounded-2xl border border-amber-200 bg-amber-50/40 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <label class="flex items-center gap-2 font-extrabold text-xs text-amber-800"><input type="checkbox" id="ev-lucky-on" ${lucky.enabled !== false ? 'checked' : ''}> Weekly Donor Lucky Draw Event</label>
+                            <button type="button" onclick="window.DevBoxAdmin.pickLuckyWinner()" class="px-3 py-1.5 rounded-lg bg-amber-500 text-white text-xs font-bold hover:bg-amber-600"><i class="fa-solid fa-dice mr-1"></i> Pick Random Donor Winner</button>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                            <input type="text" id="ev-lucky-title" value="${escapeHtml(lucky.title || '')}" placeholder="Event Title" class="px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">
+                            <input type="text" id="ev-lucky-prize" value="${escapeHtml(lucky.prizeText || '')}" placeholder="$50 - $100 Weekly Giveaway" class="px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">
+                            <input type="text" id="ev-lucky-sched" value="${escapeHtml(lucky.scheduleText || '')}" placeholder="Every Friday" class="px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">
+                            <input type="text" id="ev-lucky-winner" value="${escapeHtml(lucky.lastWinner || '')}" placeholder="Latest Winner (e.g. @alex — $75)" class="md:col-span-3 px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">
+                            <textarea id="ev-lucky-desc" rows="2" class="md:col-span-3 px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">${escapeHtml(lucky.description || '')}</textarea>
+                        </div>
+                    </div>
+
+                    <!-- VIP Crown Access -->
+                    <div class="p-4 rounded-2xl border border-indigo-200 bg-indigo-50/30 space-y-3">
+                        <label class="flex items-center gap-2 font-extrabold text-xs text-indigo-800"><input type="checkbox" id="ev-vip-on" ${vip.enabled !== false ? 'checked' : ''}> VIP Crown Lifetime Access Event</label>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                            <input type="text" id="ev-vip-title" value="${escapeHtml(vip.title || '')}" placeholder="VIP Title" class="px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">
+                            <input type="number" step="0.01" id="ev-vip-price" value="${Number(vip.price || 29.99)}" placeholder="Price USD" class="px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">
+                            <input type="text" id="ev-vip-badge" value="${escapeHtml(vip.badgeLabel || 'VIP CROWN')}" placeholder="Badge Label" class="px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">
+                            <textarea id="ev-vip-desc" rows="2" class="md:col-span-3 px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">${escapeHtml(vip.description || '')}</textarea>
+                            <textarea id="ev-vip-perks" rows="3" placeholder="One perk per line" class="md:col-span-3 px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">${escapeHtml((vip.perks || []).join('\n'))}</textarea>
+                        </div>
+                    </div>
+
+                    <!-- Telegram Shop Seller -->
+                    <div class="p-4 rounded-2xl border border-sky-200 bg-sky-50/30 space-y-3">
+                        <label class="flex items-center gap-2 font-extrabold text-xs text-sky-800"><input type="checkbox" id="ev-tg-on" ${tgShop.enabled !== false ? 'checked' : ''}> Telegram Shop Seller Program</label>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <input type="text" id="ev-tg-title" value="${escapeHtml(tgShop.title || '')}" placeholder="Program Title" class="px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">
+                            <input type="text" id="ev-tg-comm" value="${escapeHtml(tgShop.commissionText || '')}" placeholder="Commission Text" class="px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">
+                            <input type="url" id="ev-tg-boturl" value="${escapeHtml(tgShop.botUrl || 'https://t.me/adboxshopbot')}" placeholder="Bot URL" class="px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">
+                            <input type="text" id="ev-tg-bothandle" value="${escapeHtml(tgShop.botHandle || '@adboxshopbot')}" placeholder="@botHandle" class="px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">
+                            <textarea id="ev-tg-desc" rows="2" class="md:col-span-2 px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">${escapeHtml(tgShop.description || '')}</textarea>
+                        </div>
+                    </div>
+
+                    <!-- Welcome & Instructions Guide -->
+                    <div class="p-4 rounded-2xl border border-slate-200 admin-surface space-y-3">
+                        <div class="flex flex-wrap gap-4">
+                            <label class="flex items-center gap-2 font-extrabold text-xs"><input type="checkbox" id="wg-on" ${wg.enabled !== false ? 'checked' : ''}> Enable Welcome &amp; Instructions Guide</label>
+                            <label class="flex items-center gap-2 font-semibold text-xs"><input type="checkbox" id="wg-modal" ${wg.showModalOnLogin !== false ? 'checked' : ''}> Auto-Pop Guide After Login/Registration</label>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                            <input type="text" id="wg-title" value="${escapeHtml(wg.title || '')}" placeholder="Welcome Title" class="px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">
+                            <input type="text" id="wg-btntxt" value="${escapeHtml(wg.guideBtnText || '')}" placeholder="Button Text" class="px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">
+                            <input type="text" id="wg-btnurl" value="${escapeHtml(wg.guideBtnUrl || '')}" placeholder="Button URL" class="px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">
+                            <textarea id="wg-msg" rows="2" placeholder="Welcome Message" class="md:col-span-3 px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">${escapeHtml(wg.welcomeMessage || '')}</textarea>
+                            <textarea id="wg-steps" rows="3" placeholder="Instruction steps (one per line)" class="md:col-span-3 px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">${escapeHtml((wg.instructions || []).join('\n'))}</textarea>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="px-6 py-3 rounded-xl bg-indigo-600 text-white font-bold text-sm hover:bg-indigo-700">Save All Events &amp; Guide Settings</button>
+                </form>
+
+                <!-- Sponsors & Useful Sites Manager -->
+                <div class="admin-card bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h3 class="font-extrabold text-base">Sponsors &amp; Useful Sites Showcase</h3>
+                            <p class="text-xs admin-muted text-slate-500">Shown with logo &amp; description on Homepage &amp; Events Hub.</p>
+                        </div>
+                        <button type="button" onclick="window.DevBoxAdmin.openSponsorModal()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700"><i class="fa-solid fa-plus mr-1"></i> Add Sponsor / Site</button>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        ${sponsors.map((sp, idx) => `
+                            <div class="p-4 rounded-2xl border border-slate-200 admin-surface flex items-start justify-between gap-3">
+                                <div class="flex items-start gap-3 min-w-0">
+                                    <img src="${escapeHtml(sp.logoUrl || 'assets/uploads/branding/dev-box-favicon.png')}" class="w-11 h-11 rounded-xl object-contain bg-white border border-slate-100 p-1 flex-shrink-0">
+                                    <div class="min-w-0">
+                                        <p class="font-bold text-sm truncate">${escapeHtml(sp.name)} ${sp.badge ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700">${escapeHtml(sp.badge)}</span>` : ''}</p>
+                                        <p class="text-[11px] text-indigo-600 truncate">${escapeHtml(sp.url)}</p>
+                                        <p class="text-xs admin-muted text-slate-500 line-clamp-2 mt-1">${escapeHtml(sp.role)}</p>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-1 flex-shrink-0">
+                                    <button type="button" onclick="window.DevBoxAdmin.openSponsorModal(${idx})" class="p-2 text-slate-400 hover:text-indigo-600"><i class="fa-solid fa-pen"></i></button>
+                                    <button type="button" onclick="window.DevBoxAdmin.deleteSponsor(${idx})" class="p-2 text-slate-400 hover:text-red-600"><i class="fa-solid fa-trash"></i></button>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    function bindEventsAdminForms() {
+        const bf = document.getElementById('broadcast-form');
+        if (bf) {
+            bf.onsubmit = async (e) => {
+                e.preventDefault();
+                state.data.broadcastNotifications = state.data.broadcastNotifications || [];
+                state.data.broadcastNotifications.unshift({
+                    id: 'bn-' + Date.now(),
+                    title: document.getElementById('bn-title').value.trim(),
+                    text: document.getElementById('bn-text').value.trim(),
+                    type: document.getElementById('bn-type').value,
+                    url: document.getElementById('bn-url').value.trim() || 'events.html',
+                    date: Store.formatDate(new Date()),
+                    active: true
+                });
+                await persist('Notification published to all users!', bf);
+                renderContent();
+            };
+        }
+        const ef = document.getElementById('events-config-form');
+        if (ef) {
+            ef.onsubmit = async (e) => {
+                e.preventDefault();
+                state.data.eventsConfig = {
+                    telegramChannelUrl: document.getElementById('ev-tg-chan').value.trim(),
+                    telegramGroupUrl: document.getElementById('ev-tg-grp').value.trim(),
+                    userSubmissionEnabled: document.getElementById('ev-usersub').checked,
+                    sponsorEnabled: document.getElementById('ev-spon-on').checked,
+                    sponsorMinDonation: parseFloat(document.getElementById('ev-spon-min').value || '10'),
+                    luckyDraw: {
+                        enabled: document.getElementById('ev-lucky-on').checked,
+                        title: document.getElementById('ev-lucky-title').value.trim(),
+                        prizeText: document.getElementById('ev-lucky-prize').value.trim(),
+                        scheduleText: document.getElementById('ev-lucky-sched').value.trim(),
+                        lastWinner: document.getElementById('ev-lucky-winner').value.trim(),
+                        description: document.getElementById('ev-lucky-desc').value.trim(),
+                        minDonation: 1
+                    },
+                    vip: {
+                        enabled: document.getElementById('ev-vip-on').checked,
+                        title: document.getElementById('ev-vip-title').value.trim(),
+                        price: parseFloat(document.getElementById('ev-vip-price').value || '29.99'),
+                        badgeLabel: document.getElementById('ev-vip-badge').value.trim(),
+                        description: document.getElementById('ev-vip-desc').value.trim(),
+                        perks: document.getElementById('ev-vip-perks').value.split('\n').map(x => x.trim()).filter(Boolean)
+                    },
+                    tgShop: {
+                        enabled: document.getElementById('ev-tg-on').checked,
+                        title: document.getElementById('ev-tg-title').value.trim(),
+                        commissionText: document.getElementById('ev-tg-comm').value.trim(),
+                        botUrl: document.getElementById('ev-tg-boturl').value.trim(),
+                        botHandle: document.getElementById('ev-tg-bothandle').value.trim(),
+                        description: document.getElementById('ev-tg-desc').value.trim()
+                    }
+                };
+                state.data.welcomeGuide = {
+                    enabled: document.getElementById('wg-on').checked,
+                    showModalOnLogin: document.getElementById('wg-modal').checked,
+                    title: document.getElementById('wg-title').value.trim(),
+                    guideBtnText: document.getElementById('wg-btntxt').value.trim(),
+                    guideBtnUrl: document.getElementById('wg-btnurl').value.trim(),
+                    welcomeMessage: document.getElementById('wg-msg').value.trim(),
+                    instructions: document.getElementById('wg-steps').value.split('\n').map(x => x.trim()).filter(Boolean)
+                };
+                if (state.data.branding) {
+                    if (state.data.eventsConfig.telegramChannelUrl) state.data.branding.telegramUrl = state.data.eventsConfig.telegramChannelUrl;
+                    if (state.data.eventsConfig.telegramGroupUrl) state.data.branding.telegramGroupUrl = state.data.eventsConfig.telegramGroupUrl;
+                }
+                await persist('Events, VIP, TG Shop & Welcome Guide saved!', ef);
+            };
+        }
+    }
+
+    function openSponsorModal(idx = null) {
+        const { escapeHtml } = Store;
+        const existing = idx !== null ? state.data.sponsors[idx] : null;
+        const sp = existing || { name: '', url: 'https://', logoUrl: '', role: '', badge: 'Sponsor', enabled: true };
+        openModal(`
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-extrabold">${existing ? 'Edit Sponsor / Useful Site' : 'Add Sponsor / Useful Site'}</h3>
+                <button type="button" onclick="window.DevBoxAdmin.closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="sp-admin-form" class="space-y-3 text-sm">
+                <div class="grid grid-cols-2 gap-3">
+                    <div><label class="block text-xs font-bold uppercase mb-1">Site Name *</label><input type="text" id="spf-name" required value="${escapeHtml(sp.name)}" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none"></div>
+                    <div><label class="block text-xs font-bold uppercase mb-1">Badge</label><input type="text" id="spf-badge" value="${escapeHtml(sp.badge || '')}" placeholder="Sponsor / Partner" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none"></div>
+                </div>
+                <div><label class="block text-xs font-bold uppercase mb-1">Site URL *</label><input type="url" id="spf-url" required value="${escapeHtml(sp.url)}" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none"></div>
+                <div>
+                    <label class="block text-xs font-bold uppercase mb-1">Logo Image URL or Upload</label>
+                    <div class="flex gap-2">
+                        <input type="text" id="spf-logo" value="${escapeHtml(sp.logoUrl || '')}" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none">
+                        <label class="px-3 py-2 rounded-xl bg-slate-100 admin-surface text-xs font-bold cursor-pointer flex items-center">Upload <input type="file" accept="image/*" class="hidden" onchange="window.DevBoxAdmin.handleImageUpload(this, 'spf-logo')"></label>
+                    </div>
+                </div>
+                <div><label class="block text-xs font-bold uppercase mb-1">What the site does *</label><textarea id="spf-role" rows="2" required class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none">${escapeHtml(sp.role || '')}</textarea></div>
+                <label class="flex items-center gap-2 font-semibold text-xs"><input type="checkbox" id="spf-vis" ${sp.enabled !== false ? 'checked' : ''}> Visible on Storefront</label>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="window.DevBoxAdmin.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 font-bold">Cancel</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 text-white font-bold">Save Site</button>
+                </div>
+            </form>
+        `);
+        document.getElementById('sp-admin-form').onsubmit = async (e) => {
+            e.preventDefault();
+            const item = {
+                id: sp.id || 'sp-' + Date.now(),
+                name: document.getElementById('spf-name').value.trim(),
+                badge: document.getElementById('spf-badge').value.trim(),
+                url: document.getElementById('spf-url').value.trim(),
+                logoUrl: document.getElementById('spf-logo').value.trim() || 'assets/uploads/branding/dev-box-favicon.png',
+                role: document.getElementById('spf-role').value.trim(),
+                enabled: document.getElementById('spf-vis').checked
+            };
+            state.data.sponsors = state.data.sponsors || [];
+            if (existing) state.data.sponsors[idx] = item;
+            else state.data.sponsors.unshift(item);
+            closeModal();
+            await persist('Sponsor / Useful site saved!');
+            renderContent();
+        };
+    }
+
     // 7. PAGES EDITOR
     function renderPagesTab() {
         const { escapeHtml } = Store;
@@ -1612,19 +1950,27 @@
                 <div class="admin-card bg-white rounded-2xl border border-slate-200 overflow-x-auto">
                     <table class="w-full text-left text-sm">
                         <thead class="bg-slate-50 admin-surface text-xs uppercase text-slate-500 border-b border-slate-200">
-                            <tr><th class="px-4 py-3">User</th><th class="px-4 py-3">Email</th><th class="px-4 py-3">Role</th><th class="px-4 py-3">Referred By</th><th class="px-4 py-3">Invites</th><th class="px-4 py-3">Joined</th></tr>
+                            <tr><th class="px-4 py-3">User</th><th class="px-4 py-3">Email</th><th class="px-4 py-3">Role &amp; Badges</th><th class="px-4 py-3">Referred By</th><th class="px-4 py-3">Invites</th><th class="px-4 py-3">Action</th></tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
-                            ${allUsers.map(u => {
+                            ${allUsers.map((u, uIdx) => {
                                 const invCount = allUsers.filter(x => (x.referredBy || '').toLowerCase() === (u.username || '').toLowerCase()).length;
                                 return `
                                 <tr>
                                     <td class="px-4 py-3 font-bold">${escapeHtml(u.username)}</td>
                                     <td class="px-4 py-3 admin-muted text-slate-500">${escapeHtml(u.email)}</td>
-                                    <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-md text-xs font-bold uppercase ${u.role === 'admin' ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-600'}">${escapeHtml(u.role)}</span></td>
+                                    <td class="px-4 py-3 space-x-1">
+                                        <span class="px-2 py-0.5 rounded-md text-xs font-bold uppercase ${u.role === 'admin' ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-600'}">${escapeHtml(u.role)}</span>
+                                        ${u.vip ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-100 text-amber-800"><i class="fa-solid fa-crown mr-1"></i>VIP</span>' : ''}
+                                        ${u.tgSeller ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-sky-100 text-sky-700"><i class="fa-brands fa-telegram mr-1"></i>Seller</span>' : ''}
+                                    </td>
                                     <td class="px-4 py-3 text-xs">${u.referredBy ? `<span class="font-semibold text-indigo-600">@${escapeHtml(u.referredBy)}</span>` : '<span class="text-slate-400">—</span>'}</td>
                                     <td class="px-4 py-3 text-xs font-bold">${invCount}</td>
-                                    <td class="px-4 py-3 text-xs admin-muted text-slate-500">${escapeHtml(u.joined || '')}</td>
+                                    <td class="px-4 py-3 whitespace-nowrap">
+                                        <button type="button" onclick="window.DevBoxAdmin.toggleUserVipAdmin(${uIdx})" class="px-2.5 py-1 rounded-lg text-xs font-bold ${u.vip ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-slate-100 text-slate-600 hover:bg-amber-50'}">
+                                            <i class="fa-solid fa-crown mr-1"></i>${u.vip ? 'Revoke VIP' : 'Grant VIP'}
+                                        </button>
+                                    </td>
                                 </tr>`;
                             }).join('')}
                         </tbody>
@@ -1680,8 +2026,8 @@
                 <div class="admin-card bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
                     <div class="max-h-80 overflow-y-auto space-y-3">
                         ${msgs.map(m => `
-                            <div class="p-3 rounded-xl ${m.role === 'admin' ? 'bg-indigo-50 text-indigo-900 ml-8' : 'bg-slate-100 admin-surface mr-8'} text-sm">
-                                <p class="text-[11px] font-bold mb-0.5">${escapeHtml(m.sender)} • ${escapeHtml(m.time || '')}</p>
+                            <div class="p-3 rounded-xl ${m.role === 'admin' ? 'bg-indigo-50 text-indigo-900 ml-8' : (m.vip ? 'bg-amber-50 border border-amber-300 mr-8' : 'bg-slate-100 admin-surface mr-8')} text-sm">
+                                <p class="text-[11px] font-bold mb-0.5">${m.vip ? '<span class="px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 text-[9px] font-extrabold mr-1"><i class="fa-solid fa-crown mr-0.5"></i>VIP PRIORITY</span>' : ''}${escapeHtml(m.sender)} • ${escapeHtml(m.time || '')}</p>
                                 <p>${escapeHtml(m.text)}</p>
                             </div>
                         `).join('')}
@@ -2439,8 +2785,10 @@
         saveRequestNote: async (id) => {
             const r = state.data.requests.find(x => x.id === id);
             const inp = document.getElementById(`req-note-${id}`);
+            const urlInp = document.getElementById(`req-url-${id}`);
             if (r && inp) {
                 r.admin_note = inp.value.trim();
+                if (urlInp) r.scriptUrl = urlInp.value.trim();
                 try {
                     await Store.updateRequestItem(r, state.data);
                     showSaveBanner('Developer note saved!', true, Store.isFirebaseMode() ? 'Synced to Cloud Firestore' : 'Saved');
@@ -2463,6 +2811,42 @@
             renderContent();
         },
         selectPage: (sl) => { state.selectedPageSlug = sl; renderContent(); },
+        openSponsorModal,
+        deleteSponsor: async (idx) => {
+            if (!confirm('Remove this sponsor/useful site?')) return;
+            state.data.sponsors.splice(idx, 1);
+            await persist('Sponsor removed!');
+            renderContent();
+        },
+        deleteBroadcast: async (idx) => {
+            state.data.broadcastNotifications.splice(idx, 1);
+            await persist('Notification deleted!');
+            renderContent();
+        },
+        pickLuckyWinner: async () => {
+            const donors = (state.data.unlockLogs || []).filter(o => (o.status === 'approved' || !o.status) && Number(o.amount || 0) > 0);
+            if (!donors.length) {
+                toast('No approved donation entries found yet.', true);
+                return;
+            }
+            const pick = donors[Math.floor(Math.random() * donors.length)];
+            const winnerStr = `@${pick.username} (${pick.date || 'This Week'})`;
+            const inp = document.getElementById('ev-lucky-winner');
+            if (inp) inp.value = winnerStr;
+            state.data.eventsConfig = state.data.eventsConfig || {};
+            state.data.eventsConfig.luckyDraw = state.data.eventsConfig.luckyDraw || {};
+            state.data.eventsConfig.luckyDraw.lastWinner = winnerStr;
+            await persist(`Winner picked: ${winnerStr}`);
+            toast(`Lucky Draw Winner: ${winnerStr}!`);
+        },
+        toggleUserVipAdmin: async (uIdx) => {
+            const u = (state.data.users || [])[uIdx];
+            if (!u) return;
+            await Store.toggleUserVip(u, !u.vip, state.data);
+            showSaveBanner(`${u.vip ? 'Granted' : 'Revoked'} VIP Crown for @${u.username}`, true);
+            toast(u.vip ? 'VIP Crown Granted!' : 'VIP Crown Revoked');
+            renderContent();
+        },
         createNewPage: async () => {
             const title = prompt('New Page Title (e.g. Refund Policy):');
             if (!title) return;
