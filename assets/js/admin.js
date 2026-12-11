@@ -680,8 +680,11 @@
                     </div>
                     <div class="md:col-span-2">
                         <label class="block text-xs font-bold uppercase mb-1">Thumbnail URL or Upload</label>
-                        <div class="flex gap-2">
-                            <input type="text" id="sf-thumb" value="${escapeHtml(s.thumbnail)}" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                        <div class="flex flex-wrap gap-2">
+                            <input type="text" id="sf-thumb" value="${escapeHtml(s.thumbnail)}" class="flex-1 min-w-[200px] px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                            <button type="button" onclick="window.DevBoxAdmin.localizeFieldUrl('sf-thumb', 'sf-title')" class="px-3 py-2.5 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-bold hover:bg-indigo-100" title="Download & host external image on your site">
+                                <i class="fa-solid fa-cloud-arrow-up mr-1"></i> Upload URL to Site
+                            </button>
                             <label class="px-3.5 py-2.5 rounded-xl bg-slate-100 admin-surface text-xs font-bold cursor-pointer flex items-center">
                                 Upload <input type="file" accept="image/*" class="hidden" onchange="window.DevBoxAdmin.handleImageUpload(this, 'sf-thumb')">
                             </label>
@@ -746,13 +749,18 @@
                 }
             }
 
+            let thumbVal = document.getElementById('sf-thumb').value.trim();
+            if (/^https?:\/\//i.test(thumbVal) && (state.data.importSettings?.localizeAssets !== false)) {
+                thumbVal = await localizeAssetToSite(thumbVal, slug);
+            }
+
             const payload = {
                 id: existing ? existing.id : Date.now(),
                 slug,
                 title,
                 category: catSlug,
                 category_name: catObj ? catObj.name : catSlug,
-                thumbnail: document.getElementById('sf-thumb').value.trim(),
+                thumbnail: thumbVal,
                 min_donation: parseFloat(document.getElementById('sf-price').value || '1'),
                 free_via_tasks: document.getElementById('sf-free').checked,
                 license_api: document.getElementById('sf-lic').checked,
@@ -1128,9 +1136,275 @@
         };
     }
 
+    async function fetchExternalImageAsDataUrl(imageUrl) {
+        const proxied = `https://wsrv.nl/?url=${encodeURIComponent(imageUrl)}&w=900&output=jpg&q=82`;
+        let blob = null;
+        try {
+            const r = await fetch(proxied);
+            if (r.ok) blob = await r.blob();
+        } catch {}
+        if (!blob) {
+            const r2 = await fetch(imageUrl);
+            if (!r2.ok) throw new Error('Image fetch failed');
+            blob = await r2.blob();
+        }
+        return await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => {
+                const img = new Image();
+                img.onload = () => {
+                    const maxW = 900;
+                    const scale = img.width > maxW ? (maxW / img.width) : 1;
+                    const c = document.createElement('canvas');
+                    c.width = Math.round(img.width * scale);
+                    c.height = Math.round(img.height * scale);
+                    const ctx = c.getContext('2d');
+                    ctx.drawImage(img, 0, 0, c.width, c.height);
+                    resolve(c.toDataURL('image/jpeg', 0.80));
+                };
+                img.onerror = () => resolve(reader.result);
+                img.src = reader.result;
+            };
+            reader.onerror = reject;
+            reader.readAsDataURL(blob);
+        });
+    }
+
+    async function localizeAssetToSite(imageUrl, slugHint = 'asset') {
+        const url = String(imageUrl || '').trim();
+        if (!url || url.startsWith('data:image/') || url.startsWith('assets/')) return url;
+        if (!/^https?:\/\//i.test(url)) return url;
+
+        const cleanSlug = slugifyTitle(slugHint).slice(0, 40) || 'asset';
+
+        // Tier 1: Node Hybrid Server saves real file under assets/uploads/imported/
+        if (Store.isHybridServer()) {
+            try {
+                const r = await fetch('/api/import-asset', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ imageUrl: url, slug: cleanSlug })
+                });
+                if (r.ok) {
+                    const j = await r.json();
+                    if (j && j.localPath) return j.localPath;
+                }
+            } catch {}
+        }
+
+        // Convert/compress via CORS-friendly canvas relay
+        try {
+            const dataUrl = await fetchExternalImageAsDataUrl(url);
+
+            // Tier 2: If GitHub Sync PAT is configured, upload real asset file to assets/uploads/imported/ in repo
+            const gh = (state.data && state.data.adminConfig && state.data.adminConfig.github) || {};
+            const ghToken = Store.getGitHubToken ? Store.getGitHubToken() : '';
+            if (ghToken && gh.owner && gh.repo) {
+                try {
+                    const b64 = String(dataUrl).split(',')[1] || '';
+                    const shortHash = Math.abs(url.split('').reduce((a, c) => ((a << 5) - a + c.charCodeAt(0)) | 0, 0)).toString(36).slice(0, 6);
+                    const repoPath = `assets/uploads/imported/${cleanSlug}-${shortHash}.jpg`;
+                    const apiUrl = `https://api.github.com/repos/${gh.owner}/${gh.repo}/contents/${repoPath}`;
+                    let sha = undefined;
+                    const chk = await fetch(`${apiUrl}?ref=${gh.branch || 'main'}`, { headers: { Authorization: `Bearer ${ghToken}` } });
+                    if (chk.ok) sha = (await chk.json()).sha;
+                    const putRes = await fetch(apiUrl, {
+                        method: 'PUT',
+                        headers: { Authorization: `Bearer ${ghToken}`, 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            message: `Upload imported asset ${cleanSlug}`,
+                            content: b64,
+                            branch: gh.branch || 'main',
+                            ...(sha ? { sha } : {})
+                        })
+                    });
+                    if (putRes.ok) return repoPath;
+                } catch {}
+            }
+
+            // Tier 3: Store compressed self-hosted JPEG directly in Firestore / site-data
+            return dataUrl;
+        } catch {
+            return url;
+        }
+    }
+
+    async function localizeDraftAssets(draft) {
+        const cfg = (state.data && state.data.importSettings) || {};
+        if (cfg.localizeAssets === false) return draft;
+        const slugHint = draft.slug || draft.title || 'imported';
+        if (draft.thumbnail && /^https?:\/\//i.test(draft.thumbnail)) {
+            draft.thumbnail = await localizeAssetToSite(draft.thumbnail, slugHint);
+        }
+        if (Array.isArray(draft.extraImages) && draft.extraImages.length) {
+            const limited = draft.extraImages.slice(0, 4);
+            const localized = [];
+            for (let i = 0; i < limited.length; i++) {
+                localized.push(await localizeAssetToSite(limited[i], `${slugHint}-${i + 1}`));
+            }
+            draft.extraImages = localized;
+        }
+        draft.assetsLocalized = true;
+        return draft;
+    }
+
+    function openImportSourceModal(idx = null) {
+        const { escapeHtml } = Store;
+        state.data.importSources = state.data.importSources || [];
+        const existing = idx !== null ? state.data.importSources[idx] : null;
+        const src = existing || { id: '', name: '', url: '', defaultCategory: '', autoCollect: true, enabled: true };
+        const cats = state.data.categories || [];
+        openModal(`
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-extrabold">${existing ? 'Edit Saved Source Site' : 'Add Source Site for Auto-Import'}</h3>
+                <button type="button" onclick="window.DevBoxAdmin.closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="imp-src-form" class="space-y-4 text-sm">
+                <div>
+                    <label class="block text-xs font-bold uppercase mb-1">Source Name</label>
+                    <input type="text" id="is-name" required value="${escapeHtml(src.name)}" placeholder="e.g. DevGive Scripts" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase mb-1">Listing / Feed / API URL</label>
+                    <input type="url" id="is-url" required value="${escapeHtml(src.url)}" placeholder="https://devgive.com/scripts" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase mb-1">Default Category (optional)</label>
+                    <select id="is-cat" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                        <option value="">Auto-detect from post</option>
+                        ${cats.map(c => `<option value="${escapeHtml(c.slug)}" ${src.defaultCategory === c.slug ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
+                    </select>
+                </div>
+                <div class="flex flex-wrap gap-4">
+                    <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="is-auto" ${src.autoCollect !== false ? 'checked' : ''}> Auto-collect new posts</label>
+                    <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="is-en" ${src.enabled !== false ? 'checked' : ''}> Enabled</label>
+                </div>
+                <div class="flex justify-end gap-2">
+                    <button type="button" onclick="window.DevBoxAdmin.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 font-bold">Cancel</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 text-white font-bold">Save Source</button>
+                </div>
+            </form>
+        `);
+        document.getElementById('imp-src-form').onsubmit = async (e) => {
+            e.preventDefault();
+            const item = {
+                id: existing?.id || ('src-' + Date.now()),
+                name: document.getElementById('is-name').value.trim(),
+                url: document.getElementById('is-url').value.trim(),
+                defaultCategory: document.getElementById('is-cat').value,
+                autoCollect: document.getElementById('is-auto').checked,
+                enabled: document.getElementById('is-en').checked,
+                lastSyncedAt: existing?.lastSyncedAt || '',
+                lastStats: existing?.lastStats || null
+            };
+            if (existing) state.data.importSources[idx] = item;
+            else state.data.importSources.push(item);
+            await persist('Source site saved!', e.target);
+            closeModal();
+            renderContent();
+        };
+    }
+
+    async function syncSavedSources(targetIndexes = null, isAuto = false) {
+        state.data.importSources = state.data.importSources || [];
+        state.data.importedDrafts = state.data.importedDrafts || [];
+        const sources = state.data.importSources;
+        const indexes = Array.isArray(targetIndexes)
+            ? targetIndexes
+            : sources.map((s, i) => (s.enabled !== false && (!isAuto || s.autoCollect !== false) ? i : -1)).filter(i => i >= 0);
+
+        if (!indexes.length) {
+            if (!isAuto) toast('No enabled saved sources to sync.', true);
+            return 0;
+        }
+
+        const btn = document.getElementById('imp-sync-all-btn');
+        if (btn && !isAuto) {
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i> Syncing Sites...';
+        }
+
+        let totalAdded = 0, totalDupes = 0;
+        for (const i of indexes) {
+            const src = sources[i];
+            if (!src || !src.url) continue;
+            try {
+                const resp = await fetchExternalPage(src.url);
+                const list = parseListingFromResponse(resp, src.url);
+                let srcNew = 0, srcDup = 0;
+                for (const item of list) {
+                    const dup = findDuplicateScript(item, true);
+                    if (dup.isDuplicate) { srcDup++; continue; }
+                    try {
+                        const detailResp = await fetchExternalPage(item.sourceUrl);
+                        const full = parseSinglePostFromResponse(detailResp, item.sourceUrl, item);
+                        if (src.defaultCategory) full.categoryHint = src.defaultCategory;
+                        const finalDup = findDuplicateScript(full, true);
+                        if (finalDup.isDuplicate) { srcDup++; continue; }
+                        await localizeDraftAssets(full);
+                        state.data.importedDrafts.unshift(full);
+                        srcNew++;
+                    } catch {
+                        const fallback = parseSinglePostFromResponse({ kind: 'html', body: '' }, item.sourceUrl, item);
+                        if (src.defaultCategory) fallback.categoryHint = src.defaultCategory;
+                        await localizeDraftAssets(fallback);
+                        state.data.importedDrafts.unshift(fallback);
+                        srcNew++;
+                    }
+                }
+                src.lastSyncedAt = Store.formatDate(new Date()) + ' ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                src.lastStats = { total: list.length, newCount: srcNew, dupCount: srcDup };
+                totalAdded += srcNew;
+                totalDupes += srcDup;
+            } catch (e) {
+                src.lastStats = { total: 0, newCount: 0, dupCount: 0, error: e.message };
+            }
+        }
+
+        state.data.importSettings = state.data.importSettings || {};
+        if (isAuto) state.data.importSettings.lastAutoCollectAt = new Date().toISOString();
+
+        if (totalAdded > 0 || !isAuto) {
+            await Store.saveData(state.data);
+            updateHybridPill();
+            renderNav();
+        }
+
+        if (!isAuto) {
+            toast(`Synced ${indexes.length} site(s): ${totalAdded} new held, ${totalDupes} duplicates detected & skipped!`);
+            renderContent();
+        } else if (totalAdded > 0) {
+            toast(`Auto-collected ${totalAdded} new post(s) from saved sites into Hold Queue!`);
+            if (state.activeTab === 'importer') renderContent();
+        }
+        return totalAdded;
+    }
+
+    async function inspectSavedSource(idx) {
+        const src = (state.data.importSources || [])[idx];
+        if (!src) return;
+        state.importMode = 'scan';
+        state.importUrl = src.url;
+        renderContent();
+        await scanImportListing();
+    }
+
+    async function maybeAutoCollectOnOpen() {
+        const cfg = (state.data && state.data.importSettings) || {};
+        if (!cfg.autoCollectOnOpen) return;
+        const sources = (state.data && state.data.importSources) || [];
+        if (!sources.some(s => s.enabled !== false && s.autoCollect !== false)) return;
+        const lastTs = cfg.lastAutoCollectAt ? new Date(cfg.lastAutoCollectAt).getTime() : 0;
+        const cooldownMs = (Number(cfg.cooldownHours || 6)) * 3600000;
+        if (lastTs && (Date.now() - lastTs) < cooldownMs) return;
+        setTimeout(() => { syncSavedSources(null, true).catch(() => {}); }, 1200);
+    }
+
     function renderImporterTab() {
         const { escapeHtml } = Store;
         const held = state.data.importedDrafts || [];
+        const sources = state.data.importSources || [];
+        const impCfg = state.data.importSettings || {};
         const scanItems = state.importScanItems || [];
         const newCount = scanItems.filter(x => !x._dup?.isDuplicate).length;
         const dupCount = scanItems.length - newCount;
@@ -1142,17 +1416,96 @@
                 <div class="admin-card bg-gradient-to-r from-indigo-600 via-indigo-700 to-purple-700 rounded-2xl p-6 text-white shadow-lg">
                     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
                         <div>
-                            <span class="px-2.5 py-0.5 rounded-full bg-white/15 text-[10px] font-extrabold uppercase tracking-wider">Content Importer &amp; Hold Queue</span>
-                            <h3 class="text-xl font-extrabold mt-1.5">Copy Posts from External Sites with Auto-Duplicate Guard</h3>
-                            <p class="text-xs text-indigo-100 mt-1 max-w-2xl">Scan any listing page (like <strong>devgive.com/scripts</strong>) or single post URL. Copied posts go to the <strong>Hold Queue</strong> (never auto-published), duplicates already on your site are auto-detected, and you can set price or leave the download link blank for manual delivery.</p>
+                            <span class="px-2.5 py-0.5 rounded-full bg-white/15 text-[10px] font-extrabold uppercase tracking-wider">Multi-Site Auto-Importer &amp; Hold Queue</span>
+                            <h3 class="text-xl font-extrabold mt-1.5">Auto-Collect Posts, Upload Assets to Your Site &amp; Block Duplicates</h3>
+                            <p class="text-xs text-indigo-100 mt-1 max-w-2xl">Save multiple source websites below to auto-collect new posts into the <strong>Hold Queue</strong>, upload all post images onto your own site, and auto-detect duplicates already published.</p>
                         </div>
                         <div class="flex items-center gap-3 flex-shrink-0 bg-white/10 rounded-2xl px-4 py-3 border border-white/15">
+                            <div class="text-center pr-3 border-r border-white/15">
+                                <p class="text-2xl font-extrabold">${sources.filter(s => s.enabled !== false).length}</p>
+                                <p class="text-[10px] uppercase font-bold text-indigo-200">Saved Sites</p>
+                            </div>
                             <div class="text-center">
                                 <p class="text-2xl font-extrabold">${held.length}</p>
                                 <p class="text-[10px] uppercase font-bold text-indigo-200">On Hold</p>
                             </div>
                         </div>
                     </div>
+                </div>
+
+                <!-- Saved Multi-Site Sources & Auto-Collector -->
+                <div class="admin-card bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                        <div>
+                            <h3 class="font-extrabold text-base flex items-center gap-2"><i class="fa-solid fa-layer-group text-indigo-600"></i> Saved Source Sites &amp; Auto-Collector</h3>
+                            <p class="text-xs admin-muted text-slate-500">Save multiple sites here. Auto-collect checks enabled sites, flags duplicates, uploads images to your site, and holds new posts for review.</p>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" onclick="window.DevBoxAdmin.openImportSourceModal()" class="px-3.5 py-2 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-bold hover:bg-indigo-100">
+                                <i class="fa-solid fa-plus mr-1"></i> Add Source Site
+                            </button>
+                            <button type="button" id="imp-sync-all-btn" onclick="window.DevBoxAdmin.syncSavedSources()" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 shadow-sm">
+                                <i class="fa-solid fa-rotate mr-1.5"></i> Sync All Enabled Sites
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap gap-5 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
+                        <label class="flex items-center gap-2 font-bold text-slate-700 cursor-pointer">
+                            <input type="checkbox" ${impCfg.autoCollectOnOpen !== false ? 'checked' : ''} onchange="window.DevBoxAdmin.toggleImportSetting('autoCollectOnOpen', this.checked)" class="accent-indigo-600">
+                            Auto-collect new posts when Admin opens (every ${Number(impCfg.cooldownHours || 6)}h)
+                        </label>
+                        <label class="flex items-center gap-2 font-bold text-slate-700 cursor-pointer">
+                            <input type="checkbox" ${impCfg.localizeAssets !== false ? 'checked' : ''} onchange="window.DevBoxAdmin.toggleImportSetting('localizeAssets', this.checked)" class="accent-indigo-600">
+                            Auto-upload all post images &amp; assets to my site
+                        </label>
+                    </div>
+
+                    ${sources.length === 0 ? `<p class="text-xs text-slate-400">No source sites saved yet. Click "+ Add Source Site" above.</p>` : `
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            ${sources.map((src, idx) => {
+                                const st = src.lastStats;
+                                return `
+                                <div class="p-4 rounded-2xl border ${src.enabled === false ? 'border-slate-200 opacity-60' : 'border-slate-200'} admin-surface space-y-2.5">
+                                    <div class="flex items-start justify-between gap-2">
+                                        <div class="min-w-0">
+                                            <div class="flex flex-wrap items-center gap-1.5">
+                                                <h4 class="font-extrabold text-sm truncate">${escapeHtml(src.name)}</h4>
+                                                ${src.autoCollect !== false ? `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-extrabold">Auto</span>` : ''}
+                                                ${src.enabled === false ? `<span class="px-2 py-0.5 rounded bg-slate-200 text-slate-600 text-[10px] font-bold">Off</span>` : ''}
+                                            </div>
+                                            <p class="text-[11px] text-slate-500 truncate">${escapeHtml(src.url)}</p>
+                                        </div>
+                                        <div class="flex items-center gap-1 flex-shrink-0">
+                                            <button type="button" onclick="window.DevBoxAdmin.openImportSourceModal(${idx})" class="p-1.5 text-slate-400 hover:text-indigo-600" title="Edit"><i class="fa-solid fa-pen"></i></button>
+                                            <button type="button" onclick="window.DevBoxAdmin.deleteImportSource(${idx})" class="p-1.5 text-slate-400 hover:text-red-600" title="Delete"><i class="fa-solid fa-trash"></i></button>
+                                        </div>
+                                    </div>
+                                    ${st ? `
+                                        <div class="flex flex-wrap items-center gap-1.5 text-[10px]">
+                                            ${st.error
+                                                ? `<span class="px-2 py-0.5 rounded bg-red-100 text-red-700 font-bold">Sync error: ${escapeHtml(st.error).slice(0, 45)}</span>`
+                                                : `
+                                                    <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-bold">Scanned: ${st.total}</span>
+                                                    <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold">New Held: ${st.newCount}</span>
+                                                    <span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 font-bold">Duplicates: ${st.dupCount}</span>
+                                                `}
+                                            ${src.lastSyncedAt ? `<span class="text-slate-400 ml-auto">${escapeHtml(src.lastSyncedAt)}</span>` : ''}
+                                        </div>
+                                    ` : `<p class="text-[11px] text-slate-400">Not synced yet</p>`}
+                                    <div class="flex gap-2 pt-1">
+                                        <button type="button" onclick="window.DevBoxAdmin.inspectSavedSource(${idx})" class="flex-1 py-1.5 px-3 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-bold hover:bg-indigo-100">
+                                            <i class="fa-solid fa-magnifying-glass mr-1"></i> Inspect &amp; Show Duplicates
+                                        </button>
+                                        <button type="button" onclick="window.DevBoxAdmin.syncSavedSources([${idx}])" class="py-1.5 px-3 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700">
+                                            <i class="fa-solid fa-cloud-arrow-down mr-1"></i> Collect New
+                                        </button>
+                                    </div>
+                                </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    `}
                 </div>
 
                 <!-- Fetcher Console -->
@@ -1341,11 +1694,14 @@
                 const full = parseSinglePostFromResponse(detailResp, item.sourceUrl, item);
                 const finalDup = findDuplicateScript(full, true);
                 if (finalDup.isDuplicate) { skippedDupes++; continue; }
+                await localizeDraftAssets(full);
                 state.data.importedDrafts.unshift(full);
                 added++;
             } catch {
                 // Fallback to listing card metadata if detail fetch fails
-                state.data.importedDrafts.unshift(parseSinglePostFromResponse({ kind: 'html', body: '' }, item.sourceUrl, item));
+                const fb = parseSinglePostFromResponse({ kind: 'html', body: '' }, item.sourceUrl, item);
+                await localizeDraftAssets(fb);
+                state.data.importedDrafts.unshift(fb);
                 added++;
             }
         }
@@ -1380,9 +1736,10 @@
                 renderContent();
                 return;
             }
+            await localizeDraftAssets(full);
             state.data.importedDrafts = state.data.importedDrafts || [];
             state.data.importedDrafts.unshift(full);
-            await persist(`Copied "${full.title}" into Hold Queue!`);
+            await persist(`Copied "${full.title}" (assets uploaded) into Hold Queue!`);
             state.importSingleUrl = '';
         } catch (e) {
             toast('Import failed: ' + e.message, true);
@@ -1401,9 +1758,10 @@
         if (dup.isDuplicate) {
             return toast(`Duplicate detected: Matches "${dup.matchedItem.title}" (${dup.reason})!`, true);
         }
+        await localizeDraftAssets(full);
         state.data.importedDrafts = state.data.importedDrafts || [];
         state.data.importedDrafts.unshift(full);
-        await persist(`Extracted "${full.title}" into Hold Queue!`);
+        await persist(`Extracted "${full.title}" (assets uploaded) into Hold Queue!`);
         renderContent();
     }
 
@@ -3395,6 +3753,7 @@
                         document.getElementById('sidebar-brand-name').textContent = state.data.branding?.siteName || 'Dev-Box';
                         applySidebarCollapse();
                         renderContent();
+                        maybeAutoCollectOnOpen();
                     } catch (ex) {
                         err.textContent = ex.message || 'Firebase Admin login failed.';
                         err.classList.remove('hidden');
@@ -3410,6 +3769,7 @@
                     document.getElementById('sidebar-brand-name').textContent = state.data.branding?.siteName || 'Dev-Box';
                     applySidebarCollapse();
                     renderContent();
+                    maybeAutoCollectOnOpen();
                 } else {
                     err.textContent = 'Invalid admin email or password.';
                     err.classList.remove('hidden');
@@ -3422,6 +3782,7 @@
         document.getElementById('sidebar-brand-name').textContent = state.data.branding?.siteName || 'Dev-Box';
         applySidebarCollapse();
         renderContent();
+        maybeAutoCollectOnOpen();
     }
 
     window.DevBoxAdmin = {
@@ -3963,6 +4324,29 @@
         },
         setImportMode: (m) => { state.importMode = m; renderContent(); },
         toggleImportHideDupes: (v) => { state.importHideDupes = !!v; renderContent(); },
+        openImportSourceModal,
+        syncSavedSources,
+        inspectSavedSource,
+        deleteImportSource: async (idx) => {
+            if (!confirm('Remove this saved source site?')) return;
+            state.data.importSources.splice(idx, 1);
+            await persist('Source site removed.');
+            renderContent();
+        },
+        toggleImportSetting: async (key, val) => {
+            state.data.importSettings = state.data.importSettings || {};
+            state.data.importSettings[key] = !!val;
+            await persist('Auto-importer setting updated.');
+        },
+        localizeFieldUrl: async (fieldId, titleFieldId) => {
+            const inp = document.getElementById(fieldId);
+            if (!inp || !inp.value.trim()) return toast('Paste an external image URL first.', true);
+            const slugHint = (document.getElementById(titleFieldId)?.value || 'script').trim();
+            toast('Uploading image asset to your site...');
+            const out = await localizeAssetToSite(inp.value.trim(), slugHint);
+            inp.value = out;
+            toast('Image uploaded/saved onto your site!');
+        },
         scanImportListing,
         holdSelectedScanItems,
         importSinglePostUrl,

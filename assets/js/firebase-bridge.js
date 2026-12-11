@@ -190,6 +190,8 @@
             eventsConfig: data.eventsConfig || {},
             sponsors: data.sponsors || [],
             importedDrafts: data.importedDrafts || [],
+            importSources: data.importSources || [],
+            importSettings: data.importSettings || {},
             broadcastNotifications: data.broadcastNotifications || [],
             firebaseConfig: data.firebaseConfig || {}
         };
@@ -246,6 +248,8 @@
             eventsConfig: data.eventsConfig || {},
             sponsors: data.sponsors || [],
             importedDrafts: data.importedDrafts || [],
+            importSources: data.importSources || [],
+            importSettings: data.importSettings || {},
             broadcastNotifications: data.broadcastNotifications || [],
             firebaseConfig: data.firebaseConfig || {}
         };

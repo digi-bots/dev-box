@@ -73,6 +73,58 @@ const server = http.createServer((req, res) => {
         return;
     }
 
+    if (pathname === '/api/import-asset' && req.method === 'POST') {
+        let body = '';
+        req.on('data', chunk => {
+            body += chunk;
+            if (body.length > 8 * 1024 * 1024) req.destroy();
+        });
+        req.on('end', async () => {
+            try {
+                const payload = JSON.parse(body || '{}');
+                const imageUrl = String(payload.imageUrl || '').trim();
+                const slugHint = String(payload.slug || 'asset').toLowerCase().replace(/[^a-z0-9-]+/g, '-').slice(0, 48) || 'asset';
+                const parsed = new URL(imageUrl);
+                if (!['http:', 'https:'].includes(parsed.protocol)) {
+                    res.writeHead(400, { 'Content-Type': 'application/json' });
+                    return res.end(JSON.stringify({ error: 'Invalid URL scheme' }));
+                }
+                const host = parsed.hostname.toLowerCase();
+                if (host === 'localhost' || host === '127.0.0.1' || host === '0.0.0.0' || host.startsWith('10.') || host.startsWith('192.168.') || host.startsWith('169.254.')) {
+                    res.writeHead(403, { 'Content-Type': 'application/json' });
+                    return res.end(JSON.stringify({ error: 'Blocked host' }));
+                }
+                const resp = await fetch(parsed.toString(), {
+                    headers: { 'User-Agent': 'Mozilla/5.0 Chrome/125.0 Safari/537.36' },
+                    redirect: 'follow'
+                });
+                if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                const ct = (resp.headers.get('content-type') || '').toLowerCase();
+                if (!ct.startsWith('image/')) throw new Error('URL is not an image (' + ct + ')');
+                const buf = Buffer.from(await resp.arrayBuffer());
+                if (buf.length > 5 * 1024 * 1024) throw new Error('Image exceeds 5MB limit');
+
+                let ext = '.jpg';
+                if (ct.includes('png')) ext = '.png';
+                else if (ct.includes('webp')) ext = '.webp';
+                else if (ct.includes('gif')) ext = '.gif';
+
+                const crypto = require('crypto');
+                const hash = crypto.createHash('md5').update(parsed.toString()).digest('hex').slice(0, 10);
+                const dir = path.join(ROOT, 'assets', 'uploads', 'imported');
+                fs.mkdirSync(dir, { recursive: true });
+                const fileName = `${slugHint}-${hash}${ext}`;
+                fs.writeFileSync(path.join(dir, fileName), buf);
+                res.writeHead(200, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ ok: true, localPath: `assets/uploads/imported/${fileName}` }));
+            } catch (e) {
+                res.writeHead(400, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ error: e.message || 'Asset upload failed' }));
+            }
+        });
+        return;
+    }
+
     if (pathname === '/api/site-data' && req.method === 'POST') {
         let body = '';
         req.on('data', chunk => {

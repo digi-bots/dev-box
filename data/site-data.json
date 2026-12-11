@@ -2905,5 +2905,33 @@
       "active": true
     }
   ],
-  "importedDrafts": []
+  "importedDrafts": [],
+  "importSources": [
+    {
+      "id": "src-devgive-1",
+      "name": "DevGive Scripts (Page 1)",
+      "url": "https://devgive.com/scripts",
+      "defaultCategory": "",
+      "autoCollect": true,
+      "enabled": true,
+      "lastSyncedAt": "",
+      "lastStats": null
+    },
+    {
+      "id": "src-devgive-2",
+      "name": "DevGive Scripts (Page 2)",
+      "url": "https://devgive.com/scripts?page=2",
+      "defaultCategory": "",
+      "autoCollect": false,
+      "enabled": true,
+      "lastSyncedAt": "",
+      "lastStats": null
+    }
+  ],
+  "importSettings": {
+    "autoCollectOnOpen": true,
+    "cooldownHours": 6,
+    "localizeAssets": true,
+    "lastAutoCollectAt": ""
+  }
 }
