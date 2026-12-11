@@ -34,6 +34,45 @@ const server = http.createServer((req, res) => {
         return res.end(JSON.stringify({ ok: true, mode: 'node-hybrid' }));
     }
 
+    if (pathname === '/api/import-fetch' && req.method === 'GET') {
+        const targetRaw = reqUrl.searchParams.get('url') || '';
+        (async () => {
+            try {
+                const parsed = new URL(targetRaw);
+                if (!['http:', 'https:'].includes(parsed.protocol)) {
+                    res.writeHead(400, { 'Content-Type': 'application/json' });
+                    return res.end(JSON.stringify({ error: 'Only http/https URLs are supported.' }));
+                }
+                const host = parsed.hostname.toLowerCase();
+                if (host === 'localhost' || host === '127.0.0.1' || host === '0.0.0.0' || host.startsWith('10.') || host.startsWith('192.168.') || host.startsWith('169.254.')) {
+                    res.writeHead(403, { 'Content-Type': 'application/json' });
+                    return res.end(JSON.stringify({ error: 'Private/local network URLs are blocked.' }));
+                }
+                const resp = await fetch(parsed.toString(), {
+                    headers: {
+                        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/125.0 Safari/537.36',
+                        'Accept': 'text/html,application/xhtml+xml,application/json,application/xml;q=0.9,*/*;q=0.8'
+                    },
+                    redirect: 'follow'
+                });
+                const text = await resp.text();
+                res.writeHead(resp.ok ? 200 : resp.status, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({
+                    ok: resp.ok,
+                    status: resp.status,
+                    url: parsed.toString(),
+                    finalUrl: resp.url || parsed.toString(),
+                    contentType: resp.headers.get('content-type') || 'text/html',
+                    body: text.slice(0, 1500000)
+                }));
+            } catch (e) {
+                res.writeHead(502, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ error: e.message || 'Fetch failed' }));
+            }
+        })();
+        return;
+    }
+
     if (pathname === '/api/site-data' && req.method === 'POST') {
         let body = '';
         req.on('data', chunk => {

@@ -189,6 +189,7 @@
             welcomeGuide: data.welcomeGuide || {},
             eventsConfig: data.eventsConfig || {},
             sponsors: data.sponsors || [],
+            importedDrafts: data.importedDrafts || [],
             broadcastNotifications: data.broadcastNotifications || [],
             firebaseConfig: data.firebaseConfig || {}
         };
@@ -244,6 +245,7 @@
             welcomeGuide: data.welcomeGuide || {},
             eventsConfig: data.eventsConfig || {},
             sponsors: data.sponsors || [],
+            importedDrafts: data.importedDrafts || [],
             broadcastNotifications: data.broadcastNotifications || [],
             firebaseConfig: data.firebaseConfig || {}
         };

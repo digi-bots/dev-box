@@ -18,6 +18,11 @@
         reqFilter: 'all',
         userSubTab: 'users',
         selectedPageSlug: 'privacy-policy',
+        importUrl: 'https://devgive.com/scripts',
+        importSingleUrl: '',
+        importScanItems: [],
+        importHideDupes: false,
+        importMode: 'scan',
         dark: localStorage.getItem(THEME_KEY) === 'dark',
         sidebarCollapsed: localStorage.getItem(SIDEBAR_COLLAPSE_KEY) === 'true'
     };
@@ -25,6 +30,7 @@
     const NAV_ITEMS = [
         { id: 'overview', label: 'Dashboard Overview', icon: 'fa-solid fa-gauge-high' },
         { id: 'scripts', label: 'Scripts Manager', icon: 'fa-solid fa-code' },
+        { id: 'importer', label: 'Import & Scraper', icon: 'fa-solid fa-cloud-arrow-down' },
         { id: 'categories', label: 'Categories', icon: 'fa-solid fa-folder-tree' },
         { id: 'menus', label: 'Menus & Sub-Menus', icon: 'fa-solid fa-bars-staggered' },
         { id: 'homepage', label: 'Homepage & Hero', icon: 'fa-solid fa-wand-magic-sparkles' },
@@ -202,11 +208,13 @@
         const c = !!state.sidebarCollapsed;
         nav.innerHTML = NAV_ITEMS.map(item => {
             const active = state.activeTab === item.id;
+            const heldCount = item.id === 'importer' ? ((state.data && state.data.importedDrafts) || []).length : 0;
             return `
                 <button type="button" onclick="window.DevBoxAdmin.switchTab('${item.id}')" title="${item.label}"
                     class="w-full flex items-center ${c ? 'lg:justify-center px-3 lg:px-0' : 'gap-3 px-3.5'} gap-3 py-2.5 rounded-xl font-semibold transition ${active ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}">
                     <i class="${item.icon} w-5 text-center flex-shrink-0"></i>
-                    <span class="truncate ${c ? 'lg:hidden' : ''}">${item.label}</span>
+                    <span class="truncate flex-1 text-left ${c ? 'lg:hidden' : ''}">${item.label}</span>
+                    ${heldCount > 0 && !c ? `<span class="px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold">${heldCount}</span>` : ''}
                 </button>
             `;
         }).join('');
@@ -226,6 +234,7 @@
         switch (state.activeTab) {
             case 'overview': el.innerHTML = renderOverview(); break;
             case 'scripts': el.innerHTML = renderScriptsTab(); break;
+            case 'importer': el.innerHTML = renderImporterTab(); break;
             case 'categories': el.innerHTML = renderCategoriesTab(); break;
             case 'menus': el.innerHTML = renderMenusTab(); break;
             case 'homepage': el.innerHTML = renderHomepageTab(); bindHomepageForm(); break;
@@ -458,6 +467,7 @@
             if (state.scriptStatus === 'featured' && !s.featured) return false;
             if (state.scriptStatus === 'draft' && s.status !== 'draft') return false;
             if (state.scriptStatus === 'published' && s.status === 'draft') return false;
+            if (state.scriptStatus === 'nolink' && s.download_url && s.download_url !== '#') return false;
             if (q && !`${s.title} ${s.category_name} ${s.slug}`.toLowerCase().includes(q)) return false;
             return true;
         });
@@ -485,6 +495,7 @@
                             <option value="published" ${state.scriptStatus === 'published' ? 'selected' : ''}>Published</option>
                             <option value="featured" ${state.scriptStatus === 'featured' ? 'selected' : ''}>Featured on Home</option>
                             <option value="free" ${state.scriptStatus === 'free' ? 'selected' : ''}>Free via Task</option>
+                            <option value="nolink" ${state.scriptStatus === 'nolink' ? 'selected' : ''}>Manual Delivery (No Link)</option>
                             <option value="draft" ${state.scriptStatus === 'draft' ? 'selected' : ''}>Draft</option>
                         </select>
                     </div>
@@ -521,6 +532,7 @@
                                     <td class="px-4 py-3">
                                         <span class="font-bold">$${Number(s.min_donation || 1).toFixed(2)}</span>
                                         ${s.free_via_tasks ? '<span class="ml-1 text-[10px] px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold">Free Task</span>' : ''}
+                                        ${(!s.download_url || s.download_url === '#') ? '<span class="ml-1 text-[10px] px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold" title="No download URL set yet — manual delivery on unlock">Manual Link</span>' : ''}
                                     </td>
                                     <td class="px-4 py-3">
                                         <div class="flex items-center gap-1.5">
@@ -583,23 +595,62 @@
         `;
     }
 
-    function openScriptModal(id = null) {
+    function openScriptModal(id = null, stagedDraft = null) {
         const { escapeHtml } = Store;
         const cats = state.data.categories || [];
         const existing = id ? (state.data.scripts || []).find(s => s.id === id) : null;
-        const s = existing || {
+        const fromDraft = !existing && stagedDraft ? stagedDraft : null;
+        const guessCatSlug = fromDraft && fromDraft.categoryHint
+            ? ((cats.find(c => c.slug === fromDraft.categoryHint || c.name.toLowerCase() === String(fromDraft.categoryHint).toLowerCase()) || {}).slug || cats[0]?.slug || 'saas')
+            : (cats[0]?.slug || 'saas');
+
+        const s = existing || (fromDraft ? {
+            id: null,
+            title: fromDraft.title || '',
+            slug: fromDraft.slug || '',
+            category: guessCatSlug,
+            thumbnail: fromDraft.thumbnail || 'assets/uploads/thumbnails/c4d0e1bbfafb8278ccde4932f02a5294.jpg',
+            min_donation: Number(fromDraft.min_donation || 1.00),
+            free_via_tasks: fromDraft.free_via_tasks !== false,
+            license_api: true,
+            featured: false,
+            status: 'published',
+            demo_url: fromDraft.demo_url || '',
+            download_url: '',
+            zip_password: 'dev-box-open-source',
+            description: fromDraft.description || '',
+            features: (Array.isArray(fromDraft.features) && fromDraft.features.length)
+                ? fromDraft.features
+                : ['Fully Responsive Design (Mobile & Desktop)', 'Clean & Well-Documented Source Code'],
+            sourceUrl: fromDraft.sourceUrl || '',
+            importedFrom: fromDraft.importedFrom || ''
+        } : {
             id: null, title: '', slug: '', category: cats[0]?.slug || 'saas',
             thumbnail: 'assets/uploads/thumbnails/c4d0e1bbfafb8278ccde4932f02a5294.jpg',
             min_donation: 1.00, free_via_tasks: true, license_api: true, featured: false,
-            status: 'published', demo_url: '', download_url: '#', zip_password: 'dev-box-open-source',
+            status: 'published', demo_url: '', download_url: '', zip_password: 'dev-box-open-source',
             description: '', features: ['Fully Responsive Design (Mobile & Desktop)', 'Clean & Well-Documented Source Code']
-        };
+        });
+
+        const dupCheck = !existing ? findDuplicateScript({ title: s.title, slug: s.slug, sourceUrl: s.sourceUrl }, false) : { isDuplicate: false };
+        const extraImgs = (fromDraft && Array.isArray(fromDraft.extraImages)) ? fromDraft.extraImages.slice(0, 6) : [];
+        const dlDisplayVal = (s.download_url && s.download_url !== '#') ? s.download_url : '';
 
         openModal(`
             <div class="flex items-center justify-between mb-4">
-                <h3 class="text-lg font-extrabold">${existing ? 'Edit Script' : 'Add New Script'}</h3>
+                <h3 class="text-lg font-extrabold">${existing ? 'Edit Script' : (fromDraft ? 'Review Held Import & Publish' : 'Add New Script')}</h3>
                 <button type="button" onclick="window.DevBoxAdmin.closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
             </div>
+            ${fromDraft ? `
+                <div class="mb-4 p-3 rounded-xl ${dupCheck.isDuplicate ? 'bg-red-50 border border-red-200 text-red-800' : 'bg-indigo-50 border border-indigo-200 text-indigo-800'} text-xs space-y-1">
+                    <p class="font-extrabold">
+                        ${dupCheck.isDuplicate
+                            ? `<i class="fa-solid fa-triangle-exclamation mr-1"></i> Duplicate Warning: Matches existing script "${escapeHtml(dupCheck.matchedItem.title)}" (${escapeHtml(dupCheck.reason)})`
+                            : `<i class="fa-solid fa-circle-info mr-1"></i> Imported from ${escapeHtml(fromDraft.importedFrom || fromDraft.sourceUrl || 'External Site')} — Review details, set price & click Publish.`}
+                    </p>
+                    <p>Leave <strong>Download URL</strong> blank if you want to deliver the link manually after user task/donation.</p>
+                </div>
+            ` : ''}
             <form id="script-form" class="space-y-4 text-sm">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div class="md:col-span-2">
@@ -635,14 +686,20 @@
                                 Upload <input type="file" accept="image/*" class="hidden" onchange="window.DevBoxAdmin.handleImageUpload(this, 'sf-thumb')">
                             </label>
                         </div>
+                        ${extraImgs.length ? `
+                            <div class="mt-2 flex flex-wrap gap-2">
+                                <span class="text-[11px] font-bold text-slate-500 self-center">Scraped images:</span>
+                                ${extraImgs.map(im => `<button type="button" onclick="document.getElementById('sf-thumb').value='${escapeHtml(im)}'" class="w-12 h-9 rounded-lg overflow-hidden border border-slate-200 hover:border-indigo-500" title="Use as Thumbnail"><img src="${escapeHtml(im)}" class="w-full h-full object-cover"></button>`).join('')}
+                            </div>
+                        ` : ''}
                     </div>
                     <div>
                         <label class="block text-xs font-bold uppercase mb-1">Demo Video URL</label>
                         <input type="text" id="sf-demo" value="${escapeHtml(s.demo_url || '')}" placeholder="https://youtu.be/..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
                     </div>
                     <div>
-                        <label class="block text-xs font-bold uppercase mb-1">Download URL</label>
-                        <input type="text" id="sf-dl" value="${escapeHtml(s.download_url || '#')}" placeholder="https://..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                        <label class="block text-xs font-bold uppercase mb-1">Download URL <span class="text-[10px] font-normal text-amber-600">(optional — blank = manual delivery)</span></label>
+                        <input type="text" id="sf-dl" value="${escapeHtml(dlDisplayVal)}" placeholder="Leave blank for manual link delivery or paste URL" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
                     </div>
                     <div class="md:col-span-2">
                         <label class="block text-xs font-bold uppercase mb-1">ZIP Password</label>
@@ -657,7 +714,7 @@
                     </div>
                     <div class="md:col-span-2">
                         <label class="block text-xs font-bold uppercase mb-1">Description</label>
-                        <textarea id="sf-desc" rows="3" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">${escapeHtml(s.description || '')}</textarea>
+                        <textarea id="sf-desc" rows="4" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">${escapeHtml(s.description || '')}</textarea>
                     </div>
                     <div class="md:col-span-2">
                         <label class="block text-xs font-bold uppercase mb-1">Key Features (one per line)</label>
@@ -666,7 +723,7 @@
                 </div>
                 <div class="flex justify-end gap-2 pt-2">
                     <button type="button" onclick="window.DevBoxAdmin.closeModal()" class="px-4 py-2.5 rounded-xl border border-slate-200 font-bold">Cancel</button>
-                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white font-bold hover:bg-indigo-700">Save Script</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white font-bold hover:bg-indigo-700">${fromDraft ? 'Publish Script' : 'Save Script'}</button>
                 </div>
             </form>
         `);
@@ -679,6 +736,15 @@
             const rawSlug = document.getElementById('sf-slug').value.trim();
             const slug = rawSlug || title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
             const features = document.getElementById('sf-featlist').value.split('\n').map(x => x.trim()).filter(Boolean);
+
+            if (!existing) {
+                const dupe = findDuplicateScript({ title, slug, sourceUrl: s.sourceUrl || '' }, false);
+                if (dupe.isDuplicate) {
+                    if (!confirm(`Duplicate detected! "${dupe.matchedItem.title}" is already on your site (${dupe.reason}). Still publish anyway?`)) {
+                        return;
+                    }
+                }
+            }
 
             const payload = {
                 id: existing ? existing.id : Date.now(),
@@ -695,10 +761,12 @@
                 publishedAt: (existing && existing.publishedAt) || new Date().toISOString(),
                 status: document.getElementById('sf-status').value,
                 demo_url: document.getElementById('sf-demo').value.trim(),
-                download_url: document.getElementById('sf-dl').value.trim() || '#',
+                download_url: document.getElementById('sf-dl').value.trim(),
                 zip_password: document.getElementById('sf-pass').value.trim(),
                 description: document.getElementById('sf-desc').value.trim(),
                 features,
+                sourceUrl: (existing && existing.sourceUrl) || s.sourceUrl || '',
+                importedFrom: (existing && existing.importedFrom) || s.importedFrom || '',
                 updated_at: Store.formatDate(new Date()),
                 downloads: existing ? existing.downloads : 0
             };
@@ -708,6 +776,9 @@
                 state.data.scripts[idx] = payload;
             } else {
                 state.data.scripts.unshift(payload);
+            }
+            if (fromDraft && Array.isArray(state.data.importedDrafts)) {
+                state.data.importedDrafts = state.data.importedDrafts.filter(d => d.id !== fromDraft.id);
             }
             const btn = setFormSubmitting(this);
             if (document.getElementById('sf-notify')?.checked && payload.status !== 'draft') {
@@ -721,12 +792,14 @@
                     date: Store.formatDate(new Date()),
                     active: true
                 });
-                await Store.saveData(state.data);
             }
             await Store.saveScriptItem(payload, state.data);
+            if (fromDraft || document.getElementById('sf-notify')?.checked) {
+                await Store.saveData(state.data);
+            }
             updateHybridPill();
             closeModal();
-            showSaveConfirmation(existing ? 'Script updated!' : 'New script added!', btn);
+            showSaveConfirmation(existing ? 'Script updated!' : (fromDraft ? 'Held post published to marketplace!' : 'New script added!'), btn);
             renderContent();
         };
     }
@@ -740,6 +813,598 @@
             toast('Image loaded into field!');
         };
         reader.readAsDataURL(file);
+    }
+
+    // 2b. CONTENT IMPORTER, DUPLICATE AUTO-DETECTOR & HOLD / STAGING QUEUE
+    function normalizeImportUrl(u) {
+        if (!u) return '';
+        try {
+            const p = new URL(String(u).trim());
+            const host = p.hostname.replace(/^www\./i, '').toLowerCase();
+            const path = p.pathname.replace(/\/+$/, '').toLowerCase();
+            return host + path + (p.search || '');
+        } catch {
+            return String(u).trim().toLowerCase().replace(/^https?:\/\/(www\.)?/i, '').replace(/\/+$/, '');
+        }
+    }
+
+    function slugifyTitle(t) {
+        return String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    }
+
+    function titleTokenSet(t) {
+        const stop = new Set(['with', 'and', 'for', 'the', 'full', 'stack', 'complete', 'script', 'platform', 'system', 'website', 'app', 'devgive', 'php']);
+        return new Set(
+            String(t || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length > 2 && !stop.has(w))
+        );
+    }
+
+    function findDuplicateScript(candidate, includeStaged = true) {
+        const scripts = (state.data && state.data.scripts) || [];
+        const staged = includeStaged ? ((state.data && state.data.importedDrafts) || []) : [];
+        const candUrl = normalizeImportUrl(candidate.sourceUrl || candidate.url || '');
+        const candSlug = (candidate.slug || slugifyTitle(candidate.title || '')).toLowerCase();
+        const candTitleLower = String(candidate.title || '').trim().toLowerCase();
+        const candTokens = titleTokenSet(candidate.title || '');
+
+        const checkList = (arr, sourceLabel) => {
+            for (const item of arr) {
+                const itemUrl = normalizeImportUrl(item.sourceUrl || '');
+                if (candUrl && itemUrl && candUrl === itemUrl) {
+                    return { isDuplicate: true, reason: 'Exact Source URL match', matchedItem: item, source: sourceLabel, similarity: 1 };
+                }
+                const itemSlug = String(item.slug || slugifyTitle(item.title || '')).toLowerCase();
+                if (candSlug && itemSlug && candSlug === itemSlug) {
+                    return { isDuplicate: true, reason: 'Exact Slug match', matchedItem: item, source: sourceLabel, similarity: 1 };
+                }
+                const itemTitleLower = String(item.title || '').trim().toLowerCase();
+                if (candTitleLower && itemTitleLower && candTitleLower === itemTitleLower) {
+                    return { isDuplicate: true, reason: 'Exact Title match', matchedItem: item, source: sourceLabel, similarity: 1 };
+                }
+                const itemTokens = titleTokenSet(item.title || '');
+                if (candTokens.size >= 3 && itemTokens.size >= 3) {
+                    let inter = 0;
+                    candTokens.forEach(tok => { if (itemTokens.has(tok)) inter++; });
+                    const union = candTokens.size + itemTokens.size - inter;
+                    const jaccard = union > 0 ? inter / union : 0;
+                    if (jaccard >= 0.78) {
+                        return { isDuplicate: true, reason: `${Math.round(jaccard * 100)}% Title similarity`, matchedItem: item, source: sourceLabel, similarity: jaccard };
+                    }
+                }
+            }
+            return null;
+        };
+
+        return checkList(scripts, 'published') || checkList(staged, 'staged') || { isDuplicate: false, reason: '', matchedItem: null, source: '', similarity: 0 };
+    }
+
+    function resolveUrl(href, baseUrl) {
+        try {
+            return new URL(href, baseUrl).toString();
+        } catch {
+            return href;
+        }
+    }
+
+    async function fetchExternalPage(targetUrl) {
+        const cleanUrl = String(targetUrl || '').trim();
+        if (!/^https?:\/\//i.test(cleanUrl)) throw new Error('Please enter a valid http:// or https:// URL.');
+
+        // 1. Node Hybrid Server local proxy (raw HTML/JSON, no CORS limits)
+        if (Store.isHybridServer()) {
+            try {
+                const r = await fetch(`/api/import-fetch?url=${encodeURIComponent(cleanUrl)}`);
+                if (r.ok) {
+                    const j = await r.json();
+                    if (j && j.body) return { kind: (j.contentType || '').includes('json') ? 'json' : 'html', body: j.body, finalUrl: j.finalUrl || cleanUrl };
+                }
+            } catch {}
+        }
+
+        // 2. Direct fetch for CORS-enabled JSON/feeds (e.g. WordPress /wp-json)
+        if (/wp-json|\.json|feed|rss/i.test(cleanUrl)) {
+            try {
+                const r = await fetch(cleanUrl);
+                if (r.ok) {
+                    const txt = await r.text();
+                    return { kind: txt.trim().startsWith('[') || txt.trim().startsWith('{') ? 'json' : 'html', body: txt, finalUrl: cleanUrl };
+                }
+            } catch {}
+        }
+
+        // 3. Jina Reader CORS-friendly relay (works on GitHub Pages static hosting too)
+        const jinaUrl = `https://r.jina.ai/${cleanUrl}`;
+        const jResp = await fetch(jinaUrl);
+        if (!jResp.ok) throw new Error(`Remote relay returned HTTP ${jResp.status}. Try "Paste HTML / Source" mode below.`);
+        const mdText = await jResp.text();
+        if (!mdText || mdText.length < 40) throw new Error('Empty response from target URL.');
+        return { kind: 'markdown', body: mdText, finalUrl: cleanUrl };
+    }
+
+    function parseListingFromResponse(resp, baseUrl) {
+        const { kind, body } = resp;
+        const results = [];
+        const seenUrls = new Set();
+
+        const pushItem = (item) => {
+            const norm = normalizeImportUrl(item.sourceUrl);
+            if (!norm || seenUrls.has(norm) || !item.title || item.title.length < 4) return;
+            seenUrls.add(norm);
+            results.push(item);
+        };
+
+        if (kind === 'json') {
+            try {
+                const parsed = JSON.parse(body);
+                const arr = Array.isArray(parsed) ? parsed : (parsed.items || parsed.posts || parsed.scripts || parsed.data || []);
+                arr.forEach(p => {
+                    const title = (p.title && (p.title.rendered || p.title)) || p.name || '';
+                    const cleanTitle = String(title).replace(/<[^>]+>/g, '').trim();
+                    const link = p.link || p.url || (p.slug ? resolveUrl('/scripts/' + p.slug, baseUrl) : '');
+                    const thumb = p.thumbnail || p.featured_media_url || (p._embedded && p._embedded['wp:featuredmedia'] && p._embedded['wp:featuredmedia'][0]?.source_url) || '';
+                    const excerpt = String((p.excerpt && p.excerpt.rendered) || p.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+                    if (cleanTitle && link) {
+                        pushItem({
+                            title: cleanTitle,
+                            sourceUrl: resolveUrl(link, baseUrl),
+                            thumbnail: thumb ? resolveUrl(thumb, baseUrl) : '',
+                            categoryHint: p.category_name || p.category || '',
+                            min_donation: Number(p.min_donation || p.price || 1),
+                            excerpt: excerpt.slice(0, 260)
+                        });
+                    }
+                });
+                if (results.length) return results;
+            } catch {}
+        }
+
+        if (kind === 'markdown') {
+            // Match Jina markdown links wrapping an image + title: [![Image...](img)... Title...](postUrl)
+            const cardRe = /\[!\[[^\]]*\]\((https?:\/\/[^\s)]+)\)([\s\S]*?)\]\((https?:\/\/[^\s)]+)\)/g;
+            let m;
+            while ((m = cardRe.exec(body)) !== null) {
+                const imgUrl = m[1].trim();
+                const inner = m[2].replace(/\s+/g, ' ').trim();
+                const postUrl = m[3].trim();
+                if (/\/(login|register|page|privacy|terms|disclaimer)\b/i.test(postUrl)) continue;
+                if (/logo|favicon|branding|avatar/i.test(imgUrl) && !/scripts\/|project\/|post|product/i.test(postUrl)) continue;
+
+                let title = inner;
+                const hMatch = inner.match(/###\s*([^$]+?)(?:\s*\$\d|\s*View details|$)/i);
+                if (hMatch) title = hMatch[1].trim();
+                else title = inner.replace(/Free via task|View details|\$\d+(?:\.\d+)?/gi, '').trim();
+
+                const priceMatch = inner.match(/\$(\d+(?:\.\d+)?)/);
+                const catMatch = inner.match(/(?:Free via task|Premium)\s+([A-Za-z &/-]{2,25})\s+###/i);
+                if (title && title.length >= 6) {
+                    pushItem({
+                        title,
+                        sourceUrl: postUrl,
+                        thumbnail: imgUrl,
+                        categoryHint: catMatch ? catMatch[1].trim() : '',
+                        min_donation: priceMatch ? Number(priceMatch[1]) : 1,
+                        excerpt: ''
+                    });
+                }
+            }
+            if (results.length) return results;
+        }
+
+        // HTML (and RSS fallback)
+        const doc = new DOMParser().parseFromString(body, 'text/html');
+        // Check RSS <item>
+        const rssItems = doc.querySelectorAll('item, entry');
+        if (rssItems.length >= 2) {
+            rssItems.forEach(it => {
+                const t = it.querySelector('title')?.textContent?.trim() || '';
+                const lk = it.querySelector('link')?.textContent?.trim() || it.querySelector('link')?.getAttribute('href') || '';
+                const desc = (it.querySelector('description, summary, content')?.textContent || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+                const media = it.querySelector('enclosure')?.getAttribute('url') || '';
+                if (t && lk) {
+                    pushItem({ title: t, sourceUrl: resolveUrl(lk, baseUrl), thumbnail: media ? resolveUrl(media, baseUrl) : '', categoryHint: '', min_donation: 1, excerpt: desc.slice(0, 260) });
+                }
+            });
+            if (results.length) return results;
+        }
+
+        // Standard HTML cards: anchors with img + heading/text
+        doc.querySelectorAll('a[href]').forEach(a => {
+            const href = a.getAttribute('href') || '';
+            if (!href || href.startsWith('#') || href.startsWith('javascript:')) return;
+            if (/^\/?(login|register|logout|cart|page\/|privacy|terms|disclaimer|tag\/|category\/?$|#$)/i.test(href)) return;
+            const img = a.querySelector('img');
+            const heading = a.querySelector('h1, h2, h3, h4, .title, .card-title');
+            if (!img && !heading) return;
+            const rawTitle = (heading ? heading.textContent : a.textContent || '').replace(/\s+/g, ' ').trim();
+            const cleanTitle = rawTitle.replace(/Free via task|View details|\$\d+(?:\.\d+)?/gi, '').trim();
+            if (!cleanTitle || cleanTitle.length < 6 || cleanTitle.length > 180) return;
+
+            const absHref = resolveUrl(href, baseUrl);
+            const imgSrc = img ? resolveUrl(img.getAttribute('src') || img.getAttribute('data-src') || '', baseUrl) : '';
+            if (/logo|favicon|branding/i.test(imgSrc) && !/scripts\/|project\/|post|product|item/i.test(absHref)) return;
+            const fullTxt = a.textContent.replace(/\s+/g, ' ');
+            const priceMatch = fullTxt.match(/\$(\d+(?:\.\d+)?)/);
+            pushItem({
+                title: cleanTitle,
+                sourceUrl: absHref,
+                thumbnail: imgSrc,
+                categoryHint: '',
+                min_donation: priceMatch ? Number(priceMatch[1]) : 1,
+                excerpt: ''
+            });
+        });
+        return results;
+    }
+
+    function parseSinglePostFromResponse(resp, postUrl, hint = {}) {
+        const { kind, body } = resp;
+        const originHost = (() => { try { return new URL(postUrl).hostname.replace(/^www\./i, ''); } catch { return 'external'; } })();
+        let title = hint.title || '';
+        let description = hint.excerpt || '';
+        let thumbnail = hint.thumbnail || '';
+        let features = [];
+        let extraImages = [];
+        let demoUrl = '';
+        let categoryHint = hint.categoryHint || '';
+        let minDonation = Number(hint.min_donation || 1);
+
+        if (kind === 'markdown') {
+            const tLine = body.match(/^Title:\s*(.+)$/m);
+            if (tLine) title = tLine[1].replace(/\s*[—|-]\s*DevGive.*$/i, '').trim();
+            const h1 = body.match(/^#\s+(.+)$/m);
+            if (!title && h1) title = h1[1].trim();
+
+            const descSec = body.match(/##\s*Description\s*\n+([\s\S]*?)(?:\n###|\n##|$)/i);
+            if (descSec) {
+                description = descSec[1].replace(/!\[[^\]]*\]\([^)]+\)/g, '').replace(/\n{3,}/g, '\n\n').trim();
+            } else {
+                const mdContent = body.split(/Markdown Content:/i)[1] || body;
+                const paras = mdContent.split(/\n{2,}/).map(p => p.trim()).filter(p => p.length > 50 && !p.startsWith('[!') && !p.startsWith('Title:') && !p.startsWith('URL Source:'));
+                if (paras.length) description = paras.slice(0, 3).join('\n\n');
+            }
+
+            const featSec = body.match(/###\s*(?:Key )?Features[^\n]*\n+([\s\S]*?)(?:\n##|$)/i);
+            if (featSec) {
+                features = featSec[1].split('\n').map(l => l.replace(/^[*•\-]\s*/, '').trim()).filter(l => l.length > 2 && l.length < 180);
+            }
+
+            const imgs = [...body.matchAll(/!\[[^\]]*\]\((https?:\/\/[^\s)]+)\)/g)].map(x => x[1]).filter(u => !/logo|favicon|branding/i.test(u));
+            extraImages = [...new Set(imgs)];
+            if (!thumbnail && extraImages.length) thumbnail = extraImages[0];
+
+            const yt = body.match(/https?:\/\/(?:www\.)?(?:youtube\.com\/watch\?v=|youtu\.be\/)[^\s)"']+/i);
+            if (yt) demoUrl = yt[0];
+            const pm = body.match(/\$(\d+(?:\.\d+)?)/);
+            if (pm && !hint.min_donation) minDonation = Number(pm[1]);
+        } else {
+            const doc = new DOMParser().parseFromString(body, 'text/html');
+            const ogTitle = doc.querySelector('meta[property="og:title"]')?.getAttribute('content') || '';
+            const h1 = doc.querySelector('h1')?.textContent?.trim() || '';
+            title = (h1 || ogTitle || doc.title || title).replace(/\s*[—|-]\s*DevGive.*$/i, '').trim();
+
+            const ogImg = doc.querySelector('meta[property="og:image"]')?.getAttribute('content') || '';
+            const pageImgs = Array.from(doc.querySelectorAll('img')).map(im => resolveUrl(im.getAttribute('src') || im.getAttribute('data-src') || '', postUrl))
+                .filter(u => /^https?:\/\//i.test(u) && !/logo|favicon|branding|avatar|icon/i.test(u));
+            if (ogImg && !/branding|logo/i.test(ogImg)) pageImgs.unshift(resolveUrl(ogImg, postUrl));
+            extraImages = [...new Set(pageImgs)];
+            if (!thumbnail && extraImages.length) thumbnail = extraImages[0];
+            else if (thumbnail) thumbnail = resolveUrl(thumbnail, postUrl);
+
+            const ogDesc = doc.querySelector('meta[property="og:description"], meta[name="description"]')?.getAttribute('content')?.trim() || '';
+            const proseParas = Array.from(doc.querySelectorAll('article p, main p, .prose p, .description p'))
+                .map(p => p.textContent.replace(/\s+/g, ' ').trim()).filter(t => t.length > 40);
+            description = proseParas.length ? proseParas.slice(0, 4).join('\n\n') : (ogDesc || description);
+
+            const liList = Array.from(doc.querySelectorAll('article li, main ul li, .features li'))
+                .map(li => li.textContent.replace(/\s+/g, ' ').trim()).filter(t => t.length > 4 && t.length < 180);
+            if (liList.length) features = [...new Set(liList)].slice(0, 12);
+
+            const ytEl = doc.querySelector('a[href*="youtu"], iframe[src*="youtu"]');
+            if (ytEl) demoUrl = ytEl.getAttribute('href') || ytEl.getAttribute('src') || '';
+        }
+
+        // Category auto-guess against existing Dev-Box categories
+        const cats = (state.data && state.data.categories) || [];
+        const combinedTxt = `${title} ${categoryHint} ${description}`.toLowerCase();
+        const matchedCat = cats.find(c => combinedTxt.includes(c.name.toLowerCase()) || combinedTxt.includes(c.slug.toLowerCase()));
+        if (matchedCat) categoryHint = matchedCat.slug;
+
+        return {
+            id: 'imp-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+            title: title || 'Imported Script',
+            slug: slugifyTitle(title || 'imported-script'),
+            sourceUrl: postUrl,
+            importedFrom: originHost,
+            thumbnail: thumbnail || 'assets/uploads/thumbnails/c4d0e1bbfafb8278ccde4932f02a5294.jpg',
+            extraImages,
+            categoryHint: categoryHint || (cats[0]?.slug || 'saas'),
+            min_donation: minDonation || 1,
+            free_via_tasks: true,
+            demo_url: demoUrl,
+            description: description || 'Imported project description — edit details before publishing.',
+            features: features.length ? features : ['Fully Responsive Design (Mobile & Desktop)', 'Clean & Well-Documented Source Code'],
+            fetchedAt: Store.formatDate(new Date()),
+            status: 'hold'
+        };
+    }
+
+    function renderImporterTab() {
+        const { escapeHtml } = Store;
+        const held = state.data.importedDrafts || [];
+        const scanItems = state.importScanItems || [];
+        const newCount = scanItems.filter(x => !x._dup?.isDuplicate).length;
+        const dupCount = scanItems.length - newCount;
+        const shownScan = state.importHideDupes ? scanItems.filter(x => !x._dup?.isDuplicate) : scanItems;
+
+        return `
+            <div class="space-y-6">
+                <!-- Info Header -->
+                <div class="admin-card bg-gradient-to-r from-indigo-600 via-indigo-700 to-purple-700 rounded-2xl p-6 text-white shadow-lg">
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div>
+                            <span class="px-2.5 py-0.5 rounded-full bg-white/15 text-[10px] font-extrabold uppercase tracking-wider">Content Importer &amp; Hold Queue</span>
+                            <h3 class="text-xl font-extrabold mt-1.5">Copy Posts from External Sites with Auto-Duplicate Guard</h3>
+                            <p class="text-xs text-indigo-100 mt-1 max-w-2xl">Scan any listing page (like <strong>devgive.com/scripts</strong>) or single post URL. Copied posts go to the <strong>Hold Queue</strong> (never auto-published), duplicates already on your site are auto-detected, and you can set price or leave the download link blank for manual delivery.</p>
+                        </div>
+                        <div class="flex items-center gap-3 flex-shrink-0 bg-white/10 rounded-2xl px-4 py-3 border border-white/15">
+                            <div class="text-center">
+                                <p class="text-2xl font-extrabold">${held.length}</p>
+                                <p class="text-[10px] uppercase font-bold text-indigo-200">On Hold</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Fetcher Console -->
+                <div class="admin-card bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
+                    <div class="flex flex-wrap gap-2 border-b border-slate-100 pb-3">
+                        <button type="button" onclick="window.DevBoxAdmin.setImportMode('scan')" class="px-4 py-2 rounded-xl text-xs font-bold ${state.importMode === 'scan' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'}"><i class="fa-solid fa-globe mr-1.5"></i>Scan Website / Listing</button>
+                        <button type="button" onclick="window.DevBoxAdmin.setImportMode('single')" class="px-4 py-2 rounded-xl text-xs font-bold ${state.importMode === 'single' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'}"><i class="fa-solid fa-link mr-1.5"></i>Import Single Post URL</button>
+                        <button type="button" onclick="window.DevBoxAdmin.setImportMode('paste')" class="px-4 py-2 rounded-xl text-xs font-bold ${state.importMode === 'paste' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'}"><i class="fa-solid fa-code mr-1.5"></i>Paste HTML / Text Source</button>
+                    </div>
+
+                    ${state.importMode === 'scan' ? `
+                        <div class="space-y-3">
+                            <div class="flex flex-col sm:flex-row gap-2">
+                                <input type="url" id="imp-scan-url" value="${escapeHtml(state.importUrl)}" placeholder="https://devgive.com/scripts" class="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 admin-input outline-none text-sm">
+                                <button type="button" id="imp-scan-btn" onclick="window.DevBoxAdmin.scanImportListing()" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-bold hover:bg-indigo-700 whitespace-nowrap">
+                                    <i class="fa-solid fa-magnifying-glass mr-1.5"></i> Scan Posts
+                                </button>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2 text-xs">
+                                <span class="text-slate-400 font-semibold">Quick presets:</span>
+                                <button type="button" onclick="document.getElementById('imp-scan-url').value='https://devgive.com/scripts'" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-50 text-slate-700 font-semibold">devgive.com/scripts</button>
+                                <button type="button" onclick="document.getElementById('imp-scan-url').value='https://devgive.com/scripts?page=2'" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-50 text-slate-700 font-semibold">devgive.com Page 2</button>
+                                <button type="button" onclick="document.getElementById('imp-scan-url').value='https://devgive.com/scripts?page=3'" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-50 text-slate-700 font-semibold">devgive.com Page 3</button>
+                            </div>
+                        </div>
+
+                        ${scanItems.length ? `
+                            <div class="pt-3 border-t border-slate-100 space-y-3">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <div class="flex flex-wrap items-center gap-2 text-xs">
+                                        <span class="px-2.5 py-1 rounded-lg bg-slate-100 font-bold text-slate-700">Found ${scanItems.length} posts</span>
+                                        <span class="px-2.5 py-1 rounded-lg bg-emerald-100 font-bold text-emerald-700"><i class="fa-solid fa-sparkles mr-1"></i>${newCount} New</span>
+                                        <span class="px-2.5 py-1 rounded-lg bg-rose-100 font-bold text-rose-700"><i class="fa-solid fa-clone mr-1"></i>${dupCount} Duplicates Detected</span>
+                                        <label class="flex items-center gap-1.5 font-semibold text-slate-600 ml-2 cursor-pointer">
+                                            <input type="checkbox" ${state.importHideDupes ? 'checked' : ''} onchange="window.DevBoxAdmin.toggleImportHideDupes(this.checked)"> Hide Duplicates
+                                        </label>
+                                    </div>
+                                    <div class="flex gap-2">
+                                        <button type="button" id="imp-hold-btn" onclick="window.DevBoxAdmin.holdSelectedScanItems()" class="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 text-xs font-extrabold hover:bg-amber-400">
+                                            <i class="fa-solid fa-box-archive mr-1.5"></i> Fetch Details &amp; Hold Selected New
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[460px] overflow-y-auto pr-1">
+                                    ${shownScan.map((it, idx) => {
+                                        const realIdx = scanItems.indexOf(it);
+                                        const dup = it._dup || { isDuplicate: false };
+                                        return `
+                                            <label class="flex items-start gap-3 p-3 rounded-2xl border ${dup.isDuplicate ? 'border-rose-200 bg-rose-50/40 opacity-80' : 'border-slate-200 hover:border-indigo-300'} cursor-pointer transition">
+                                                <input type="checkbox" class="imp-scan-cb mt-1 w-4 h-4 accent-indigo-600" data-idx="${realIdx}" ${!dup.isDuplicate ? 'checked' : ''}>
+                                                <img src="${escapeHtml(it.thumbnail || 'assets/uploads/branding/dev-box-favicon.png')}" class="w-16 h-12 rounded-lg object-cover bg-slate-100 flex-shrink-0">
+                                                <div class="min-w-0 flex-1">
+                                                    <p class="text-xs font-extrabold text-slate-800 line-clamp-2">${escapeHtml(it.title)}</p>
+                                                    <p class="text-[10px] text-slate-400 truncate mt-0.5">${escapeHtml(it.sourceUrl)}</p>
+                                                    <div class="mt-1.5 flex flex-wrap gap-1">
+                                                        ${dup.isDuplicate
+                                                            ? `<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-extrabold"><i class="fa-solid fa-triangle-exclamation mr-1"></i>DUPLICATE (${escapeHtml(dup.source === 'staged' ? 'In Hold Queue' : 'Already on Site')}: ${escapeHtml(dup.matchedItem?.title || '').slice(0, 30)}...)</span>`
+                                                            : `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-extrabold">NEW • Ready to Hold</span>`}
+                                                        ${it.categoryHint ? `<span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold">${escapeHtml(it.categoryHint)}</span>` : ''}
+                                                    </div>
+                                                </div>
+                                            </label>
+                                        `;
+                                    }).join('')}
+                                </div>
+                            </div>
+                        ` : ''}
+                    ` : state.importMode === 'single' ? `
+                        <div class="space-y-3">
+                            <p class="text-xs text-slate-500">Paste any single script/article URL (e.g. <code>https://devgive.com/scripts/...</code>) to copy its full description, features, thumbnail, and demo URL into your Hold Queue.</p>
+                            <div class="flex flex-col sm:flex-row gap-2">
+                                <input type="url" id="imp-single-url" value="${escapeHtml(state.importSingleUrl)}" placeholder="https://devgive.com/scripts/..." class="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 admin-input outline-none text-sm">
+                                <button type="button" id="imp-single-btn" onclick="window.DevBoxAdmin.importSinglePostUrl()" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-bold hover:bg-indigo-700 whitespace-nowrap">
+                                    <i class="fa-solid fa-download mr-1.5"></i> Copy to Hold Queue
+                                </button>
+                            </div>
+                        </div>
+                    ` : `
+                        <div class="space-y-3">
+                            <p class="text-xs text-slate-500">If a target website blocks external fetchers, copy &amp; paste its page HTML or text below along with the source URL to extract &amp; hold the post.</p>
+                            <input type="url" id="imp-paste-url" placeholder="Original Post URL (for duplicate tracking)" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 admin-input outline-none text-sm">
+                            <textarea id="imp-paste-raw" rows="5" placeholder="Paste full HTML or page text here..." class="w-full px-4 py-2.5 rounded-xl border border-slate-200 admin-input outline-none text-xs font-mono"></textarea>
+                            <button type="button" onclick="window.DevBoxAdmin.importFromPastedSource()" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-bold hover:bg-indigo-700">
+                                <i class="fa-solid fa-wand-magic-sparkles mr-1.5"></i> Extract &amp; Send to Hold Queue
+                            </button>
+                        </div>
+                    `}
+                </div>
+
+                <!-- Hold / Staging Queue -->
+                <div class="admin-card bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                        <div>
+                            <h3 class="font-extrabold text-base flex items-center gap-2"><i class="fa-solid fa-pause-circle text-amber-500"></i> Hold Queue — Waiting for Admin Review (${held.length})</h3>
+                            <p class="text-xs admin-muted text-slate-500">Nothing here is public yet. Click <strong>Edit, Set Price &amp; Publish</strong> to verify info, set price, leave Download URL blank (or add link), and publish.</p>
+                        </div>
+                        ${held.length ? `
+                            <div class="flex gap-2">
+                                <button type="button" onclick="window.DevBoxAdmin.pruneDuplicateHeld()" class="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold hover:bg-rose-100">Remove Duplicates</button>
+                                <button type="button" onclick="window.DevBoxAdmin.clearHeldQueue()" class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold hover:bg-slate-200">Clear Queue</button>
+                            </div>
+                        ` : ''}
+                    </div>
+                    ${held.length === 0 ? `
+                        <p class="text-xs admin-muted text-slate-400 py-4 text-center">Hold Queue is empty. Scan a website or paste a post URL above to stage posts here.</p>
+                    ` : `
+                        <div class="space-y-3">
+                            ${held.map((d, idx) => {
+                                const dup = findDuplicateScript(d, false);
+                                return `
+                                    <div class="p-4 rounded-2xl border ${dup.isDuplicate ? 'border-rose-300 bg-rose-50/30' : 'border-slate-200'} admin-surface flex flex-col md:flex-row gap-4 items-start">
+                                        <img src="${escapeHtml(d.thumbnail || 'assets/uploads/branding/dev-box-favicon.png')}" class="w-full md:w-36 h-24 rounded-xl object-cover bg-slate-100 flex-shrink-0 border border-slate-200">
+                                        <div class="flex-1 min-w-0 space-y-1.5">
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-extrabold uppercase">HOLD / STAGED</span>
+                                                <span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold">${escapeHtml(d.categoryHint || 'general')}</span>
+                                                <span class="text-[11px] text-slate-400">From: ${escapeHtml(d.importedFrom || 'External')}</span>
+                                                ${dup.isDuplicate
+                                                    ? `<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-extrabold"><i class="fa-solid fa-triangle-exclamation mr-1"></i>DUPLICATE on Site: "${escapeHtml(dup.matchedItem?.title || '').slice(0, 35)}"</span>`
+                                                    : `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-extrabold">Unique • Ready</span>`}
+                                            </div>
+                                            <h4 class="font-extrabold text-sm text-slate-900">${escapeHtml(d.title)}</h4>
+                                            <p class="text-xs text-slate-500 line-clamp-2">${escapeHtml(d.description || '')}</p>
+                                            <p class="text-[11px] text-slate-400 truncate"><a href="${escapeHtml(d.sourceUrl || '#')}" target="_blank" rel="noopener" class="hover:underline">${escapeHtml(d.sourceUrl || '')}</a></p>
+                                        </div>
+                                        <div class="flex md:flex-col gap-2 w-full md:w-44 flex-shrink-0">
+                                            <button type="button" onclick="window.DevBoxAdmin.publishHeldDraft(${idx})" class="flex-1 py-2 px-3 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 transition">
+                                                <i class="fa-solid fa-pen-to-square mr-1"></i> Edit, Price &amp; Publish
+                                            </button>
+                                            <button type="button" onclick="window.DevBoxAdmin.discardHeldDraft(${idx})" class="py-2 px-3 rounded-xl bg-red-50 text-red-600 text-xs font-bold hover:bg-red-100 transition">
+                                                <i class="fa-solid fa-trash mr-1"></i> Discard
+                                            </button>
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    `}
+                </div>
+            </div>
+        `;
+    }
+
+    async function scanImportListing() {
+        const inp = document.getElementById('imp-scan-url');
+        const url = (inp ? inp.value : state.importUrl).trim();
+        if (!url) return toast('Enter a listing URL first.', true);
+        state.importUrl = url;
+        const btn = document.getElementById('imp-scan-btn');
+        if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i> Scanning...'; }
+        try {
+            const resp = await fetchExternalPage(url);
+            const items = parseListingFromResponse(resp, url);
+            items.forEach(it => { it._dup = findDuplicateScript(it, true); });
+            state.importScanItems = items;
+            if (!items.length) {
+                toast('No listing cards found on this URL. Try "Import Single Post URL" or "Paste HTML".', true);
+            } else {
+                const news = items.filter(x => !x._dup.isDuplicate).length;
+                toast(`Scanned ${items.length} posts (${news} new, ${items.length - news} duplicates)!`);
+            }
+        } catch (e) {
+            toast('Scan failed: ' + e.message, true);
+        } finally {
+            renderContent();
+        }
+    }
+
+    async function holdSelectedScanItems() {
+        const cbs = Array.from(document.querySelectorAll('.imp-scan-cb:checked'));
+        if (!cbs.length) return toast('Select at least one post to hold.', true);
+        const btn = document.getElementById('imp-hold-btn');
+        if (btn) { btn.disabled = true; btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-1.5"></i> Fetching ${cbs.length}...`; }
+
+        state.data.importedDrafts = state.data.importedDrafts || [];
+        let added = 0, skippedDupes = 0;
+        for (const cb of cbs) {
+            const idx = Number(cb.dataset.idx);
+            const item = state.importScanItems[idx];
+            if (!item) continue;
+            const dupCheck = findDuplicateScript(item, true);
+            if (dupCheck.isDuplicate) { skippedDupes++; continue; }
+            try {
+                const detailResp = await fetchExternalPage(item.sourceUrl);
+                const full = parseSinglePostFromResponse(detailResp, item.sourceUrl, item);
+                const finalDup = findDuplicateScript(full, true);
+                if (finalDup.isDuplicate) { skippedDupes++; continue; }
+                state.data.importedDrafts.unshift(full);
+                added++;
+            } catch {
+                // Fallback to listing card metadata if detail fetch fails
+                state.data.importedDrafts.unshift(parseSinglePostFromResponse({ kind: 'html', body: '' }, item.sourceUrl, item));
+                added++;
+            }
+        }
+        state.importScanItems.forEach(it => { it._dup = findDuplicateScript(it, true); });
+        if (added > 0) {
+            await persist(`Added ${added} post(s) to Hold Queue!${skippedDupes ? ` (${skippedDupes} duplicate(s) skipped)` : ''}`);
+        } else {
+            toast(`No new posts added (${skippedDupes} duplicate(s) skipped).`, true);
+        }
+        renderContent();
+    }
+
+    async function importSinglePostUrl() {
+        const inp = document.getElementById('imp-single-url');
+        const url = (inp ? inp.value : '').trim();
+        if (!url) return toast('Enter a post URL first.', true);
+        state.importSingleUrl = url;
+        const btn = document.getElementById('imp-single-btn');
+        if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i> Fetching...'; }
+        try {
+            const preDup = findDuplicateScript({ sourceUrl: url, title: '' }, true);
+            if (preDup.isDuplicate) {
+                toast(`Duplicate detected! "${preDup.matchedItem.title}" is already ${preDup.source === 'staged' ? 'in your Hold Queue' : 'published on your site'}.`, true);
+                renderContent();
+                return;
+            }
+            const resp = await fetchExternalPage(url);
+            const full = parseSinglePostFromResponse(resp, url, {});
+            const postDup = findDuplicateScript(full, true);
+            if (postDup.isDuplicate) {
+                toast(`Duplicate detected: Matches "${postDup.matchedItem.title}" (${postDup.reason})!`, true);
+                renderContent();
+                return;
+            }
+            state.data.importedDrafts = state.data.importedDrafts || [];
+            state.data.importedDrafts.unshift(full);
+            await persist(`Copied "${full.title}" into Hold Queue!`);
+            state.importSingleUrl = '';
+        } catch (e) {
+            toast('Import failed: ' + e.message, true);
+        } finally {
+            renderContent();
+        }
+    }
+
+    async function importFromPastedSource() {
+        const url = (document.getElementById('imp-paste-url')?.value || '').trim() || ('https://external.site/post-' + Date.now());
+        const raw = (document.getElementById('imp-paste-raw')?.value || '').trim();
+        if (!raw || raw.length < 20) return toast('Paste the page HTML or text first.', true);
+        const kind = /<\w+[\s>]/.test(raw) ? 'html' : 'markdown';
+        const full = parseSinglePostFromResponse({ kind, body: raw }, url, {});
+        const dup = findDuplicateScript(full, true);
+        if (dup.isDuplicate) {
+            return toast(`Duplicate detected: Matches "${dup.matchedItem.title}" (${dup.reason})!`, true);
+        }
+        state.data.importedDrafts = state.data.importedDrafts || [];
+        state.data.importedDrafts.unshift(full);
+        await persist(`Extracted "${full.title}" into Hold Queue!`);
+        renderContent();
     }
 
     // 3. CATEGORIES
@@ -3294,6 +3959,38 @@
             state.data = await Store.resetToDefault();
             updateHybridPill();
             toast('Reset to cloned default!');
+            renderContent();
+        },
+        setImportMode: (m) => { state.importMode = m; renderContent(); },
+        toggleImportHideDupes: (v) => { state.importHideDupes = !!v; renderContent(); },
+        scanImportListing,
+        holdSelectedScanItems,
+        importSinglePostUrl,
+        importFromPastedSource,
+        publishHeldDraft: (idx) => {
+            const held = state.data.importedDrafts || [];
+            const draft = held[idx];
+            if (draft) openScriptModal(null, draft);
+        },
+        discardHeldDraft: async (idx) => {
+            if (!confirm('Discard this held post?')) return;
+            state.data.importedDrafts.splice(idx, 1);
+            await persist('Held post discarded.');
+            renderContent();
+        },
+        pruneDuplicateHeld: async () => {
+            const held = state.data.importedDrafts || [];
+            const kept = held.filter(d => !findDuplicateScript(d, false).isDuplicate);
+            const removed = held.length - kept.length;
+            if (!removed) return toast('No duplicate held posts found.');
+            state.data.importedDrafts = kept;
+            await persist(`Removed ${removed} duplicate(s) from Hold Queue.`);
+            renderContent();
+        },
+        clearHeldQueue: async () => {
+            if (!confirm('Clear all held posts from the staging queue?')) return;
+            state.data.importedDrafts = [];
+            await persist('Hold Queue cleared.');
             renderContent();
         },
         adminLogout: async () => {
