@@ -1525,7 +1525,8 @@
     function openGatewayModal(idx = null) {
         const { escapeHtml } = Store;
         const existing = idx !== null ? state.data.paymentMethods[idx] : null;
-        const g = existing || { name: '', icon: 'fa-solid fa-credit-card', logoUrl: '', details: '', networkNote: '', qrUrl: '', enabled: true };
+        const g = existing || { name: '', icon: 'fa-solid fa-credit-card', logoUrl: '', details: '', networkNote: '', qrUrl: '', guideImageUrl: '', paymentSteps: [], enabled: true };
+        const stepsLines = (Array.isArray(g.paymentSteps) ? g.paymentSteps : []).map(s => `${s.title || ''} | ${s.desc || ''}`).join('\n');
         openModal(`
             <div class="flex items-center justify-between mb-4">
                 <h3 class="text-lg font-extrabold">${existing ? 'Edit Payment Gateway' : 'Add Payment Gateway'}</h3>
@@ -1550,13 +1551,30 @@
                         <label class="px-3 py-2 rounded-xl bg-slate-100 admin-surface text-xs font-bold cursor-pointer flex items-center">Upload<input type="file" accept="image/*" class="hidden" onchange="window.DevBoxAdmin.handleImageUpload(this, 'gf-qr')"></label>
                     </div>
                 </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase mb-1">Step-by-Step Visual Guide Image URL / Upload (optional)</label>
+                    <div class="flex gap-2">
+                        <input type="text" id="gf-guide" value="${escapeHtml(g.guideImageUrl || '')}" placeholder="assets/uploads/payments/..." class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                        <label class="px-3 py-2 rounded-xl bg-slate-100 admin-surface text-xs font-bold cursor-pointer flex items-center">Upload<input type="file" accept="image/*" class="hidden" onchange="window.DevBoxAdmin.handleImageUpload(this, 'gf-guide')"></label>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase mb-1">Step-by-Step Instructions (1 per line: Step Title | Instruction)</label>
+                    <textarea id="gf-steps" rows="4" placeholder="Open App | Go to Send & Request..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none text-xs">${escapeHtml(stepsLines)}</textarea>
+                </div>
                 <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="gf-en" ${g.enabled !== false ? 'checked' : ''}> Enabled</label>
                 <div class="flex justify-end gap-2"><button type="button" onclick="window.DevBoxAdmin.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 font-bold">Cancel</button><button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 text-white font-bold">Save</button></div>
             </form>
         `);
         document.getElementById('gw-form').onsubmit = async (e) => {
             e.preventDefault();
-            const item = { id: existing?.id || 'gw-' + Date.now(), name: document.getElementById('gf-name').value.trim(), logoUrl: document.getElementById('gf-logo').value.trim(), icon: document.getElementById('gf-icon').value.trim(), details: document.getElementById('gf-det').value.trim(), networkNote: document.getElementById('gf-note').value.trim(), qrUrl: document.getElementById('gf-qr').value.trim(), enabled: document.getElementById('gf-en').checked };
+            const parsedSteps = document.getElementById('gf-steps').value.split('\n').map(l => l.trim()).filter(Boolean).map((line, i) => {
+                const parts = line.split('|');
+                return parts.length > 1
+                    ? { title: parts[0].trim(), desc: parts.slice(1).join('|').trim() }
+                    : { title: `Step ${i + 1}`, desc: line };
+            });
+            const item = { id: existing?.id || 'gw-' + Date.now(), name: document.getElementById('gf-name').value.trim(), logoUrl: document.getElementById('gf-logo').value.trim(), icon: document.getElementById('gf-icon').value.trim(), details: document.getElementById('gf-det').value.trim(), networkNote: document.getElementById('gf-note').value.trim(), qrUrl: document.getElementById('gf-qr').value.trim(), guideImageUrl: document.getElementById('gf-guide').value.trim(), paymentSteps: parsedSteps, enabled: document.getElementById('gf-en').checked };
             if (existing) state.data.paymentMethods[idx] = item;
             else state.data.paymentMethods.push(item);
             await persist('Gateway saved!', e.target); closeModal(); renderContent();

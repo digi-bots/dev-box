@@ -7,13 +7,13 @@
   "branding": {
     "siteName": "Dev-Box",
     "tagline": "Premium Source Code Marketplace",
-    "metaDescription": "Download high-quality PHP scripts and web templates. Support the developer with a small donation \u2014 or get it completely FREE by completing a quick promotional task.",
+    "metaDescription": "Download high-quality PHP scripts and web templates. Support the developer with a small donation — or get it completely FREE by completing a quick promotional task.",
     "metaKeywords": "php scripts, source code, web templates, download scripts, free source code",
     "logoUrl": "assets/uploads/branding/dev-box-logo.png",
     "faviconUrl": "assets/uploads/branding/dev-box-favicon.png",
     "themeColor": "#6366f1",
     "footerBio": "Dev-Box is a developer-run platform under ADBOX (www.adbox.pro.bd) for sharing original source code projects. Every project is built and maintained for learning, reference, and development use. Support the creator with a donation, or download select open-source projects for free.",
-    "copyright": "\u00a9 2026 Dev-Box. All rights reserved.",
+    "copyright": "© 2026 Dev-Box. All rights reserved.",
     "telegramUrl": "https://t.me/devbox",
     "youtubeUrl": "https://www.youtube.com/@devbox",
     "parentName": "ADBOX",
@@ -25,7 +25,7 @@
     "titlePrefix": "Ship faster with",
     "titleHighlight": "production-ready",
     "titleSuffix": "code.",
-    "subtitle": "Download high-quality PHP scripts and web templates. Support the developer with a small donation \u2014 or get it completely FREE by completing a quick promotional task.",
+    "subtitle": "Download high-quality PHP scripts and web templates. Support the developer with a small donation — or get it completely FREE by completing a quick promotional task.",
     "primaryBtnText": "Explore Marketplace",
     "primaryBtnUrl": "scripts.html",
     "secondaryBtnText": "Get it for Free",
@@ -66,7 +66,7 @@
       {
         "num": 3,
         "title": "Download & Win",
-        "desc": "Access your ZIP file, password & manual delivery link in My Orders \u2014 plus auto-entry into the Weekly $50\u2013$100 Lucky Draw!",
+        "desc": "Access your ZIP file, password & manual delivery link in My Orders — plus auto-entry into the Weekly $50–$100 Lucky Draw!",
         "color": "purple",
         "snapshotUrl": "assets/uploads/guide/step-3-download.png",
         "taskTips": [
@@ -518,7 +518,7 @@
     {
       "id": 1,
       "slug": "complete-virtual-card-selling-platform-multi-currency-wallet-stripe-lithic-integration",
-      "title": "Complete Virtual Card Selling Platform \u2014 Multi-Currency Wallet, Stripe & Lithic Integration",
+      "title": "Complete Virtual Card Selling Platform — Multi-Currency Wallet, Stripe & Lithic Integration",
       "category": "banking",
       "category_name": "Banking",
       "thumbnail": "assets/uploads/thumbnails/c4d0e1bbfafb8278ccde4932f02a5294.jpg",
@@ -527,7 +527,7 @@
       "license_api": true,
       "demo_url": "https://youtu.be/Q1_iH5I7hcc?si=sX-cPY19t1sRgX0m",
       "updated_at": "Nov 06, 2026",
-      "description": "VirtualCard is a complete, production-ready virtual card selling platform for entrepreneurs. Launch instantly with multi-currency wallets, Stripe & Lithic card issuing, and 8+ payment gateways including PayPal, Coinbase & SSLCommerz. Users get a mobile-first dashboard with instant card creation, spending limits, merchant locks, and 2FA-secured details. Admins enjoy real-time analytics, KYC management, dynamic branding controls, and a fraud rules engine. Automated webhooks ensure instant balance updates\u2014no manual work. Launch your card business today!",
+      "description": "VirtualCard is a complete, production-ready virtual card selling platform for entrepreneurs. Launch instantly with multi-currency wallets, Stripe & Lithic card issuing, and 8+ payment gateways including PayPal, Coinbase & SSLCommerz. Users get a mobile-first dashboard with instant card creation, spending limits, merchant locks, and 2FA-secured details. Admins enjoy real-time analytics, KYC management, dynamic branding controls, and a fraud rules engine. Automated webhooks ensure instant balance updates—no manual work. Launch your card business today!",
       "features": [
         "Fully Responsive Design (Mobile & Desktop)",
         "Clean & Well-Documented Source Code",
@@ -543,7 +543,7 @@
     {
       "id": 2,
       "slug": "crypto-trading-platform-real-time-feeds-admin-dashboard",
-      "title": "Crypto Trading Platform \u2013 Real-Time Feeds & Admin Dashboard",
+      "title": "Crypto Trading Platform – Real-Time Feeds & Admin Dashboard",
       "category": "trading",
       "category_name": "Trading",
       "thumbnail": "assets/uploads/thumbnails/e820f681666cbededd6d23c6ac138ace.jpg",
@@ -577,7 +577,7 @@
       "license_api": false,
       "demo_url": "https://youtu.be/WTzSWR6yruI?si=HySpybeAeeR0pjX1",
       "updated_at": "Oct 27, 2026",
-      "description": "Launch a premium TRX reward platform with this ready-to-deploy PHP 8.2 and MySQL script. It features PIN-based TRON wallet login, real-time delta-time mining rewards, admin-created speed-boost plans, 3-level referral commissions, manual deposits and withdrawals, dynamic payment methods, a mobile-first Tailwind dark UI, support tickets, transaction logs, global sync, and a full admin panel with user management, SEO settings, and approval controls. Built with PDO, CSRF protection, input sanitization, and an easy installation wizard\u2014no KYC or email signup required.",
+      "description": "Launch a premium TRX reward platform with this ready-to-deploy PHP 8.2 and MySQL script. It features PIN-based TRON wallet login, real-time delta-time mining rewards, admin-created speed-boost plans, 3-level referral commissions, manual deposits and withdrawals, dynamic payment methods, a mobile-first Tailwind dark UI, support tickets, transaction logs, global sync, and a full admin panel with user management, SEO settings, and approval controls. Built with PDO, CSRF protection, input sanitization, and an easy installation wizard—no KYC or email signup required.",
       "features": [
         "Fully Responsive Design (Mobile & Desktop)",
         "Clean & Well-Documented Source Code",
@@ -602,7 +602,7 @@
       "license_api": false,
       "demo_url": "https://youtu.be/591CzLNE7o8?si=_k2TllP95qN3Qy2f",
       "updated_at": "Oct 27, 2026",
-      "description": "Launch your own GPT/PTC rewards platform with this complete PHP 8.2 & MySQL script. Users earn from videos, surveys, app installs and sponsor visits with server-side timers, quiz builder and screenshot proof approval. Investment packages unlock higher daily ad limits, while a 3-level referral system drives growth. Manual deposit/withdrawal methods, wallet transactions and a powerful admin panel for tasks, users, packages, payments and site settings\u2014built with a responsive Tailwind CSS frontend.",
+      "description": "Launch your own GPT/PTC rewards platform with this complete PHP 8.2 & MySQL script. Users earn from videos, surveys, app installs and sponsor visits with server-side timers, quiz builder and screenshot proof approval. Investment packages unlock higher daily ad limits, while a 3-level referral system drives growth. Manual deposit/withdrawal methods, wallet transactions and a powerful admin panel for tasks, users, packages, payments and site settings—built with a responsive Tailwind CSS frontend.",
       "features": [
         "Fully Responsive Design (Mobile & Desktop)",
         "Clean & Well-Documented Source Code",
@@ -652,7 +652,7 @@
       "license_api": false,
       "demo_url": "https://youtu.be/S_ISJ1bzV0Q?si=xiYHqY1DUkCutNXs",
       "updated_at": "Oct 27, 2026",
-      "description": "GameTopUp is a premium, production-ready PHP 8.2 platform for selling game top-ups and digital vouchers. It offers a sleek dark-gaming UI, wallet system, real-time order tracking, and a powerful admin panel. Payments auto-fulfill via secure webhooks across PayPal, Binance Pay, Coinbase, NOWPayments, BTCPay and Blockchain.com, with instant supplier delivery through Reloadly, Digiflazz, VIPayment, DT One and more. Secure, modular, SEO-ready, and installable in 3 steps on any cPanel host \u2014 no coding required.",
+      "description": "GameTopUp is a premium, production-ready PHP 8.2 platform for selling game top-ups and digital vouchers. It offers a sleek dark-gaming UI, wallet system, real-time order tracking, and a powerful admin panel. Payments auto-fulfill via secure webhooks across PayPal, Binance Pay, Coinbase, NOWPayments, BTCPay and Blockchain.com, with instant supplier delivery through Reloadly, Digiflazz, VIPayment, DT One and more. Secure, modular, SEO-ready, and installable in 3 steps on any cPanel host — no coding required.",
       "features": [
         "Fully Responsive Design (Mobile & Desktop)",
         "Clean & Well-Documented Source Code",
@@ -677,7 +677,7 @@
       "license_api": false,
       "demo_url": "https://youtu.be/X7a3ucEx1ns",
       "updated_at": "Oct 27, 2026",
-      "description": "Launch a complete AI meme generator SaaS with a live meme editor, AJAX template search, instant downloads, and a personal cloud gallery. Monetize via Stripe and PayPal subscriptions, manage users, payments, SEO, branding, templates, and legal pages from a powerful admin dashboard. Built with PHP 8.2, MySQL, and Tailwind CSS, it includes rate limiting, webhook-ready routing, and a quick installation wizard for cPanel/shared hosting\u2014an ideal turnkey solution for creators and businesses.",
+      "description": "Launch a complete AI meme generator SaaS with a live meme editor, AJAX template search, instant downloads, and a personal cloud gallery. Monetize via Stripe and PayPal subscriptions, manage users, payments, SEO, branding, templates, and legal pages from a powerful admin dashboard. Built with PHP 8.2, MySQL, and Tailwind CSS, it includes rate limiting, webhook-ready routing, and a quick installation wizard for cPanel/shared hosting—an ideal turnkey solution for creators and businesses.",
       "features": [
         "Fully Responsive Design (Mobile & Desktop)",
         "Clean & Well-Documented Source Code",
@@ -693,7 +693,7 @@
     {
       "id": 8,
       "slug": "ai-girlfriend-roleplay-saas-full-stack-multi-model-monetization-ready",
-      "title": "AI Girlfriend Roleplay SaaS \u2013 Full-Stack, Multi-Model & Monetization-Ready",
+      "title": "AI Girlfriend Roleplay SaaS – Full-Stack, Multi-Model & Monetization-Ready",
       "category": "saas",
       "category_name": "SaaS",
       "thumbnail": "assets/uploads/thumbnails/3417ae60c52924c027d41abb1696067f.jpg",
@@ -702,7 +702,7 @@
       "license_api": false,
       "demo_url": "https://youtu.be/RRTMXt0APv4",
       "updated_at": "Oct 27, 2026",
-      "description": "Launch a complete AI girlfriend roleplay SaaS with unlimited character creation, immersive multi-turn chat, voice and AI image generation, community discovery, subscription billing, credits, and a powerful admin dashboard. Built with a multi-model LLM architecture, persistent memory, secure authentication, and rate limiting. Fully customizable and ready to deploy\u2014perfect for developers and founders who want to launch a polished AI companion platform fast",
+      "description": "Launch a complete AI girlfriend roleplay SaaS with unlimited character creation, immersive multi-turn chat, voice and AI image generation, community discovery, subscription billing, credits, and a powerful admin dashboard. Built with a multi-model LLM architecture, persistent memory, secure authentication, and rate limiting. Fully customizable and ready to deploy—perfect for developers and founders who want to launch a polished AI companion platform fast",
       "features": [
         "Fully Responsive Design (Mobile & Desktop)",
         "Clean & Well-Documented Source Code",
@@ -718,7 +718,7 @@
     {
       "id": 9,
       "slug": "ai-image-video-generator-saas-complete-source-code-with-admin-panel",
-      "title": "AI Image & Video Generator SaaS \u2013 Complete Source Code with Admin Panel",
+      "title": "AI Image & Video Generator SaaS – Complete Source Code with Admin Panel",
       "category": "saas",
       "category_name": "SaaS",
       "thumbnail": "assets/uploads/thumbnails/8afdd3529156e2889a0c29fc7dcea880.jpg",
@@ -777,7 +777,7 @@
       "license_api": false,
       "demo_url": "https://youtu.be/uxHsee97gsg",
       "updated_at": "Oct 27, 2026",
-      "description": "A complete, ready-to-launch Online Currency Exchange platform that lets users and businesses worldwide convert, buy, and sell currencies effortlessly. It features a clean, modern, fully responsive UI, dynamic search for instant currency lookup, powerful Admin & User panels, multiple automated payment gateways, and detailed transaction logs. Fully dynamic, cross-browser compatible, and easy to install with complete documentation. Perfect for entrepreneurs, fintech startups, and developers who want to build a professional currency exchange website quickly \u2014 100% free and open to customize.",
+      "description": "A complete, ready-to-launch Online Currency Exchange platform that lets users and businesses worldwide convert, buy, and sell currencies effortlessly. It features a clean, modern, fully responsive UI, dynamic search for instant currency lookup, powerful Admin & User panels, multiple automated payment gateways, and detailed transaction logs. Fully dynamic, cross-browser compatible, and easy to install with complete documentation. Perfect for entrepreneurs, fintech startups, and developers who want to build a professional currency exchange website quickly — 100% free and open to customize.",
       "features": [
         "Fully Responsive Design (Mobile & Desktop)",
         "Clean & Well-Documented Source Code",
@@ -793,7 +793,7 @@
     {
       "id": 12,
       "slug": "pay-per-download-saas-platform-php-script-with-user-earnings-admin-panel",
-      "title": "Pay Per Download SaaS Platform \u2013 PHP Script with User Earnings & Admin Panel",
+      "title": "Pay Per Download SaaS Platform – PHP Script with User Earnings & Admin Panel",
       "category": "earning-script",
       "category_name": "Earning Script",
       "thumbnail": "assets/uploads/thumbnails/c1df305b97cc90418b399f65be8bb3c1.jpg",
@@ -802,7 +802,7 @@
       "license_api": false,
       "demo_url": "https://youtu.be/sE7N6SJ37Vo",
       "updated_at": "Oct 27, 2026",
-      "description": "A complete PHP-based Pay Per Download (PPD) SaaS platform that lets you launch a file-sharing website where users upload files and earn money on every download \u2014 with country-based payout rates. It includes a full user dashboard (upload, my files, withdrawals, referrals, 2FA, subscriptions) and a powerful admin panel to manage users, files, earnings, payout rates, withdrawals, premium plans, payment gateways, blog, themes, SEO, languages, and more. Free source code included.",
+      "description": "A complete PHP-based Pay Per Download (PPD) SaaS platform that lets you launch a file-sharing website where users upload files and earn money on every download — with country-based payout rates. It includes a full user dashboard (upload, my files, withdrawals, referrals, 2FA, subscriptions) and a powerful admin panel to manage users, files, earnings, payout rates, withdrawals, premium plans, payment gateways, blog, themes, SEO, languages, and more. Free source code included.",
       "features": [
         "Fully Responsive Design (Mobile & Desktop)",
         "Clean & Well-Documented Source Code",
@@ -818,7 +818,7 @@
     {
       "id": 13,
       "slug": "launch-your-own-matrimony-business-complete-saas-matchmaking-platform",
-      "title": "Launch Your Own Matrimony Business \u2013 Complete SaaS Matchmaking Platform",
+      "title": "Launch Your Own Matrimony Business – Complete SaaS Matchmaking Platform",
       "category": "saas",
       "category_name": "SaaS",
       "thumbnail": "assets/uploads/thumbnails/071cfdc802970c72c53a47597e6d089f.jpg",
@@ -868,7 +868,7 @@
     {
       "id": 15,
       "slug": "complete-seo-and-social-media-toolkit-build-your-own-webmaster-tools-platform",
-      "title": "Complete SEO and Social Media Toolkit \u2013 Build Your Own Webmaster Tools Platform",
+      "title": "Complete SEO and Social Media Toolkit – Build Your Own Webmaster Tools Platform",
       "category": "social-media",
       "category_name": "Social Media",
       "thumbnail": "assets/uploads/thumbnails/83a4687b44c9cdd3d86e6a4b2c9659a8.jpg",
@@ -877,7 +877,7 @@
       "license_api": false,
       "demo_url": "https://youtu.be/7f9t6Gpsk5g",
       "updated_at": "Oct 27, 2026",
-      "description": "Build a powerful SEO and Webmaster Tools Platform with 28+ essential tools for content optimization, keyword research, plagiarism checking, SERP analysis, domain and IP lookup, DNS, SSL, website status, Google indexing, URL utilities, and YouTube analytics. The advanced admin panel supports tool categories, advertisements, users, subscribers, support tickets, SEO settings, pages, languages, extensions, sitemap, robots.txt, email, SMS, GDPR, and system management\u2014ideal for developers, agencies, marketers, and online businesses.",
+      "description": "Build a powerful SEO and Webmaster Tools Platform with 28+ essential tools for content optimization, keyword research, plagiarism checking, SERP analysis, domain and IP lookup, DNS, SSL, website status, Google indexing, URL utilities, and YouTube analytics. The advanced admin panel supports tool categories, advertisements, users, subscribers, support tickets, SEO settings, pages, languages, extensions, sitemap, robots.txt, email, SMS, GDPR, and system management—ideal for developers, agencies, marketers, and online businesses.",
       "features": [
         "Fully Responsive Design (Mobile & Desktop)",
         "Clean & Well-Documented Source Code",
@@ -968,7 +968,7 @@
     {
       "id": 19,
       "slug": "ready-to-launch-bus-ticketing-platform-free-source-code",
-      "title": "Ready-to-Launch Bus Ticketing Platform \u2013 Free Source Code",
+      "title": "Ready-to-Launch Bus Ticketing Platform – Free Source Code",
       "category": "booking",
       "category_name": "Booking",
       "thumbnail": "assets/uploads/thumbnails/dc56d0d054a48d78e1e6d6692070df37.jpg",
@@ -993,7 +993,7 @@
     {
       "id": 20,
       "slug": "multi-tenancy-ecommerce-saas-engine-automated-subdomains-multi-database-architecture",
-      "title": "Multi-Tenancy eCommerce SaaS Engine \u2013 Automated Subdomains & Multi-Database Architecture",
+      "title": "Multi-Tenancy eCommerce SaaS Engine – Automated Subdomains & Multi-Database Architecture",
       "category": "saas",
       "category_name": "SaaS",
       "thumbnail": "assets/uploads/thumbnails/91c47617cfc52d36ff147dfcc52be218.jpg",
@@ -1077,7 +1077,7 @@
       "license_api": false,
       "demo_url": "https://youtu.be/WjIdCiAchaY?si=FS67d0rKCNYN8upm",
       "updated_at": "Oct 27, 2026",
-      "description": "Launch your own SaaS with this complete, self-hosted omnichannel marketing automation platform. Built with Laravel 12 and React 19, it unifies WhatsApp Business, Facebook Messenger, Instagram DMs, SMS, and Email into a single team inbox. Features include AI-powered RAG chatbots, a visual no-code automation builder, bulk broadcast campaigns, CRM, e-commerce sync, and a full multi-tenant SaaS admin with white-label billing. Clean, modular code with REST API, webhooks, and i18n support. Perfect for developers and entrepreneurs to start their own messaging SaaS instantly\u2014no monthly fees, full ownership.",
+      "description": "Launch your own SaaS with this complete, self-hosted omnichannel marketing automation platform. Built with Laravel 12 and React 19, it unifies WhatsApp Business, Facebook Messenger, Instagram DMs, SMS, and Email into a single team inbox. Features include AI-powered RAG chatbots, a visual no-code automation builder, bulk broadcast campaigns, CRM, e-commerce sync, and a full multi-tenant SaaS admin with white-label billing. Clean, modular code with REST API, webhooks, and i18n support. Perfect for developers and entrepreneurs to start their own messaging SaaS instantly—no monthly fees, full ownership.",
       "features": [
         "Fully Responsive Design (Mobile & Desktop)",
         "Clean & Well-Documented Source Code",
@@ -1168,7 +1168,7 @@
     {
       "id": 27,
       "slug": "free-hr-payroll-saas-complete-laravel-hrm-system-with-ats-leave-payroll-employee-management",
-      "title": "Free HR & Payroll SaaS \u2013 Complete Laravel HRM System with ATS, Leave, Payroll & Employee Management",
+      "title": "Free HR & Payroll SaaS – Complete Laravel HRM System with ATS, Leave, Payroll & Employee Management",
       "category": "saas",
       "category_name": "SaaS",
       "thumbnail": "assets/uploads/thumbnails/84ba9f5c2bf0c8d4e9ea57fabed13d42.jpg",
@@ -1177,7 +1177,7 @@
       "license_api": false,
       "demo_url": "https://youtu.be/CZ4UF8Sgmfo?si=CY0SlYYz5HEOWwHk",
       "updated_at": "Oct 27, 2026",
-      "description": "Free HR & Payroll SaaS \u2013 Complete Laravel HRM System with ATS, Leave, Payroll & Employee Management. This open-source, multi-company HRM SaaS lets you run a full HR platform: manage employees, attendance, shifts, leave policies, holidays, payroll cycles, payslips, recruitment (ATS), onboarding, exit, performance reviews, training (LMS), meetings, documents, assets, contracts, and an employee self-service portal. Super Admin can create subscription plans, integrate Stripe/PayPal payments, white-label branding, multi-language/RTL support, and cloud storage (Local, AWS, Wasabi). Built with Laravel, role-based access, GDPR-compliant cookie consent, and scalable SaaS architecture. Perfect for startups, agencies, and SaaS founders who want a ready-to-use, customizable HR system without building from scratch. 100% free source code\u2014fork, modify, and deploy your own HRM SaaS today. Includes centralized employee database, automated payroll calculation, applicant tracking, goal management, media library, and secure authentication. No hidden costs, no licensing fees. Ideal for learning, client projects, or launching your own HR software business.",
+      "description": "Free HR & Payroll SaaS – Complete Laravel HRM System with ATS, Leave, Payroll & Employee Management. This open-source, multi-company HRM SaaS lets you run a full HR platform: manage employees, attendance, shifts, leave policies, holidays, payroll cycles, payslips, recruitment (ATS), onboarding, exit, performance reviews, training (LMS), meetings, documents, assets, contracts, and an employee self-service portal. Super Admin can create subscription plans, integrate Stripe/PayPal payments, white-label branding, multi-language/RTL support, and cloud storage (Local, AWS, Wasabi). Built with Laravel, role-based access, GDPR-compliant cookie consent, and scalable SaaS architecture. Perfect for startups, agencies, and SaaS founders who want a ready-to-use, customizable HR system without building from scratch. 100% free source code—fork, modify, and deploy your own HRM SaaS today. Includes centralized employee database, automated payroll calculation, applicant tracking, goal management, media library, and secure authentication. No hidden costs, no licensing fees. Ideal for learning, client projects, or launching your own HR software business.",
       "features": [
         "Fully Responsive Design (Mobile & Desktop)",
         "Clean & Well-Documented Source Code",
@@ -1302,7 +1302,7 @@
       "license_api": false,
       "demo_url": "https://youtu.be/IHi9_Gtao38?si=dUjsAeJfjf9-MlGt",
       "updated_at": "Oct 27, 2026",
-      "description": "Get the complete source code for a powerful, all-in-one POS, ERP, and Inventory Management system\u2014100% free! Built on Laravel and Vue.js (SPA), this robust platform is perfect for retail shops, warehouses, and hybrid businesses. It features native WooCommerce bi-directional sync, AI-powered sales analytics, offline sync, multi-warehouse support, HRM, and full invoicing. Enjoy a modern UI with dark mode, 24+ languages, and RTL support. No monthly fees or hidden costs. Download the free code today to easily launch and manage your entire offline and online business from one single dashboard",
+      "description": "Get the complete source code for a powerful, all-in-one POS, ERP, and Inventory Management system—100% free! Built on Laravel and Vue.js (SPA), this robust platform is perfect for retail shops, warehouses, and hybrid businesses. It features native WooCommerce bi-directional sync, AI-powered sales analytics, offline sync, multi-warehouse support, HRM, and full invoicing. Enjoy a modern UI with dark mode, 24+ languages, and RTL support. No monthly fees or hidden costs. Download the free code today to easily launch and manage your entire offline and online business from one single dashboard",
       "features": [
         "Fully Responsive Design (Mobile & Desktop)",
         "Clean & Well-Documented Source Code",
@@ -1418,7 +1418,7 @@
     {
       "id": 37,
       "slug": "free-laravel-ecommerce-cms-open-source-shopping-cart-system",
-      "title": "Free Laravel eCommerce CMS \u2013 Open Source Shopping Cart System",
+      "title": "Free Laravel eCommerce CMS – Open Source Shopping Cart System",
       "category": "e-commerce",
       "category_name": "E-Commerce",
       "thumbnail": "assets/uploads/thumbnails/34e40ac1010a56f50ab7d149998ecd06.jpg",
@@ -1427,7 +1427,7 @@
       "license_api": false,
       "demo_url": "https://youtu.be/RySETm91aZ8?si=8qV8RM5PIPg4Sd3O",
       "updated_at": "Oct 27, 2026",
-      "description": "Download free Laravel eCommerce CMS \u2013 a powerful open source shopping cart system with fully functional admin panel, user dashboard, and multi-currency support. Launch your online store in minutes with one-click installation. Includes PayPal, Stripe, bank transfer, and COD payment methods. Features flash sales, discount coupons, tax & shipping management, advanced product variants, and SEO optimization. Developer-friendly, clean codebase for easy customization. Perfect for beginners, entrepreneurs, and agencies. No coding skills required. Start your eCommerce journey today",
+      "description": "Download free Laravel eCommerce CMS – a powerful open source shopping cart system with fully functional admin panel, user dashboard, and multi-currency support. Launch your online store in minutes with one-click installation. Includes PayPal, Stripe, bank transfer, and COD payment methods. Features flash sales, discount coupons, tax & shipping management, advanced product variants, and SEO optimization. Developer-friendly, clean codebase for easy customization. Perfect for beginners, entrepreneurs, and agencies. No coding skills required. Start your eCommerce journey today",
       "features": [
         "Fully Responsive Design (Mobile & Desktop)",
         "Clean & Well-Documented Source Code",
@@ -1618,7 +1618,7 @@
     {
       "id": 45,
       "slug": "full-stack-fiverr-clone-source-code-complete-freelance-marketplace-system",
-      "title": "Full-Stack Fiverr Clone Source Code \u2013 Complete Freelance Marketplace System",
+      "title": "Full-Stack Fiverr Clone Source Code – Complete Freelance Marketplace System",
       "category": "earning-script",
       "category_name": "Earning Script",
       "thumbnail": "assets/uploads/thumbnails/7598e2cb6110487c38992c2d48be18bc.jpg",
@@ -1693,7 +1693,7 @@
     {
       "id": 48,
       "slug": "launch-your-whatsapp-marketing-saas-business-whatsapp-cloud-api-multi-tenant-script",
-      "title": "Launch Your WhatsApp Marketing SaaS Business \u2013 WhatsApp Cloud API Multi-Tenant Script",
+      "title": "Launch Your WhatsApp Marketing SaaS Business – WhatsApp Cloud API Multi-Tenant Script",
       "category": "social-media",
       "category_name": "Social Media",
       "thumbnail": "assets/uploads/thumbnails/4b6988e9d8d08e6a403ca4b5e54c80b3.png",
@@ -1843,7 +1843,7 @@
     {
       "id": 54,
       "slug": "advanced-binary-mlm-e-commerce-system-ready-to-deploy",
-      "title": "Advanced Binary MLM & E-Commerce System \u2013 Ready to Deploy",
+      "title": "Advanced Binary MLM & E-Commerce System – Ready to Deploy",
       "category": "e-commerce",
       "category_name": "E-Commerce",
       "thumbnail": "assets/uploads/thumbnails/83a02dd2013b29300293488f1830c8fb.png",
@@ -1868,7 +1868,7 @@
     {
       "id": 55,
       "slug": "launch-your-profitable-cloud-crypto-mining-business-today-complete-php-script",
-      "title": "Launch Your Profitable Cloud Crypto Mining Business Today \u2013 Complete PHP Script",
+      "title": "Launch Your Profitable Cloud Crypto Mining Business Today – Complete PHP Script",
       "category": "earning-script",
       "category_name": "Earning Script",
       "thumbnail": "assets/uploads/thumbnails/2a407cf17a761fa96344d979f6a20d4e.png",
@@ -1968,7 +1968,7 @@
     {
       "id": 59,
       "slug": "fully-responsive-betting-website-source-code-with-admin-panel-instant-download",
-      "title": "Fully Responsive Betting Website Source Code with Admin Panel \u2013 Instant Download",
+      "title": "Fully Responsive Betting Website Source Code with Admin Panel – Instant Download",
       "category": "gambling",
       "category_name": "Gambling",
       "thumbnail": "assets/uploads/thumbnails/4cd8df7721393714f48c2e89d9f70378.png",
@@ -2118,7 +2118,7 @@
     {
       "id": 65,
       "slug": "smart-smm-panel-pure-php-source-code",
-      "title": "Smart SMM Panel \u2013 Pure PHP Source Code",
+      "title": "Smart SMM Panel – Pure PHP Source Code",
       "category": "smm-panel",
       "category_name": "SMM Panel",
       "thumbnail": "assets/uploads/thumbnails/d9bd5776b52b962927b320b850d19208.jpg",
@@ -2249,7 +2249,7 @@
       "author": "huzaifa",
       "date": "Oct 31, 2026",
       "title": "AdSense Loading & Human-Like Traffic Bot",
-      "description": "Requesting an AdSense traffic automation tool with proxy rotation, multi-profile browser support, organic traffic sources (Google, Facebook, Pinterest), direct link visits, and keyword-based search simulation similar to Humanex.com \u2014 smoother and fully automated.",
+      "description": "Requesting an AdSense traffic automation tool with proxy rotation, multi-profile browser support, organic traffic sources (Google, Facebook, Pinterest), direct link visits, and keyword-based search simulation similar to Humanex.com — smoother and fully automated.",
       "admin_note": "",
       "statuses": [
         "reviewed",
@@ -2344,7 +2344,7 @@
       "status": "reviewed",
       "author": "askandle",
       "date": "Nov 17, 2026",
-      "title": "S.S.T \u2014 Educational Vouchers & Digital Services Platform",
+      "title": "S.S.T — Educational Vouchers & Digital Services Platform",
       "description": "A Ghanaian e-commerce platform for purchasing and securely delivering educational vouchers, BECE & WASSCE result checkers, school placement checkers, and university/college admission forms.",
       "admin_note": "",
       "statuses": [
@@ -2397,7 +2397,7 @@
       "status": "reviewed",
       "author": "nasir8000",
       "date": "Nov 13, 2026",
-      "title": "Portfolify \u2014 No-Code Portfolio Website Builder",
+      "title": "Portfolify — No-Code Portfolio Website Builder",
       "description": "A SaaS platform where anyone can create and publish a portfolio without coding. Includes customizable templates, projects, skills, CV upload, contact forms, Admin & Super Admin panels, and free/paid plans with Easypaisa/JazzCash payments.",
       "admin_note": "",
       "statuses": [
@@ -2424,7 +2424,7 @@
       "status": "reviewed",
       "author": "exchangehub",
       "date": "Nov 06, 2026",
-      "title": "Exchange Hub \u2014 Community Barter & Item Swap Marketplace",
+      "title": "Exchange Hub — Community Barter & Item Swap Marketplace",
       "description": "A modern community marketplace for exchanging unused items directly without cash. Includes clean listings, swap proposals, user ratings, and a user-friendly modern interface.",
       "admin_note": "",
       "statuses": [
@@ -2505,7 +2505,7 @@
     "privacy-policy": {
       "slug": "privacy-policy",
       "title": "Privacy Policy",
-      "content": "<h2>Privacy Policy</h2>\n<p>At Dev-Box, accessible from dev-box.github.io, one of our main priorities is the privacy of our visitors. This Privacy Policy document contains types of information that is collected and recorded by Dev-Box and how we use it.</p>\n<p>If you have additional questions or require more information about our Privacy Policy, do not hesitate to contact us.</p>\n<h3>Log Files</h3>\n<p>Dev-Box follows a standard procedure of using log files. These files log visitors when they visit websites. All hosting companies do this and a part of hosting services' analytics. The information collected by log files include internet protocol (IP) addresses, browser type, Internet Service Provider (ISP), date and time stamp, referring/exit pages, and possibly the number of clicks. These are not linked to any information that is personally identifiable.</p>\n<h3>Cookies and Web Beacons</h3>\n<p>Like any other website, Dev-Box uses \"cookies\". These cookies are used to store information including visitors' preferences, and the pages on the website that the visitor accessed or visited. The information is used to optimize the users' experience by customizing our web page content based on visitors' browser type and/or other information.</p>\n<h3>Google DoubleClick DART Cookie</h3>\n<p>Google is one of a third-party vendor on our site. It also uses cookies, known as DART cookies, to serve ads to our site visitors based upon their visit to www.website.com and other sites on the internet. However, visitors may choose to decline the use of DART cookies by visiting the Google ad and content network Privacy Policy at the following URL \u2013 <a href=\"https://policies.google.com/technologies/ads\">https://policies.google.com/technologies/ads</a></p>\n<h3>Third Party Privacy Policies</h3>\n<p>Dev-Box's Privacy Policy does not apply to other advertisers or websites. Thus, we are advising you to consult the respective Privacy Policies of these third-party ad servers for more detailed information.</p>",
+      "content": "<h2>Privacy Policy</h2>\n<p>At Dev-Box, accessible from dev-box.github.io, one of our main priorities is the privacy of our visitors. This Privacy Policy document contains types of information that is collected and recorded by Dev-Box and how we use it.</p>\n<p>If you have additional questions or require more information about our Privacy Policy, do not hesitate to contact us.</p>\n<h3>Log Files</h3>\n<p>Dev-Box follows a standard procedure of using log files. These files log visitors when they visit websites. All hosting companies do this and a part of hosting services' analytics. The information collected by log files include internet protocol (IP) addresses, browser type, Internet Service Provider (ISP), date and time stamp, referring/exit pages, and possibly the number of clicks. These are not linked to any information that is personally identifiable.</p>\n<h3>Cookies and Web Beacons</h3>\n<p>Like any other website, Dev-Box uses \"cookies\". These cookies are used to store information including visitors' preferences, and the pages on the website that the visitor accessed or visited. The information is used to optimize the users' experience by customizing our web page content based on visitors' browser type and/or other information.</p>\n<h3>Google DoubleClick DART Cookie</h3>\n<p>Google is one of a third-party vendor on our site. It also uses cookies, known as DART cookies, to serve ads to our site visitors based upon their visit to www.website.com and other sites on the internet. However, visitors may choose to decline the use of DART cookies by visiting the Google ad and content network Privacy Policy at the following URL – <a href=\"https://policies.google.com/technologies/ads\">https://policies.google.com/technologies/ads</a></p>\n<h3>Third Party Privacy Policies</h3>\n<p>Dev-Box's Privacy Policy does not apply to other advertisers or websites. Thus, we are advising you to consult the respective Privacy Policies of these third-party ad servers for more detailed information.</p>",
       "updated_at": "October 26, 2026"
     },
     "terms-conditions": {
@@ -2528,8 +2528,27 @@
       "icon": "fa-brands fa-paypal",
       "details": "donate@dev-box.com",
       "enabled": true,
-      "networkNote": "",
-      "qrUrl": ""
+      "networkNote": "Send via PayPal to the email above, then open PayPal Activity to copy your 17-character Transaction ID.",
+      "qrUrl": "",
+      "guideImageUrl": "assets/uploads/payments/paypal-steps.png",
+      "paymentSteps": [
+        {
+          "title": "Open PayPal",
+          "desc": "Log into paypal.com or the PayPal mobile app and tap Send & Request."
+        },
+        {
+          "title": "Paste Recipient Email",
+          "desc": "Copy our PayPal email above and enter the exact USD amount."
+        },
+        {
+          "title": "Review & Send",
+          "desc": "Confirm recipient details, choose Friends & Family or Goods & Services, and tap Send."
+        },
+        {
+          "title": "Copy 17-Char TXN ID",
+          "desc": "Open Activity in PayPal, tap the receipt to copy the Transaction ID, and upload a screenshot."
+        }
+      ]
     },
     {
       "id": "crypto",
@@ -2537,8 +2556,27 @@
       "icon": "fa-solid fa-coins",
       "details": "TX9k...DevBoxWallet",
       "enabled": true,
-      "networkNote": "",
-      "qrUrl": ""
+      "networkNote": "Network: TRC20 (TRON) or BEP20 (BSC) ONLY. Double-check the selected network before sending.",
+      "qrUrl": "",
+      "guideImageUrl": "assets/uploads/payments/usdt-steps.png",
+      "paymentSteps": [
+        {
+          "title": "Copy Wallet Address",
+          "desc": "Click the Copy button above to copy our exact USDT deposit address."
+        },
+        {
+          "title": "Match TRC20 / BEP20",
+          "desc": "In Binance or your wallet Withdraw page, choose USDT and match TRC20 or BEP20 network."
+        },
+        {
+          "title": "Confirm Amount & 2FA",
+          "desc": "Enter the USD amount (cover network fee) and verify your withdrawal."
+        },
+        {
+          "title": "Copy TxHash & Upload",
+          "desc": "Open Transaction History, copy the TxID / Hash, and upload a screenshot below."
+        }
+      ]
     },
     {
       "id": "sslcommerz",
@@ -2546,8 +2584,27 @@
       "icon": "fa-solid fa-credit-card",
       "details": "Instant Gateway Checkout",
       "enabled": true,
-      "networkNote": "",
-      "qrUrl": ""
+      "networkNote": "Verify whether the account is Personal (Send Money) or Merchant (Payment) in bKash / Nagad before confirming.",
+      "qrUrl": "",
+      "guideImageUrl": "assets/uploads/payments/bkash-nagad-steps.png",
+      "paymentSteps": [
+        {
+          "title": "Copy Account & Check Mode",
+          "desc": "Copy the bKash / Nagad number above and check Send Money vs Payment mode."
+        },
+        {
+          "title": "Open bKash or Nagad App",
+          "desc": "Launch the bKash (*247#) or Nagad (*167#) app and pick Send Money or Payment."
+        },
+        {
+          "title": "Enter Amount & PIN",
+          "desc": "Paste the number, enter exact amount, enter PIN, and tap & hold to confirm."
+        },
+        {
+          "title": "Copy TrxID & Screenshot",
+          "desc": "Copy the 8-10 character TrxID from your confirmation SMS or App Statement and upload screenshot."
+        }
+      ]
     }
   ],
   "promoTasks": [
@@ -2620,7 +2677,7 @@
       "id": 101,
       "username": "huzaifa",
       "scriptSlug": "complete-virtual-card-selling-platform-multi-currency-wallet-stripe-lithic-integration",
-      "scriptTitle": "Complete Virtual Card Selling Platform \u2014 Multi-Currency Wallet, Stripe & Lithic Integration",
+      "scriptTitle": "Complete Virtual Card Selling Platform — Multi-Currency Wallet, Stripe & Lithic Integration",
       "method": "Free Task",
       "amount": 0,
       "date": "Nov 28, 2026"
@@ -2629,7 +2686,7 @@
       "id": 102,
       "username": "alafi",
       "scriptSlug": "crypto-trading-platform-real-time-feeds-admin-dashboard",
-      "scriptTitle": "Crypto Trading Platform \u2013 Real-Time Feeds & Admin Dashboard",
+      "scriptTitle": "Crypto Trading Platform – Real-Time Feeds & Admin Dashboard",
       "method": "Donation (PayPal)",
       "amount": 1,
       "date": "Nov 29, 2026"
@@ -2745,9 +2802,9 @@
     "title": "Welcome to Dev-Box!",
     "welcomeMessage": "Welcome! Download production-ready scripts free via quick tasks, support developers with a small donation, or unlock VIP Lifetime Access.",
     "instructions": [
-      "Step 1 (Browse): Pick any script \u2014 check Free Task, Donate, or 7-Day VIP Early Access badges.",
+      "Step 1 (Browse): Pick any script — check Free Task, Donate, or 7-Day VIP Early Access badges.",
       "Step 2 (Free Task or Donate): Watch the promo timer & upload 1 screenshot proof for free, OR donate via checkout (+ optional Category Setup Service).",
-      "Step 3 (Download & Win): Grab your ZIP & password in My Orders. Every approved donation automatically enters the Weekly $50\u2013$100 Lucky Draw!",
+      "Step 3 (Download & Win): Grab your ZIP & password in My Orders. Every approved donation automatically enters the Weekly $50–$100 Lucky Draw!",
       "VIP / Monthly Pro: Get VIP Crown ($29.99 Lifetime) or Monthly Pro ($6.99/30d) for 1-click downloads on every script.",
       "Earn Extra: Post your own scripts for 50% donation commission, or sell via @adboxshopbot & submit activity proof for Monthly Cash Bonuses!"
     ],
@@ -2760,10 +2817,10 @@
     "luckyDraw": {
       "enabled": true,
       "title": "Weekly Donor Lucky Draw",
-      "prizeText": "$50 \u2013 $100 Weekly Giveaway",
-      "scheduleText": "Every Friday \u2022 Live on Telegram",
+      "prizeText": "$50 – $100 Weekly Giveaway",
+      "scheduleText": "Every Friday • Live on Telegram",
       "minDonation": 1,
-      "description": "Donate on any script, VIP access, or sponsorship to automatically enter this week's $50\u2013$100 Lucky Draw! Winners are announced in our Telegram Channel & Notifications.",
+      "description": "Donate on any script, VIP access, or sponsorship to automatically enter this week's $50–$100 Lucky Draw! Winners are announced in our Telegram Channel & Notifications.",
       "lastWinner": ""
     },
     "vip": {
@@ -2776,7 +2833,7 @@
         "1-Click Instant Download on ALL Scripts (Lifetime)",
         "Immediate Priority Support from Admin",
         "Exclusive VIP Crown Badge on Profile & Chat",
-        "Automatic Entry into Weekly $50\u2013$100 Donor Giveaways"
+        "Automatic Entry into Weekly $50–$100 Donor Giveaways"
       ]
     },
     "tgShop": {
@@ -2811,34 +2868,36 @@
     "monthlyLeaderboard": {
       "enabled": true,
       "title": "Monthly Top Referrer & TG Seller Cash Bonus",
-      "prizesText": "1st: $30 Cash \u2022 2nd: $15 Cash \u2022 3rd: $10 Cash",
+      "prizesText": "1st: $30 Cash • 2nd: $15 Cash • 3rd: $10 Cash",
       "scheduleText": "Calculated & distributed on the 1st of every month"
     }
   },
   "sponsors": [
     {
       "id": "sp-adbox",
-      "name": "ADBOX",
+      "name": "ADBOX Pro",
       "url": "https://www.adbox.pro.bd",
-      "logoUrl": "assets/uploads/branding/dev-box-favicon.png",
-      "role": "Parent digital ecosystem powering Dev-Box, web tools, automation & developer services.",
-      "badge": "Parent Partner",
+      "logoUrl": "assets/uploads/sponsors/adbox-logo.png",
+      "badge": "Parent Platform",
+      "role": "Task, PTC & Video Tutorial Rewards Platform — Complete daily tasks, invite friends, and follow your rewards.",
+      "pinned": true,
       "enabled": true
     },
     {
       "id": "sp-tgshop",
-      "name": "ADBOX Telegram Shop",
+      "name": "ADBOX SHOP (@adboxshopbot)",
       "url": "https://t.me/adboxshopbot",
-      "logoUrl": "assets/uploads/branding/dev-box-favicon.png",
-      "role": "Official Telegram bot marketplace \u2014 sell scripts & earn seller commissions.",
-      "badge": "Official Bot",
+      "logoUrl": "assets/uploads/sponsors/telegram-shop.png",
+      "badge": "Telegram Bot",
+      "role": "Official ADBOX Telegram Shop Bot — Browse digital items inside Telegram & earn seller commissions.",
+      "pinned": false,
       "enabled": true
     }
   ],
   "broadcastNotifications": [
     {
       "id": "bn-welcome-events",
-      "title": "Weekly $50\u2013$100 Lucky Draw & VIP Crown Live!",
+      "title": "Weekly $50–$100 Lucky Draw & VIP Crown Live!",
       "text": "Donate to enter our Weekly Giveaway, join @adboxshopbot as a Seller, or unlock VIP Lifetime Access.",
       "url": "events.html",
       "type": "event",

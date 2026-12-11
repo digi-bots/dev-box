@@ -89,33 +89,69 @@
                 </label>
             `).join('');
 
-            const methodDetailsHtml = methods.map((m, i) => `
-                <div id="method-detail-${escapeHtml(m.id || i)}" class="method-detail hidden bg-white border border-slate-200 rounded-2xl p-5 md:p-6 shadow-sm flex flex-col md:flex-row gap-6 items-start">
-                    <div class="flex-1 space-y-3 w-full">
-                        <h4 class="font-bold text-slate-800 text-base">${escapeHtml(m.name)}</h4>
-                        <div>
-                            <p class="text-[11px] font-bold uppercase text-slate-400 tracking-wider mb-1">Address / Account</p>
-                            <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl p-2.5">
-                                <code class="text-sm font-bold text-slate-700 break-all select-all flex-1">${escapeHtml(m.details)}</code>
-                                <button type="button" onclick="window.copyText('${escapeHtml(m.details)}', 'Payment Details')" class="w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-indigo-600 flex items-center justify-center flex-shrink-0 shadow-sm" title="Copy">
-                                    <i class="fa-regular fa-copy"></i>
-                                </button>
+            const methodDetailsHtml = methods.map((m, i) => {
+                const steps = Array.isArray(m.paymentSteps) ? m.paymentSteps : [];
+                return `
+                <div id="method-detail-${escapeHtml(m.id || i)}" class="method-detail hidden bg-white border border-slate-200 rounded-2xl p-5 md:p-6 shadow-sm space-y-5">
+                    <div class="flex flex-col md:flex-row gap-6 items-start">
+                        <div class="flex-1 space-y-3 w-full">
+                            <h4 class="font-bold text-slate-800 text-base flex items-center gap-2">
+                                <i class="${escapeHtml(m.icon || 'fa-solid fa-wallet')} text-indigo-600"></i>
+                                <span>${escapeHtml(m.name)}</span>
+                            </h4>
+                            <div>
+                                <p class="text-[11px] font-bold uppercase text-slate-400 tracking-wider mb-1">Address / Account</p>
+                                <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+                                    <code class="text-sm font-bold text-slate-700 break-all select-all flex-1">${escapeHtml(m.details)}</code>
+                                    <button type="button" onclick="window.copyText('${escapeHtml(m.details)}', 'Payment Details')" class="w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-indigo-600 flex items-center justify-center flex-shrink-0 shadow-sm" title="Copy">
+                                        <i class="fa-regular fa-copy"></i>
+                                    </button>
+                                </div>
                             </div>
+                            ${m.networkNote ? `
+                                <div class="p-3 bg-amber-50 text-amber-800 text-xs rounded-xl border border-amber-100 leading-relaxed">
+                                    <strong>Note:</strong> ${escapeHtml(m.networkNote)}
+                                </div>
+                            ` : ''}
                         </div>
-                        ${m.networkNote ? `
-                            <div class="p-3 bg-amber-50 text-amber-800 text-xs rounded-xl border border-amber-100 leading-relaxed">
-                                <strong>Note:</strong> ${escapeHtml(m.networkNote)}
+                        ${m.qrUrl ? `
+                            <div class="w-full md:w-40 flex-shrink-0 text-center bg-slate-50 rounded-xl p-3 border border-slate-100">
+                                <img src="${escapeHtml(m.qrUrl)}" alt="QR" class="w-full aspect-square object-contain rounded-lg bg-white border border-slate-200 p-1">
+                                <p class="text-[10px] font-bold text-slate-500 mt-2 uppercase tracking-wider">Scan to pay</p>
                             </div>
                         ` : ''}
                     </div>
-                    ${m.qrUrl ? `
-                        <div class="w-full md:w-40 flex-shrink-0 text-center bg-slate-50 rounded-xl p-3 border border-slate-100">
-                            <img src="${escapeHtml(m.qrUrl)}" alt="QR" class="w-full aspect-square object-contain rounded-lg bg-white border border-slate-200 p-1">
-                            <p class="text-[10px] font-bold text-slate-500 mt-2 uppercase tracking-wider">Scan to pay</p>
+                    ${(m.guideImageUrl || steps.length) ? `
+                        <div class="pt-4 border-t border-slate-100 space-y-3">
+                            <div class="flex items-center justify-between gap-2">
+                                <p class="text-xs font-extrabold uppercase tracking-wider text-indigo-700 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-list-check"></i> Step-by-Step How to Pay (${escapeHtml(m.name)})
+                                </p>
+                                <span class="text-[11px] text-slate-400 font-semibold">Follow steps 1–${steps.length || 4}</span>
+                            </div>
+                            ${m.guideImageUrl ? `
+                                <a href="${escapeHtml(m.guideImageUrl)}" target="_blank" rel="noopener" class="block rounded-2xl overflow-hidden border border-slate-200 bg-slate-50 hover:border-indigo-400 transition shadow-sm">
+                                    <img src="${escapeHtml(m.guideImageUrl)}" alt="${escapeHtml(m.name)} Payment Guide" class="w-full h-auto object-contain" loading="lazy">
+                                </a>
+                            ` : ''}
+                            ${steps.length ? `
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                    ${steps.map((st, si) => `
+                                        <div class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                                            <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-extrabold flex items-center justify-center flex-shrink-0 mt-0.5">${si + 1}</span>
+                                            <div class="min-w-0">
+                                                <p class="text-xs font-extrabold text-slate-800">${escapeHtml(st.title || `Step ${si + 1}`)}</p>
+                                                <p class="text-[11px] text-slate-600 leading-snug mt-0.5">${escapeHtml(st.desc || '')}</p>
+                                            </div>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            ` : ''}
                         </div>
                     ` : ''}
                 </div>
-            `).join('');
+            `;
+            }).join('');
 
             main.innerHTML = `
                 <div class="mb-8 flex items-center gap-4 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">

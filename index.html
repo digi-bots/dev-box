@@ -198,48 +198,129 @@
             const ev = data.eventsConfig || {};
             const lucky = ev.luckyDraw || {};
             const vip = ev.vip || {};
+            const pro = ev.proMonthly || {};
             const tgShop = ev.tgShop || {};
+            const lb = ev.monthlyLeaderboard || {};
             const tgChannel = ev.telegramChannelUrl || (data.branding && data.branding.telegramUrl) || '';
             const tgGroup = ev.telegramGroupUrl || (data.branding && data.branding.telegramGroupUrl) || '';
             const sponsors = (data.sponsors || []).filter(s => s.enabled !== false).sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
 
+            const eventSlides = [];
+            if (lucky.enabled !== false) {
+                eventSlides.push({
+                    href: 'events.html#lucky-draw',
+                    grad: 'from-amber-500 to-orange-500',
+                    icon: 'fa-solid fa-trophy',
+                    iconCls: 'bg-white/20 text-white',
+                    eyebrow: 'Weekly Event',
+                    eyebrowCls: 'text-amber-100',
+                    title: lucky.prizeText || '$50–$100 Lucky Draw',
+                    sub: `Donate to enter • ${lucky.scheduleText || 'Every week'}`,
+                    subCls: 'text-amber-100'
+                });
+            }
+            if (vip.enabled !== false) {
+                eventSlides.push({
+                    href: 'events.html#vip-access',
+                    grad: 'from-indigo-600 to-purple-600',
+                    icon: 'fa-solid fa-crown',
+                    iconCls: 'bg-amber-400 text-slate-950',
+                    eyebrow: `VIP Crown • $${Number(vip.price || 29.99).toFixed(2)}`,
+                    eyebrowCls: 'text-indigo-200',
+                    title: '1-Click Lifetime Access',
+                    sub: 'All scripts unlocked + priority support',
+                    subCls: 'text-indigo-100'
+                });
+            }
+            if (pro.enabled !== false) {
+                eventSlides.push({
+                    href: 'events.html#vip-access',
+                    grad: 'from-violet-600 to-fuchsia-600',
+                    icon: 'fa-solid fa-bolt',
+                    iconCls: 'bg-white/20 text-white',
+                    eyebrow: `Monthly Pro • $${Number(pro.price || 6.99).toFixed(2)}/30d`,
+                    eyebrowCls: 'text-fuchsia-100',
+                    title: pro.title || '30-Day Pro Pass',
+                    sub: 'Unlock all regular scripts for 30 days',
+                    subCls: 'text-fuchsia-100'
+                });
+            }
+            if (tgShop.enabled !== false) {
+                eventSlides.push({
+                    href: 'events.html#tg-seller',
+                    grad: 'from-sky-500 to-cyan-600',
+                    icon: 'fa-brands fa-telegram',
+                    iconCls: 'bg-white/20 text-white',
+                    eyebrow: 'Earn Commission',
+                    eyebrowCls: 'text-sky-100',
+                    title: `TG Shop Seller (${tgShop.botHandle || '@adboxshopbot'})`,
+                    sub: tgShop.commissionText || 'Share scripts & earn commission',
+                    subCls: 'text-sky-100'
+                });
+            }
+            if (lb.enabled !== false) {
+                eventSlides.push({
+                    href: 'events.html#leaderboard',
+                    grad: 'from-emerald-600 to-teal-600',
+                    icon: 'fa-solid fa-sack-dollar',
+                    iconCls: 'bg-white/20 text-white',
+                    eyebrow: 'Monthly Leaderboard',
+                    eyebrowCls: 'text-emerald-100',
+                    title: lb.prizesText || '1st: $30 • 2nd: $15 • 3rd: $10',
+                    sub: 'Top Referrers & Verified TG Sellers win cash',
+                    subCls: 'text-emerald-100'
+                });
+            }
+            if (ev.sponsorEnabled !== false) {
+                eventSlides.push({
+                    href: 'events.html#sponsor-apply',
+                    grad: 'from-rose-500 to-pink-600',
+                    icon: 'fa-solid fa-bullhorn',
+                    iconCls: 'bg-white/20 text-white',
+                    eyebrow: 'Promote Your Brand',
+                    eyebrowCls: 'text-rose-100',
+                    title: 'Sponsor Your Site or App',
+                    sub: `Featured square card from $${Number(ev.sponsorMinDonation || 10).toFixed(0)}`,
+                    subCls: 'text-rose-100'
+                });
+            }
+
             const eventsStripHtml = `
                 <section class="px-4 md:px-0 pt-5 md:pt-7">
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-                        ${lucky.enabled !== false ? `
-                            <a href="events.html#lucky-draw" class="group rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 p-4 text-white shadow-md hover:shadow-lg transition flex items-center gap-3.5">
-                                <div class="w-11 h-11 rounded-xl bg-white/20 flex items-center justify-center text-xl flex-shrink-0"><i class="fa-solid fa-trophy"></i></div>
-                                <div class="min-w-0 flex-1">
-                                    <p class="text-[10px] font-extrabold uppercase tracking-wider text-amber-100">Weekly Event</p>
-                                    <p class="text-sm font-extrabold truncate">${escapeHtml(lucky.prizeText || '$50–$100 Lucky Draw')}</p>
-                                    <p class="text-[11px] text-amber-100 truncate">Donate to enter • ${escapeHtml(lucky.scheduleText || 'Every week')}</p>
-                                </div>
-                                <i class="fa-solid fa-chevron-right text-xs opacity-80 group-hover:translate-x-1 transition"></i>
-                            </a>
-                        ` : ''}
-                        ${vip.enabled !== false ? `
-                            <a href="events.html#vip-access" class="group rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 p-4 text-white shadow-md hover:shadow-lg transition flex items-center gap-3.5">
-                                <div class="w-11 h-11 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center text-xl flex-shrink-0"><i class="fa-solid fa-crown"></i></div>
-                                <div class="min-w-0 flex-1">
-                                    <p class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-200">VIP Crown • $${Number(vip.price || 29.99).toFixed(2)}</p>
-                                    <p class="text-sm font-extrabold truncate">1-Click Lifetime Access</p>
-                                    <p class="text-[11px] text-indigo-100 truncate">All scripts unlocked + immediate support</p>
-                                </div>
-                                <i class="fa-solid fa-chevron-right text-xs opacity-80 group-hover:translate-x-1 transition"></i>
-                            </a>
-                        ` : ''}
-                        ${tgShop.enabled !== false ? `
-                            <a href="events.html#tg-seller" class="group rounded-2xl bg-gradient-to-r from-sky-500 to-cyan-600 p-4 text-white shadow-md hover:shadow-lg transition flex items-center gap-3.5">
-                                <div class="w-11 h-11 rounded-xl bg-white/20 flex items-center justify-center text-xl flex-shrink-0"><i class="fa-brands fa-telegram"></i></div>
-                                <div class="min-w-0 flex-1">
-                                    <p class="text-[10px] font-extrabold uppercase tracking-wider text-sky-100">Earn Commission</p>
-                                    <p class="text-sm font-extrabold truncate">TG Shop Seller (${escapeHtml(tgShop.botHandle || '@adboxshopbot')})</p>
-                                    <p class="text-[11px] text-sky-100 truncate">${escapeHtml(tgShop.commissionText || 'Share scripts & earn')}</p>
-                                </div>
-                                <i class="fa-solid fa-chevron-right text-xs opacity-80 group-hover:translate-x-1 transition"></i>
-                            </a>
-                        ` : ''}
+                    ${eventSlides.length ? `
+                    <div id="events-carousel" class="relative group/ev">
+                        <div class="overflow-hidden rounded-2xl">
+                            <div id="events-track" class="flex transition-transform duration-500 ease-out will-change-transform -mx-1.5">
+                                ${eventSlides.map(sl => `
+                                    <div class="w-full sm:w-1/2 lg:w-1/3 flex-shrink-0 px-1.5">
+                                        <a href="${escapeHtml(sl.href)}" class="group rounded-2xl bg-gradient-to-r ${sl.grad} p-4 text-white shadow-md hover:shadow-lg transition flex items-center gap-3.5 h-full">
+                                            <div class="w-11 h-11 rounded-xl ${sl.iconCls} flex items-center justify-center text-xl flex-shrink-0"><i class="${sl.icon}"></i></div>
+                                            <div class="min-w-0 flex-1">
+                                                <p class="text-[10px] font-extrabold uppercase tracking-wider ${sl.eyebrowCls}">${escapeHtml(sl.eyebrow)}</p>
+                                                <p class="text-sm font-extrabold truncate">${escapeHtml(sl.title)}</p>
+                                                <p class="text-[11px] ${sl.subCls} truncate">${escapeHtml(sl.sub)}</p>
+                                            </div>
+                                            <i class="fa-solid fa-chevron-right text-xs opacity-80 group-hover:translate-x-1 transition"></i>
+                                        </a>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                        <button type="button" onclick="window.moveEventsSlide(-1)" aria-label="Previous event"
+                            class="hidden sm:flex absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-slate-900/65 text-white backdrop-blur items-center justify-center opacity-0 group-hover/ev:opacity-100 hover:bg-slate-900 transition shadow-md z-10">
+                            <i class="fa-solid fa-chevron-left text-xs"></i>
+                        </button>
+                        <button type="button" onclick="window.moveEventsSlide(1)" aria-label="Next event"
+                            class="hidden sm:flex absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-slate-900/65 text-white backdrop-blur items-center justify-center opacity-0 group-hover/ev:opacity-100 hover:bg-slate-900 transition shadow-md z-10">
+                            <i class="fa-solid fa-chevron-right text-xs"></i>
+                        </button>
+                        <div class="flex items-center justify-center gap-2 mt-2.5">
+                            <button type="button" onclick="window.moveEventsSlide(-1)" aria-label="Previous slide" class="sm:hidden w-6 h-6 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-[10px]"><i class="fa-solid fa-chevron-left"></i></button>
+                            <div id="events-dots" class="flex items-center gap-1.5"></div>
+                            <button type="button" onclick="window.moveEventsSlide(1)" aria-label="Next slide" class="sm:hidden w-6 h-6 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-[10px]"><i class="fa-solid fa-chevron-right"></i></button>
+                        </div>
                     </div>
+                    ` : ''}
                     ${(tgChannel || tgGroup) ? `
                         <div class="mt-3 px-4 py-2.5 rounded-2xl bg-sky-50 border border-sky-100 flex flex-wrap items-center justify-between gap-2 text-xs">
                             <span class="font-bold text-sky-900 flex items-center gap-2"><i class="fa-brands fa-telegram text-sky-500 text-base"></i> Join our Telegram Channel &amp; Group for all giveaways, events &amp; updates!</span>
@@ -257,22 +338,27 @@
                 <section class="mt-12 px-4 md:px-0">
                     <div class="flex flex-wrap items-end justify-between gap-3 mb-5">
                         <div>
-                            <h2 class="text-xl md:text-2xl font-extrabold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-star text-amber-500"></i> Sponsors &amp; Useful Sites</h2>
-                            <p class="text-xs text-slate-500 mt-1">Featured tools, apps &amp; partner platforms.</p>
+                            <h2 class="text-xl md:text-2xl font-extrabold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-star text-amber-500"></i> Featured Sponsors &amp; Useful Sites</h2>
+                            <p class="text-xs text-slate-500 mt-1">Verified partner platforms, apps &amp; official ecosystem tools.</p>
                         </div>
                         <a href="events.html#sponsors" class="text-xs font-bold text-indigo-600 hover:underline"><i class="fa-solid fa-bullhorn mr-1"></i> Sponsor Your Site / App</a>
                     </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
                         ${sponsors.map(sp => `
-                            <a href="${escapeHtml(sp.url || '#')}" target="_blank" rel="noopener" class="group bg-white rounded-2xl border ${sp.pinned ? 'border-amber-300 ring-1 ring-amber-200 bg-amber-50/20' : 'border-slate-200'} p-4 hover:border-indigo-400 hover:shadow-md transition flex items-start gap-3.5">
-                                <img src="${escapeHtml(sp.logoUrl || 'assets/uploads/branding/dev-box-favicon.png')}" alt="${escapeHtml(sp.name)}" class="w-12 h-12 rounded-xl object-contain bg-slate-50 border border-slate-100 p-1.5 flex-shrink-0">
-                                <div class="min-w-0 flex-1">
-                                    <div class="flex items-center gap-1.5 flex-wrap">
-                                        <h3 class="font-bold text-sm text-slate-800 truncate group-hover:text-indigo-600">${escapeHtml(sp.name)}</h3>
-                                        ${sp.pinned ? `<span class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold flex-shrink-0"><i class="fa-solid fa-thumbtack mr-0.5"></i>PINNED</span>` : ''}
-                                        ${sp.badge && !sp.pinned ? `<span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-bold flex-shrink-0">${escapeHtml(sp.badge)}</span>` : ''}
-                                    </div>
-                                    <p class="text-xs text-slate-500 line-clamp-2 mt-1">${escapeHtml(sp.role || '')}</p>
+                            <a href="${escapeHtml(sp.url || '#')}" target="_blank" rel="noopener"
+                               class="group relative aspect-square bg-white rounded-3xl border ${sp.pinned ? 'border-amber-300 ring-2 ring-amber-200/80 bg-amber-50/20' : 'border-slate-200'} p-4 sm:p-5 hover:border-indigo-400 hover:shadow-xl transition-all duration-300 flex flex-col items-center justify-between text-center overflow-hidden">
+                                <div class="w-full flex items-center justify-between gap-1">
+                                    ${sp.pinned
+                                        ? `<span class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[9px] font-extrabold uppercase tracking-wide"><i class="fa-solid fa-thumbtack mr-0.5"></i>Pinned</span>`
+                                        : `<span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[9px] font-bold uppercase tracking-wide">${escapeHtml(sp.badge || 'Partner')}</span>`}
+                                    <i class="fa-solid fa-arrow-up-right-from-square text-[11px] text-slate-300 group-hover:text-indigo-500 transition"></i>
+                                </div>
+                                <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-slate-50 border border-slate-100 p-2.5 flex items-center justify-center my-auto group-hover:scale-105 transition-transform duration-300 shadow-inner">
+                                    <img src="${escapeHtml(sp.logoUrl || 'assets/uploads/branding/dev-box-favicon.png')}" alt="${escapeHtml(sp.name)}" class="max-w-full max-h-full object-contain rounded-lg" loading="lazy">
+                                </div>
+                                <div class="w-full">
+                                    <h3 class="font-extrabold text-xs sm:text-sm text-slate-800 truncate group-hover:text-indigo-600 transition">${escapeHtml(sp.name)}</h3>
+                                    <p class="text-[11px] text-slate-500 line-clamp-2 mt-1 leading-snug">${escapeHtml(sp.role || '')}</p>
                                 </div>
                             </a>
                         `).join('')}
@@ -401,6 +487,109 @@
             if (localStorage.getItem('devbox_cats_expanded') === '1') {
                 window.toggleHomeCategories(true);
             }
+
+            // Smooth Events Carousel Controller
+            (function initEventsCarousel() {
+                const totalSlides = eventSlides.length;
+                if (!totalSlides) return;
+                const track = document.getElementById('events-track');
+                const dotsWrap = document.getElementById('events-dots');
+                const carousel = document.getElementById('events-carousel');
+                if (!track || !dotsWrap || !carousel) return;
+
+                let currentIdx = 0;
+                let timer = null;
+
+                function getVisibleCount() {
+                    if (window.innerWidth >= 1024) return Math.min(3, totalSlides);
+                    if (window.innerWidth >= 640) return Math.min(2, totalSlides);
+                    return 1;
+                }
+
+                function getMaxIdx() {
+                    return Math.max(0, totalSlides - getVisibleCount());
+                }
+
+                function renderDots() {
+                    const maxIdx = getMaxIdx();
+                    if (maxIdx <= 0) {
+                        dotsWrap.innerHTML = '';
+                        return;
+                    }
+                    dotsWrap.innerHTML = Array.from({ length: maxIdx + 1 }, (_, i) => `
+                        <button type="button" onclick="window.goToEventsSlide(${i})" aria-label="Go to slide ${i + 1}"
+                            class="h-2 rounded-full transition-all duration-300 ${i === currentIdx ? 'w-6 bg-indigo-600' : 'w-2 bg-slate-300 hover:bg-slate-400'}"></button>
+                    `).join('');
+                }
+
+                function updatePosition() {
+                    const vis = getVisibleCount();
+                    const maxIdx = getMaxIdx();
+                    if (currentIdx > maxIdx) currentIdx = 0;
+                    if (currentIdx < 0) currentIdx = maxIdx;
+                    const pct = (100 / vis) * currentIdx;
+                    track.style.transform = `translate3d(-${pct}%, 0, 0)`;
+                    renderDots();
+                }
+
+                window.goToEventsSlide = function (idx) {
+                    const maxIdx = getMaxIdx();
+                    if (maxIdx <= 0) return;
+                    currentIdx = ((idx % (maxIdx + 1)) + (maxIdx + 1)) % (maxIdx + 1);
+                    updatePosition();
+                    restartAuto();
+                };
+
+                window.moveEventsSlide = function (delta) {
+                    const maxIdx = getMaxIdx();
+                    if (maxIdx <= 0) return;
+                    currentIdx += delta;
+                    if (currentIdx > maxIdx) currentIdx = 0;
+                    if (currentIdx < 0) currentIdx = maxIdx;
+                    updatePosition();
+                    restartAuto();
+                };
+
+                function startAuto() {
+                    stopAuto();
+                    if (getMaxIdx() <= 0) return;
+                    timer = setInterval(() => {
+                        const maxIdx = getMaxIdx();
+                        currentIdx = currentIdx >= maxIdx ? 0 : currentIdx + 1;
+                        updatePosition();
+                    }, 4500);
+                }
+
+                function stopAuto() {
+                    if (timer) { clearInterval(timer); timer = null; }
+                }
+
+                function restartAuto() {
+                    stopAuto();
+                    startAuto();
+                }
+
+                carousel.addEventListener('mouseenter', stopAuto);
+                carousel.addEventListener('mouseleave', startAuto);
+
+                let touchStartX = 0;
+                carousel.addEventListener('touchstart', (e) => {
+                    touchStartX = e.changedTouches[0].clientX;
+                    stopAuto();
+                }, { passive: true });
+                carousel.addEventListener('touchend', (e) => {
+                    const dx = e.changedTouches[0].clientX - touchStartX;
+                    if (Math.abs(dx) > 40) {
+                        window.moveEventsSlide(dx < 0 ? 1 : -1);
+                    } else {
+                        startAuto();
+                    }
+                }, { passive: true });
+
+                window.addEventListener('resize', updatePosition);
+                updatePosition();
+                startAuto();
+            })();
         })();
     </script>
 </body>
