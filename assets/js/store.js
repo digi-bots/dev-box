@@ -121,7 +121,7 @@
                             localUser = uDoc.data();
                             setCurrentUser(localUser);
                             isAdminUser = localUser.role === 'admin';
-                        } else if (!localUser || localUser.uid !== fbUser.uid) {
+                        } else {
                             localUser = {
                                 uid: fbUser.uid,
                                 id: fbUser.uid,
@@ -131,13 +131,14 @@
                                 status: 'active'
                             };
                             setCurrentUser(localUser);
-                        } else {
-                            isAdminUser = localUser.role === 'admin';
+                            isAdminUser = false;
                         }
-                    } catch {}
+                    } catch {
+                        isAdminUser = false;
+                    }
                 } else {
-                    // Clear stale non-firebase session when Firebase Auth has no user
-                    if (localUser && localUser.uid) {
+                    // Clear any spoofed or stale localStorage user session when Firebase Auth has no signed-in user
+                    if (localUser) {
                         setCurrentUser(null);
                     }
                 }

@@ -187,6 +187,14 @@
     }
 
     async function persist(msg = 'Changes saved!', formEl = null) {
+        if (Store.isFirebaseMode() && window.DevBoxFirebase && typeof window.DevBoxFirebase.verifyLiveAdmin === 'function') {
+            const ok = await window.DevBoxFirebase.verifyLiveAdmin();
+            if (!ok) {
+                toast('Security check failed: Live Firebase Admin verification required!', true);
+                sessionStorage.removeItem(ADMIN_SESSION_KEY);
+                return;
+            }
+        }
         const btn = setFormSubmitting(formEl);
         await Store.saveData(state.data);
         updateHybridPill();
@@ -3063,6 +3071,38 @@
                         `).join('')}
                     </div>
                 </div>
+
+                <!-- Custom Events & Special Offers (Auto-Shown on Every Post, Homepage Carousel & Events Hub) -->
+                <div class="admin-card bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="font-extrabold text-base flex items-center gap-2"><i class="fa-solid fa-sparkles text-indigo-600"></i> Custom Events &amp; Offers (Auto-Shown on Every Post)</h3>
+                            <p class="text-xs admin-muted text-slate-500">Any event or offer added here automatically appears on every script post, Homepage slider &amp; Events Hub.</p>
+                        </div>
+                        <button type="button" onclick="window.DevBoxAdmin.openCustomEventModal()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700"><i class="fa-solid fa-plus mr-1"></i> Add Event / Offer</button>
+                    </div>
+                    ${((ev.customEvents || []).length === 0) ? `<p class="text-xs admin-muted text-slate-400">No custom events added yet. Click "+ Add Event / Offer" to publish a new campaign across all posts.</p>` : `
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            ${(ev.customEvents || []).map((ce, idx) => `
+                                <div class="p-4 rounded-2xl border border-slate-200 admin-surface flex items-start justify-between gap-3">
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            <span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[10px] font-extrabold uppercase">${escapeHtml(ce.badge || 'Offer')}</span>
+                                            ${ce.prizeText ? `<span class="text-xs font-extrabold text-amber-600">${escapeHtml(ce.prizeText)}</span>` : ''}
+                                            ${ce.enabled === false ? `<span class="text-[10px] bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded">Off</span>` : ''}
+                                        </div>
+                                        <p class="font-extrabold text-sm mt-1 truncate">${escapeHtml(ce.title)}</p>
+                                        <p class="text-xs admin-muted text-slate-500 line-clamp-2 mt-0.5">${escapeHtml(ce.description || '')}</p>
+                                    </div>
+                                    <div class="flex items-center gap-1 flex-shrink-0">
+                                        <button type="button" onclick="window.DevBoxAdmin.openCustomEventModal(${idx})" class="p-2 text-slate-400 hover:text-indigo-600"><i class="fa-solid fa-pen"></i></button>
+                                        <button type="button" onclick="window.DevBoxAdmin.deleteCustomEvent(${idx})" class="p-2 text-slate-400 hover:text-red-600"><i class="fa-solid fa-trash"></i></button>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    `}
+                </div>
             </div>
         `;
     }
@@ -3209,6 +3249,62 @@
             else state.data.sponsors.unshift(item);
             closeModal();
             await persist('Sponsor / Useful site saved!');
+            renderContent();
+        };
+    }
+
+    function openCustomEventModal(idx = null) {
+        const { escapeHtml } = Store;
+        state.data.eventsConfig = state.data.eventsConfig || {};
+        state.data.eventsConfig.customEvents = state.data.eventsConfig.customEvents || [];
+        const existing = idx !== null ? state.data.eventsConfig.customEvents[idx] : null;
+        const ce = existing || { id: '', title: '', badge: 'Special Offer', prizeText: '', description: '', url: 'events.html', icon: 'fa-solid fa-sparkles', grad: 'from-fuchsia-600 to-indigo-600', enabled: true };
+        openModal(`
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-extrabold">${existing ? 'Edit Event / Offer' : 'Add New Event / Offer'}</h3>
+                <button type="button" onclick="window.DevBoxAdmin.closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="ce-form" class="space-y-4 text-sm">
+                <div><label class="block text-xs font-bold uppercase mb-1">Event / Offer Title *</label><input type="text" id="ce-title" required value="${escapeHtml(ce.title)}" placeholder="e.g. Weekend 50% VIP Discount" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none"></div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div><label class="block text-xs font-bold uppercase mb-1">Badge Label</label><input type="text" id="ce-badge" value="${escapeHtml(ce.badge)}" placeholder="Offer / Giveaway" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none"></div>
+                    <div><label class="block text-xs font-bold uppercase mb-1">Reward / Price Tag</label><input type="text" id="ce-prize" value="${escapeHtml(ce.prizeText || '')}" placeholder="e.g. 50% OFF / $20 Bonus" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none"></div>
+                </div>
+                <div><label class="block text-xs font-bold uppercase mb-1">Short Description *</label><textarea id="ce-desc" rows="2" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">${escapeHtml(ce.description)}</textarea></div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div><label class="block text-xs font-bold uppercase mb-1">Target Link URL</label><input type="text" id="ce-url" value="${escapeHtml(ce.url || 'events.html')}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none"></div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase mb-1">Card Gradient Color</label>
+                        <select id="ce-grad" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                            <option value="from-fuchsia-600 to-indigo-600" ${ce.grad === 'from-fuchsia-600 to-indigo-600' ? 'selected' : ''}>Purple / Indigo</option>
+                            <option value="from-amber-500 to-orange-600" ${ce.grad === 'from-amber-500 to-orange-600' ? 'selected' : ''}>Gold / Orange</option>
+                            <option value="from-emerald-600 to-teal-600" ${ce.grad === 'from-emerald-600 to-teal-600' ? 'selected' : ''}>Emerald / Teal</option>
+                            <option value="from-rose-500 to-pink-600" ${ce.grad === 'from-rose-500 to-pink-600' ? 'selected' : ''}>Rose / Pink</option>
+                            <option value="from-sky-500 to-blue-600" ${ce.grad === 'from-sky-500 to-blue-600' ? 'selected' : ''}>Sky / Blue</option>
+                        </select>
+                    </div>
+                </div>
+                <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="ce-en" ${ce.enabled !== false ? 'checked' : ''}> Active (Auto-show on every post &amp; homepage)</label>
+                <div class="flex justify-end gap-2"><button type="button" onclick="window.DevBoxAdmin.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 font-bold">Cancel</button><button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 text-white font-bold">Save Event</button></div>
+            </form>
+        `);
+        document.getElementById('ce-form').onsubmit = async (e) => {
+            e.preventDefault();
+            const item = {
+                id: existing?.id || ('ce-' + Date.now()),
+                title: document.getElementById('ce-title').value.trim(),
+                badge: document.getElementById('ce-badge').value.trim() || 'Offer',
+                prizeText: document.getElementById('ce-prize').value.trim(),
+                description: document.getElementById('ce-desc').value.trim(),
+                url: document.getElementById('ce-url').value.trim() || 'events.html',
+                icon: existing?.icon || 'fa-solid fa-sparkles',
+                grad: document.getElementById('ce-grad').value,
+                enabled: document.getElementById('ce-en').checked
+            };
+            if (existing) state.data.eventsConfig.customEvents[idx] = item;
+            else state.data.eventsConfig.customEvents.unshift(item);
+            await persist('Custom event saved across all posts & homepage!', e.target);
+            closeModal();
             renderContent();
         };
     }
@@ -3595,7 +3691,21 @@
                             <input type="text" id="bf-admpass" value="${escapeHtml(adm.adminPassword || 'admin123')}" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none">
                         </div>
                     </div>
-                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700">Save SEO, Branding & Security</button>
+                    <div class="pt-3 border-t border-slate-100 space-y-2">
+                        <h4 class="font-extrabold text-xs uppercase text-rose-600 flex items-center gap-1.5"><i class="fa-solid fa-shield-halved"></i> Hard Site Security &amp; Anti-Copy / Anti-Inspect Shield</h4>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                            <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="sec-rc" ${(state.data.securityConfig?.disableRightClick !== false) ? 'checked' : ''}> Disable Right-Click Context Menu</label>
+                            <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="sec-sel" ${(state.data.securityConfig?.disableTextSelect !== false) ? 'checked' : ''}> Anti-Copy / Disable Text Selection</label>
+                            <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="sec-dev" ${(state.data.securityConfig?.blockDevToolsKeys !== false) ? 'checked' : ''}> Block DevTools / View-Source Keys</label>
+                            <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="sec-drag" ${(state.data.securityConfig?.disableImageDrag !== false) ? 'checked' : ''}> Disable Image &amp; Link Dragging</label>
+                            <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="sec-tamper" ${(state.data.securityConfig?.antiTamperGuard !== false) ? 'checked' : ''}> Anti-Tamper &amp; Frame Protection</label>
+                            <div class="flex items-center gap-2">
+                                <span class="font-semibold">Max Login Tries:</span>
+                                <input type="number" min="3" max="15" id="sec-tries" value="${Number(state.data.securityConfig?.adminMaxAttempts || 5)}" class="w-16 px-2 py-1 rounded-lg border border-slate-200 admin-input text-xs">
+                            </div>
+                        </div>
+                    </div>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700">Save SEO, Branding &amp; Security</button>
                 </form>
                 </div>
             </div>
@@ -3693,8 +3803,16 @@
                 state.data.pageCopy.requestsSubtitle = document.getElementById('bf-reqsub').value.trim();
                 state.data.adminConfig.adminEmail = document.getElementById('bf-admemail').value.trim();
                 state.data.adminConfig.adminPassword = document.getElementById('bf-admpass').value;
+                state.data.securityConfig = {
+                    disableRightClick: document.getElementById('sec-rc')?.checked !== false,
+                    disableTextSelect: document.getElementById('sec-sel')?.checked !== false,
+                    blockDevToolsKeys: document.getElementById('sec-dev')?.checked !== false,
+                    disableImageDrag: document.getElementById('sec-drag')?.checked !== false,
+                    antiTamperGuard: document.getElementById('sec-tamper')?.checked !== false,
+                    adminMaxAttempts: Math.max(3, parseInt(document.getElementById('sec-tries')?.value || '5', 10) || 5)
+                };
                 document.getElementById('sidebar-brand-name').textContent = state.data.branding.siteName;
-                await persist('SEO, branding & settings saved!', bForm);
+                await persist('SEO, branding & hard security settings saved!', bForm);
             };
         }
     }
@@ -3708,9 +3826,18 @@
 
         const isFb = Store.isFirebaseMode();
         const curUser = Store.getCurrentUser();
-        const isAuthed = isFb
-            ? (curUser && curUser.role === 'admin')
-            : (sessionStorage.getItem(ADMIN_SESSION_KEY) === 'true' || curUser?.role === 'admin');
+        let isAuthed = false;
+        if (isFb) {
+            if (curUser && curUser.role === 'admin' && window.DevBoxFirebase && typeof window.DevBoxFirebase.verifyLiveAdmin === 'function') {
+                isAuthed = await window.DevBoxFirebase.verifyLiveAdmin();
+                if (!isAuthed) {
+                    Store.setCurrentUser(null);
+                    sessionStorage.removeItem(ADMIN_SESSION_KEY);
+                }
+            }
+        } else {
+            isAuthed = (sessionStorage.getItem(ADMIN_SESSION_KEY) === 'true' || curUser?.role === 'admin');
+        }
 
         if (!isAuthed) {
             document.getElementById('admin-login-gate').classList.remove('hidden');
@@ -3729,6 +3856,7 @@
                     document.getElementById('adm-pass').value = admPw;
                 };
             }
+            const LOCK_KEY = 'devbox_adm_lock';
             document.getElementById('admin-login-form').onsubmit = async (e) => {
                 e.preventDefault();
                 const em = document.getElementById('adm-email').value.trim().toLowerCase();
@@ -3736,14 +3864,36 @@
                 const err = document.getElementById('admin-auth-err');
                 err.classList.add('hidden');
 
+                const maxTries = Number(state.data.securityConfig?.adminMaxAttempts || 5);
+                let lockState = {};
+                try { lockState = JSON.parse(localStorage.getItem(LOCK_KEY) || '{}'); } catch (_) {}
+                if (lockState.until && Date.now() < lockState.until) {
+                    const secLeft = Math.ceil((lockState.until - Date.now()) / 1000);
+                    err.textContent = `Too many failed attempts. Login locked for ${secLeft}s.`;
+                    err.classList.remove('hidden');
+                    return;
+                }
+                const recordFailure = () => {
+                    const fails = (lockState.fails || 0) + 1;
+                    if (fails >= maxTries) {
+                        lockState = { fails: 0, until: Date.now() + 60000 };
+                    } else {
+                        lockState = { fails, until: 0 };
+                    }
+                    try { localStorage.setItem(LOCK_KEY, JSON.stringify(lockState)); } catch (_) {}
+                };
+
                 if (isFb && window.DevBoxFirebase) {
                     try {
                         const profile = await window.DevBoxFirebase.loginWithUsernameOrEmail(em, pw);
                         if (profile.role !== 'admin') {
+                            recordFailure();
+                            await window.DevBoxFirebase.logoutUser().catch(() => {});
                             err.textContent = 'Access denied: this Firebase account does not have role "admin" in users/{uid}.';
                             err.classList.remove('hidden');
                             return;
                         }
+                        localStorage.removeItem(LOCK_KEY);
                         Store.setCurrentUser(profile);
                         sessionStorage.setItem(ADMIN_SESSION_KEY, 'true');
                         state.data = await Store.loadData(true);
@@ -3755,6 +3905,7 @@
                         renderContent();
                         maybeAutoCollectOnOpen();
                     } catch (ex) {
+                        recordFailure();
                         err.textContent = ex.message || 'Firebase Admin login failed.';
                         err.classList.remove('hidden');
                     }
@@ -3763,6 +3914,7 @@
 
                 const cfg = state.data.adminConfig || {};
                 if ((em === (cfg.adminEmail || 'admin@dev-box.com').toLowerCase() || em === 'admin') && pw === (cfg.adminPassword || 'admin123')) {
+                    localStorage.removeItem(LOCK_KEY);
                     sessionStorage.setItem(ADMIN_SESSION_KEY, 'true');
                     document.getElementById('admin-login-gate').classList.add('hidden');
                     document.getElementById('admin-shell').classList.remove('hidden');
@@ -3771,6 +3923,7 @@
                     renderContent();
                     maybeAutoCollectOnOpen();
                 } else {
+                    recordFailure();
                     err.textContent = 'Invalid admin email or password.';
                     err.classList.remove('hidden');
                 }
@@ -4181,6 +4334,13 @@
         },
         selectPage: (sl) => { state.selectedPageSlug = sl; renderContent(); },
         openSponsorModal,
+        openCustomEventModal,
+        deleteCustomEvent: async (idx) => {
+            if (!confirm('Remove this custom event/offer?')) return;
+            state.data.eventsConfig.customEvents.splice(idx, 1);
+            await persist('Custom event removed!');
+            renderContent();
+        },
         deleteSponsor: async (idx) => {
             if (!confirm('Remove this sponsor/useful site?')) return;
             state.data.sponsors.splice(idx, 1);

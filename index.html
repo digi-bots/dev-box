@@ -284,6 +284,19 @@
                     subCls: 'text-rose-100'
                 });
             }
+            (ev.customEvents || []).filter(ce => ce && ce.enabled !== false).forEach(ce => {
+                eventSlides.push({
+                    href: ce.url || 'events.html#custom-offers',
+                    grad: ce.grad || 'from-fuchsia-600 to-indigo-600',
+                    icon: ce.icon || 'fa-solid fa-sparkles',
+                    iconCls: 'bg-white/20 text-white',
+                    eyebrow: ce.badge || 'Special Offer',
+                    eyebrowCls: 'text-white/80',
+                    title: ce.title + (ce.prizeText ? ` • ${ce.prizeText}` : ''),
+                    sub: ce.description || 'Limited-time offer on Dev-Box',
+                    subCls: 'text-white/90'
+                });
+            });
 
             const eventsStripHtml = `
                 <section class="px-4 md:px-0 pt-5 md:pt-7">

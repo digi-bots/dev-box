@@ -134,11 +134,79 @@
         }
     }
 
+    let shieldAttached = false;
+    function applySecurityShield(data) {
+        const sec = (data && data.securityConfig) || {};
+        const noSelect = sec.disableTextSelect !== false;
+        const noRightClick = sec.disableRightClick !== false;
+        const noDevKeys = sec.blockDevToolsKeys !== false;
+        const noDrag = sec.disableImageDrag !== false;
+
+        document.body.classList.toggle('devbox-shield', noSelect);
+
+        // Frame-busting on production domains (allow localhost / sandbox preview iframes)
+        if (sec.antiTamperGuard !== false && window.top !== window.self) {
+            const host = window.location.hostname || '';
+            const isPreviewHost = host === 'localhost' || host === '127.0.0.1' || host.endsWith('.e2b.app');
+            if (!isPreviewHost) {
+                try { window.top.location = window.self.location; } catch {}
+            }
+        }
+
+        if (shieldAttached) return;
+        shieldAttached = true;
+
+        if (noRightClick) {
+            document.addEventListener('contextmenu', function (e) {
+                if (e.target && e.target.closest && e.target.closest('input, textarea')) return;
+                e.preventDefault();
+                showToast('Protected by Dev-Box Security Shield');
+            });
+        }
+
+        if (noDrag) {
+            document.addEventListener('dragstart', function (e) {
+                e.preventDefault();
+            });
+        }
+
+        if (noSelect) {
+            document.addEventListener('copy', function (e) {
+                if (e.target && e.target.closest && e.target.closest('input, textarea, code.select-all')) return;
+                e.preventDefault();
+                showToast('Direct copying is disabled on this site.');
+            });
+            document.addEventListener('cut', function (e) {
+                if (e.target && e.target.closest && e.target.closest('input, textarea')) return;
+                e.preventDefault();
+            });
+        }
+
+        if (noDevKeys) {
+            document.addEventListener('keydown', function (e) {
+                const k = (e.key || '').toUpperCase();
+                const ctrlOrCmd = e.ctrlKey || e.metaKey;
+                const isF12 = e.key === 'F12' || e.keyCode === 123;
+                const isInspect = ctrlOrCmd && e.shiftKey && ['I', 'J', 'C', 'K'].includes(k);
+                const isMacInspect = e.metaKey && e.altKey && ['I', 'J', 'C', 'U'].includes(k);
+                const isSourceSavePrint = ctrlOrCmd && ['U', 'S', 'P'].includes(k);
+                const isCopyOut = ctrlOrCmd && k === 'C' && !(e.target && e.target.closest && e.target.closest('input, textarea, code.select-all'));
+                if (isF12 || isInspect || isMacInspect || isSourceSavePrint || isCopyOut) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    showToast('Action blocked by Dev-Box Security Shield');
+                    return false;
+                }
+            }, true);
+        }
+    }
+
     function renderHeader(data, containerId = 'site-header') {
         const el = document.getElementById(containerId);
         if (!el) return;
 
         lastLoadedData = data;
+        applySecurityShield(data);
         const branding = data.branding || {};
         const logoSrc = branding.logoUrl || DEFAULT_LOGO;
         const headerMenus = (data.menus && data.menus.header) || [];

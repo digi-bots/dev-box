@@ -2870,7 +2870,8 @@
       "title": "Monthly Top Referrer & TG Seller Cash Bonus",
       "prizesText": "1st: $30 Cash • 2nd: $15 Cash • 3rd: $10 Cash",
       "scheduleText": "Calculated & distributed on the 1st of every month"
-    }
+    },
+    "customEvents": []
   },
   "sponsors": [
     {
@@ -2933,5 +2934,13 @@
     "cooldownHours": 6,
     "localizeAssets": true,
     "lastAutoCollectAt": ""
+  },
+  "securityConfig": {
+    "disableRightClick": true,
+    "disableTextSelect": true,
+    "blockDevToolsKeys": true,
+    "disableImageDrag": true,
+    "antiTamperGuard": true,
+    "adminMaxAttempts": 5
   }
 }

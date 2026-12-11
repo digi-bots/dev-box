@@ -192,6 +192,7 @@
             importedDrafts: data.importedDrafts || [],
             importSources: data.importSources || [],
             importSettings: data.importSettings || {},
+            securityConfig: data.securityConfig || {},
             broadcastNotifications: data.broadcastNotifications || [],
             firebaseConfig: data.firebaseConfig || {}
         };
@@ -250,6 +251,7 @@
             importedDrafts: data.importedDrafts || [],
             importSources: data.importSources || [],
             importSettings: data.importSettings || {},
+            securityConfig: data.securityConfig || {},
             broadcastNotifications: data.broadcastNotifications || [],
             firebaseConfig: data.firebaseConfig || {}
         };
@@ -380,6 +382,16 @@
         await fbDb.collection('users').doc(uid).update(fields);
     }
 
+    async function verifyLiveAdmin() {
+        if (!fbAuth || !fbDb || !fbAuth.currentUser) return false;
+        try {
+            const snap = await fbDb.collection('users').doc(fbAuth.currentUser.uid).get();
+            return !!(snap.exists && snap.data().role === 'admin');
+        } catch {
+            return false;
+        }
+    }
+
     async function getUserReferrals(username) {
         if (!fbDb || !username) return [];
         try {
@@ -452,6 +464,7 @@
         registerAccount,
         updateUserWishlist,
         updateUserFields,
+        verifyLiveAdmin,
         getUserReferrals,
         changePassword,
         logoutFirebase,

@@ -11,7 +11,11 @@ service cloud.firestore {
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
-    // Public marketplace config (branding, hero, menus, gateways, tasks, pages)
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Public marketplace config (branding, hero, menus, gateways, tasks, pages, events, security)
     match /config/site {
       allow read: if true;
       allow write: if isAdmin();
@@ -22,13 +26,15 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
-    // Scripts catalog: public read, admin write; signed-in users can increment downloads count
+    // Scripts catalog: public read, admin write; signed-in users can only increment downloads by 1
     match /scripts/{slug} {
       allow read: if true;
       allow create, delete: if isAdmin();
       allow update: if isAdmin() || (
         isSignedIn() &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['downloads'])
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['downloads']) &&
+        request.resource.data.downloads is number &&
+        request.resource.data.downloads <= resource.data.downloads + 1
       );
     }
 
@@ -39,25 +45,43 @@ service cloud.firestore {
       allow delete: if isAdmin();
       allow update: if isAdmin() || (
         isSignedIn() &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votes'])
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votes']) &&
+        request.resource.data.votes is number &&
+        request.resource.data.votes <= resource.data.votes + 1
       );
     }
 
-    // User profiles: readable for username lookup at login, writable by owner or admin
+    // User profiles: block unauthenticated full-list dumps & block privilege/VIP/seller self-escalation
     match /users/{uid} {
-      allow read: if true;
-      allow create: if isSignedIn() && request.auth.uid == uid && request.resource.data.role == 'user';
+      allow get: if isAdmin() || isOwner(uid);
+      allow list: if isAdmin() || isSignedIn() || (request.query.limit != null && request.query.limit <= 1);
+      allow create: if isOwner(uid) &&
+        request.resource.data.role == 'user' &&
+        !(request.resource.data.vip == true) &&
+        !(request.resource.data.tgSeller == true);
       allow update: if isAdmin() || (
-        isSignedIn() && request.auth.uid == uid &&
-        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'status'])
+        isOwner(uid) &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+          'role', 'status', 'vip', 'vipSince', 'proExpiresAt',
+          'tgSeller', 'tgUsername', 'tgSalesCount', 'tgSalesVolume'
+        ])
       );
       allow delete: if isAdmin();
     }
 
-    // Orders & task proof submissions: owner or admin read, signed-in create, admin approve/reject
+    // Orders & task proof submissions: owner or admin read; strict anti-spoof create; admin approve/reject
     match /orders/{orderId} {
       allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
-      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow create: if isSignedIn() &&
+        request.resource.data.uid == request.auth.uid &&
+        (
+          isAdmin() ||
+          (
+            !(request.resource.data.type in ['VIP Access', 'Pro Monthly', 'Sponsor Request', 'Script Submission', 'TG Seller App', 'TG Seller Activity', 'Request Bounty']) &&
+            (request.resource.data.status == 'pending' || (request.resource.data.amount == 0 && request.resource.data.status == 'approved'))
+          ) ||
+          request.resource.data.status == 'pending'
+        );
       allow update, delete: if isAdmin();
     }
 

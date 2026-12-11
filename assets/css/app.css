@@ -262,3 +262,33 @@ body.dark-theme .hover\:bg-slate-100:hover {
     background-color: #1e293b !important;
 }
 
+/* Site-Wide Security Shield (Unselectable / Anti-Copy / Anti-Drag) */
+body.devbox-shield {
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+body.devbox-shield input,
+body.devbox-shield textarea,
+body.devbox-shield select,
+body.devbox-shield code.select-all,
+body.devbox-shield [contenteditable="true"] {
+    -webkit-user-select: text;
+    -moz-user-select: text;
+    -ms-user-select: text;
+    user-select: text;
+}
+body.devbox-shield img,
+body.devbox-shield a {
+    -webkit-user-drag: none;
+    user-drag: none;
+}
+@media print {
+    body.devbox-shield {
+        display: none !important;
+    }
+}
+
+

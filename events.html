@@ -331,6 +331,32 @@
                 </section>
                 ` : ''}
 
+                <!-- 3c. Custom Events & Special Offers -->
+                ${((ev.customEvents || []).filter(ce => ce && ce.enabled !== false).length) ? `
+                <section id="custom-offers" class="mb-8 space-y-4">
+                    <div>
+                        <h2 class="text-2xl font-extrabold text-slate-900 flex items-center gap-2"><i class="fa-solid fa-sparkles text-indigo-600"></i> Active Events &amp; Special Offers</h2>
+                        <p class="text-sm text-slate-500 mt-1">Limited-time deals, campaigns &amp; community offers.</p>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        ${(ev.customEvents || []).filter(ce => ce && ce.enabled !== false).map(ce => `
+                            <a href="${escapeHtml(ce.url || 'scripts.html')}" class="group rounded-3xl bg-gradient-to-r ${escapeHtml(ce.grad || 'from-indigo-600 to-purple-600')} p-5 text-white shadow-md hover:shadow-xl transition flex items-start gap-4">
+                                <div class="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center text-xl flex-shrink-0"><i class="${escapeHtml(ce.icon || 'fa-solid fa-sparkles')}"></i></div>
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex flex-wrap items-center gap-2 mb-1">
+                                        <span class="px-2.5 py-0.5 rounded-full bg-white/20 text-[10px] font-extrabold uppercase">${escapeHtml(ce.badge || 'Offer')}</span>
+                                        ${ce.prizeText ? `<span class="text-xs font-extrabold text-amber-200">${escapeHtml(ce.prizeText)}</span>` : ''}
+                                    </div>
+                                    <h3 class="text-lg font-extrabold leading-snug">${escapeHtml(ce.title)}</h3>
+                                    <p class="text-xs text-white/90 mt-1 leading-relaxed">${escapeHtml(ce.description || '')}</p>
+                                </div>
+                                <i class="fa-solid fa-arrow-right text-sm opacity-80 group-hover:translate-x-1 transition self-center"></i>
+                            </a>
+                        `).join('')}
+                    </div>
+                </section>
+                ` : ''}
+
                 <!-- 4. Sponsors & Useful Sites Showcase + Request -->
                 <section id="sponsors" class="space-y-6">
                     <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">

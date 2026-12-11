@@ -381,6 +381,110 @@
                 </div>
             ` : '';
 
+            const evCfg = currentData.eventsConfig || {};
+            const luckyCfg = evCfg.luckyDraw || {};
+            const tgShopCfg = evCfg.tgShop || {};
+            const lbCfg = evCfg.monthlyLeaderboard || {};
+            const customEvs = (evCfg.customEvents || []).filter(ce => ce && ce.enabled !== false);
+
+            const vipPromoHtml = (!isVipUser && vipCfg.enabled !== false) ? `
+                <a href="events.html#vip-access" class="block p-3.5 rounded-2xl bg-gradient-to-br from-amber-500 via-orange-500 to-rose-500 text-white shadow-md hover:shadow-lg transition group">
+                    <div class="flex items-start gap-3">
+                        <div class="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center text-lg flex-shrink-0 mt-0.5">
+                            <i class="fa-solid fa-crown text-amber-200"></i>
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-[10px] font-extrabold uppercase tracking-wider bg-black/20 px-2 py-0.5 rounded-full">VIP All-Access</span>
+                                <span class="text-xs font-extrabold">$${Number(vipCfg.price || 29.99).toFixed(2)} Lifetime</span>
+                            </div>
+                            <p class="text-xs sm:text-sm font-extrabold mt-1 leading-snug">Get VIP Access to download ALL files without any donation or task!</p>
+                            ${proCfg.enabled !== false ? `<p class="text-[11px] text-amber-100 mt-0.5">Or Monthly Pro Pass from $${Number(proCfg.price || 6.99).toFixed(2)}/${Number(proCfg.durationDays || 30)}d <i class="fa-solid fa-arrow-right ml-1 group-hover:translate-x-1 transition-transform"></i></p>` : ''}
+                        </div>
+                    </div>
+                </a>
+            ` : '';
+
+            const compactEventsList = [];
+            if (luckyCfg.enabled !== false) {
+                compactEventsList.push({
+                    href: 'events.html#lucky-draw',
+                    icon: 'fa-solid fa-trophy text-amber-500',
+                    badge: 'Lucky Draw',
+                    title: luckyCfg.prizeText || '$50–$100 Weekly Draw',
+                    sub: luckyCfg.scheduleText || 'Donate to enter automatically'
+                });
+            }
+            if (proCfg.enabled !== false && !isVipUser) {
+                compactEventsList.push({
+                    href: 'events.html#vip-access',
+                    icon: 'fa-solid fa-bolt text-indigo-600',
+                    badge: 'Pro Pass',
+                    title: `${proCfg.title || 'Monthly Pro Pass'} ($${Number(proCfg.price || 6.99).toFixed(2)})`,
+                    sub: `Unlock all scripts for ${Number(proCfg.durationDays || 30)} days`
+                });
+            }
+            if (tgShopCfg.enabled !== false) {
+                compactEventsList.push({
+                    href: 'events.html#tg-seller',
+                    icon: 'fa-brands fa-telegram text-sky-500',
+                    badge: 'Earn',
+                    title: `TG Shop Seller (${tgShopCfg.botHandle || '@adboxshopbot'})`,
+                    sub: tgShopCfg.commissionText || 'Share scripts & earn commission'
+                });
+            }
+            if (lbCfg.enabled !== false) {
+                compactEventsList.push({
+                    href: 'events.html#leaderboard',
+                    icon: 'fa-solid fa-sack-dollar text-emerald-600',
+                    badge: 'Bonus',
+                    title: lbCfg.prizesText || 'Top Referrer & Seller Cash Bonus',
+                    sub: lbCfg.scheduleText || 'Paid 1st of every month'
+                });
+            }
+            if (evCfg.sponsorEnabled !== false) {
+                compactEventsList.push({
+                    href: 'events.html#sponsor-apply',
+                    icon: 'fa-solid fa-bullhorn text-rose-500',
+                    badge: 'Sponsor',
+                    title: 'Sponsor Your Site / App',
+                    sub: `Featured square slot from $${Number(evCfg.sponsorMinDonation || 10).toFixed(0)}`
+                });
+            }
+            customEvs.forEach(ce => {
+                compactEventsList.push({
+                    href: ce.url || 'events.html',
+                    icon: ce.icon || 'fa-solid fa-sparkles text-purple-600',
+                    badge: ce.badge || 'Offer',
+                    title: ce.title + (ce.prizeText ? ` — ${ce.prizeText}` : ''),
+                    sub: ce.description || 'Limited-time Dev-Box offer'
+                });
+            });
+
+            const compactEventsBoxHtml = (vipPromoHtml || compactEventsList.length) ? `
+                <div class="mt-4 pt-4 border-t border-slate-100 space-y-2.5">
+                    ${vipPromoHtml}
+                    ${compactEventsList.length ? `
+                        <div class="space-y-1.5">
+                            <div class="flex items-center justify-between px-0.5">
+                                <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Live Events &amp; Offers</p>
+                                <a href="events.html" class="text-[10px] font-bold text-indigo-600 hover:underline">View All</a>
+                            </div>
+                            ${compactEventsList.map(ev => `
+                                <a href="${escapeHtml(ev.href)}" class="flex items-center gap-2.5 p-2 rounded-xl bg-slate-50 border border-slate-200/70 hover:border-indigo-300 hover:bg-indigo-50/40 transition group">
+                                    <div class="w-7 h-7 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-xs flex-shrink-0"><i class="${escapeHtml(ev.icon)}"></i></div>
+                                    <div class="min-w-0 flex-1">
+                                        <p class="text-[11px] font-extrabold text-slate-800 truncate group-hover:text-indigo-600">${escapeHtml(ev.title)}</p>
+                                        <p class="text-[10px] text-slate-500 truncate">${escapeHtml(ev.sub)}</p>
+                                    </div>
+                                    <span class="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[9px] font-extrabold text-slate-600 uppercase flex-shrink-0">${escapeHtml(ev.badge)}</span>
+                                </a>
+                            `).join('')}
+                        </div>
+                    ` : ''}
+                </div>
+            ` : '';
+
             const mobileAccessHtml = hasApproved ? `
                 <div class="lg:hidden bg-emerald-50 text-emerald-800 p-5 rounded-2xl border border-emerald-200 shadow-sm">
                     <p class="font-bold text-base mb-4 flex items-center gap-2"><i class="fa-solid fa-check-circle text-emerald-600 text-lg"></i> You have access!</p>
@@ -468,12 +572,7 @@
                         <i class="fa-solid fa-gift mr-2"></i> Complete Task for Free
                     </button>
                 ` : ''}
-                ${vipCfg.enabled !== false ? `
-                    <a href="events.html#vip-access" class="mt-3 flex items-center justify-between p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 hover:bg-amber-100 transition">
-                        <span class="text-xs font-bold flex items-center gap-2"><i class="fa-solid fa-crown text-amber-500"></i> Pro ($${Number(proCfg.price || 6.99).toFixed(2)}/mo) or VIP ($${Number(vipCfg.price || 29.99).toFixed(2)})</span>
-                        <span class="text-[10px] font-extrabold uppercase text-amber-700">1-Click All</span>
-                    </a>
-                ` : ''}
+                ${vipPromoHtml ? '' : ''}
             `)));
 
             const mobileBottomBar = hasApproved ? `
@@ -579,6 +678,8 @@
 
                         ${mobileAccessHtml}
 
+                        ${compactEventsBoxHtml ? `<div class="lg:hidden bg-white rounded-3xl p-4 border border-slate-200 shadow-sm">${compactEventsBoxHtml}</div>` : ''}
+
                         <div class="bg-white rounded-3xl p-6 md:p-8 border border-slate-200 shadow-sm relative overflow-hidden">
                             <div class="absolute top-0 left-0 w-1 h-full bg-indigo-500 rounded-l-3xl"></div>
                             <h2 class="text-xl font-bold text-slate-900 mb-4 flex items-center gap-2">
@@ -621,6 +722,8 @@
                                         <span class="text-[10px] font-semibold text-slate-500 uppercase">Instant Access</span>
                                     </div>
                                 </div>
+
+                                ${compactEventsBoxHtml}
                             </div>
                         </div>
                     </div>
