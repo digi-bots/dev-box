@@ -11,6 +11,10 @@
     const VOTES_KEY = 'devbox_voted_requests';
     const UNLOCKS_KEY = 'devbox_unlocked_scripts';
     const GH_TOKEN_KEY = 'devbox_gh_token';
+    const WISHLIST_KEY = 'devbox_wishlist';
+    const RECENT_KEY = 'devbox_recent_views';
+    const REF_KEY = 'devbox_referrer';
+    const NOTIF_SEEN_KEY = 'devbox_seen_notifs';
 
     let cachedData = null;
     let hybridServerAvailable = false;
@@ -575,6 +579,236 @@
         return new Date(d).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' });
     }
 
+    // --- Favorites / Wishlist ---
+    function getWishlist() {
+        const user = getCurrentUser();
+        let local = [];
+        try { local = JSON.parse(localStorage.getItem(WISHLIST_KEY) || '[]'); } catch { local = []; }
+        if (user && Array.isArray(user.wishlist) && user.wishlist.length > 0 && local.length === 0) {
+            localStorage.setItem(WISHLIST_KEY, JSON.stringify(user.wishlist));
+            return user.wishlist;
+        }
+        return Array.isArray(local) ? local : [];
+    }
+
+    function isWishlisted(slug) {
+        if (!slug) return false;
+        return getWishlist().includes(slug);
+    }
+
+    async function toggleWishlist(slug) {
+        if (!slug) return { saved: false, list: [] };
+        const list = getWishlist();
+        const idx = list.indexOf(slug);
+        let saved = false;
+        if (idx >= 0) {
+            list.splice(idx, 1);
+            saved = false;
+        } else {
+            list.unshift(slug);
+            saved = true;
+        }
+        localStorage.setItem(WISHLIST_KEY, JSON.stringify(list));
+        const user = getCurrentUser();
+        if (user) {
+            user.wishlist = list;
+            setCurrentUser(user);
+            if (isFirebaseMode() && user.uid && window.DevBoxFirebase.updateUserWishlist) {
+                await window.DevBoxFirebase.updateUserWishlist(user.uid, list);
+            }
+        }
+        return { saved, list };
+    }
+
+    // --- Recently Viewed ---
+    function getRecentlyViewed() {
+        try {
+            const arr = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+            return Array.isArray(arr) ? arr : [];
+        } catch {
+            return [];
+        }
+    }
+
+    function addRecentlyViewed(slug) {
+        if (!slug) return;
+        const list = getRecentlyViewed().filter(s => s !== slug);
+        list.unshift(slug);
+        localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 8)));
+    }
+
+    // --- Referral / Invite System ---
+    function captureReferralFromUrl() {
+        try {
+            const p = new URLSearchParams(window.location.search);
+            const ref = (p.get('ref') || '').trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
+            if (ref && ref.length >= 3) {
+                localStorage.setItem(REF_KEY, ref);
+                return ref;
+            }
+        } catch {}
+        return localStorage.getItem(REF_KEY) || '';
+    }
+
+    function getStoredReferrer() {
+        return localStorage.getItem(REF_KEY) || '';
+    }
+
+    function clearStoredReferrer() {
+        localStorage.removeItem(REF_KEY);
+    }
+
+    async function getUserReferrals(username, data) {
+        if (!username) return [];
+        const clean = username.toLowerCase();
+        if (isFirebaseMode() && window.DevBoxFirebase.getUserReferrals) {
+            return await window.DevBoxFirebase.getUserReferrals(clean);
+        }
+        return (data && data.users ? data.users : []).filter(u => (u.referredBy || '').toLowerCase() === clean);
+    }
+
+    // --- In-App Notifications ---
+    function getSeenNotificationIds() {
+        try {
+            const arr = JSON.parse(localStorage.getItem(NOTIF_SEEN_KEY) || '[]');
+            return Array.isArray(arr) ? arr : [];
+        } catch {
+            return [];
+        }
+    }
+
+    function markNotificationSeen(id) {
+        const seen = getSeenNotificationIds();
+        if (!seen.includes(id)) {
+            seen.push(id);
+            localStorage.setItem(NOTIF_SEEN_KEY, JSON.stringify(seen.slice(-100)));
+        }
+    }
+
+    function markAllNotificationsSeen(data) {
+        const list = getNotifications(data);
+        const seen = getSeenNotificationIds();
+        list.forEach(n => {
+            if (!seen.includes(n.id)) seen.push(n.id);
+        });
+        localStorage.setItem(NOTIF_SEEN_KEY, JSON.stringify(seen.slice(-100)));
+    }
+
+    function getNotifications(data) {
+        if (!data) return [];
+        const user = getCurrentUser();
+        const seen = getSeenNotificationIds();
+        const items = [];
+        const ann = data.announcement || {};
+
+        if (ann.topBarEnabled && ann.topBarText) {
+            const id = 'ann-bar-' + ann.topBarText.slice(0, 24);
+            items.push({
+                id,
+                icon: 'fa-solid fa-bullhorn',
+                color: 'indigo',
+                title: 'Announcement',
+                text: ann.topBarText,
+                url: ann.topBarUrl || 'scripts.html',
+                time: 'Notice',
+                unread: !seen.includes(id)
+            });
+        }
+
+        if (user) {
+            const isAdmin = user.role === 'admin';
+            if (isAdmin) {
+                const pendingOrders = (data.unlockLogs || []).filter(o => (o.status || '').toLowerCase() === 'pending');
+                if (pendingOrders.length > 0) {
+                    const id = 'adm-pending-' + pendingOrders.length + '-' + (pendingOrders[0].id || '');
+                    items.push({
+                        id,
+                        icon: 'fa-solid fa-paper-plane',
+                        color: 'amber',
+                        title: `${pendingOrders.length} Pending Order${pendingOrders.length > 1 ? 's' : ''}`,
+                        text: `Latest: ${pendingOrders[0].scriptTitle || pendingOrders[0].scriptSlug} (${pendingOrders[0].username})`,
+                        url: 'admin.html',
+                        time: pendingOrders[0].date || 'Now',
+                        unread: !seen.includes(id)
+                    });
+                }
+                const userChats = (data.chatMessages || []).filter(m => m.sender === 'user');
+                if (userChats.length > 0) {
+                    const last = userChats[userChats.length - 1];
+                    const id = 'adm-chat-' + last.id;
+                    items.push({
+                        id,
+                        icon: 'fa-solid fa-comment-dots',
+                        color: 'indigo',
+                        title: `Support message from @${last.username || 'user'}`,
+                        text: last.text || '',
+                        url: 'admin.html',
+                        time: last.time || 'Recent',
+                        unread: !seen.includes(id)
+                    });
+                }
+            } else {
+                const myOrders = getUserOrders(data, user.username).slice(0, 6);
+                myOrders.forEach(o => {
+                    const st = (o.status || 'approved').toLowerCase();
+                    const id = `ord-${o.id}-${st}-${o.deliveryUrl ? 'dl' : 'nodl'}`;
+                    if (st === 'approved') {
+                        items.push({
+                            id,
+                            icon: 'fa-solid fa-circle-check',
+                            color: 'emerald',
+                            title: o.deliveryNote ? 'Package Delivered!' : 'Download Unlocked!',
+                            text: `${o.scriptTitle || o.scriptSlug}${o.deliveryNote ? ' — ' + o.deliveryNote : ' is ready to download.'}`,
+                            url: 'orders.html',
+                            time: o.date || 'Recent',
+                            unread: !seen.includes(id)
+                        });
+                    } else if (st === 'pending') {
+                        items.push({
+                            id,
+                            icon: 'fa-solid fa-hourglass-half',
+                            color: 'amber',
+                            title: o.manualDelivery ? 'Queued for Manual Delivery' : 'Verification Pending',
+                            text: o.scriptTitle || o.scriptSlug,
+                            url: 'orders.html',
+                            time: o.date || 'Recent',
+                            unread: !seen.includes(id)
+                        });
+                    } else if (st === 'rejected') {
+                        items.push({
+                            id,
+                            icon: 'fa-solid fa-circle-xmark',
+                            color: 'red',
+                            title: 'Request Needs Attention',
+                            text: `${o.scriptTitle || o.scriptSlug} was marked rejected.`,
+                            url: 'orders.html',
+                            time: o.date || 'Recent',
+                            unread: !seen.includes(id)
+                        });
+                    }
+                });
+
+                const adminReplies = (data.chatMessages || []).filter(m =>
+                    m.sender === 'admin' && ((m.uid && user.uid && m.uid === user.uid) || (m.username || '').toLowerCase() === (user.username || '').toLowerCase())
+                ).slice(-3).reverse();
+                adminReplies.forEach(m => {
+                    const id = 'chat-adm-' + m.id;
+                    items.push({
+                        id,
+                        icon: 'fa-solid fa-headset',
+                        color: 'indigo',
+                        title: 'New Support Reply',
+                        text: m.text || 'Admin sent a message',
+                        url: 'chat.html',
+                        time: m.time || 'Recent',
+                        unread: !seen.includes(id)
+                    });
+                });
+            }
+        }
+        return items;
+    }
+
     window.DevBoxStore = {
         checkHybridServer,
         loadData,
@@ -606,6 +840,18 @@
         setGitHubToken,
         pushToGitHub,
         escapeHtml,
-        formatDate
+        formatDate,
+        getWishlist,
+        isWishlisted,
+        toggleWishlist,
+        getRecentlyViewed,
+        addRecentlyViewed,
+        captureReferralFromUrl,
+        getStoredReferrer,
+        clearStoredReferrer,
+        getUserReferrals,
+        getNotifications,
+        markNotificationSeen,
+        markAllNotificationsSeen
     };
 })(window);

@@ -98,3 +98,71 @@ main {
 .admin-dark .admin-muted {
     color: #94a3b8;
 }
+
+/* Public Site Dark Mode */
+html.dark-theme,
+body.dark-theme {
+    background-color: #0b1120 !important;
+    color: #e2e8f0 !important;
+}
+body.dark-theme header#site-header,
+body.dark-theme footer,
+body.dark-theme nav.fixed.bottom-0,
+body.dark-theme #mobile-menu-drawer > div.relative,
+body.dark-theme #action-modal-body,
+body.dark-theme #announcement-popup-card,
+body.dark-theme #profile-dropdown,
+body.dark-theme #notif-dropdown,
+body.dark-theme #search-results,
+body.dark-theme #mobile-search-results,
+body.dark-theme .nav-dropdown-menu > div {
+    background-color: #111827 !important;
+    border-color: #1f2937 !important;
+    color: #e2e8f0 !important;
+}
+body.dark-theme .bg-white:not(.keep-light) {
+    background-color: #111827 !important;
+    color: #e2e8f0 !important;
+}
+body.dark-theme .bg-white\/95 {
+    background-color: rgba(17, 24, 39, 0.95) !important;
+}
+body.dark-theme .bg-slate-50 {
+    background-color: #0f172a !important;
+}
+body.dark-theme .bg-slate-100 {
+    background-color: #1e293b !important;
+}
+body.dark-theme .border-slate-200,
+body.dark-theme .border-slate-100 {
+    border-color: #1f2937 !important;
+}
+body.dark-theme .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+body.dark-theme .divide-slate-50 > :not([hidden]) ~ :not([hidden]) {
+    border-color: #1f2937 !important;
+}
+body.dark-theme .text-slate-900,
+body.dark-theme .text-slate-800 {
+    color: #f1f5f9 !important;
+}
+body.dark-theme .text-slate-700,
+body.dark-theme .text-slate-600 {
+    color: #cbd5e1 !important;
+}
+body.dark-theme .text-slate-500,
+body.dark-theme .text-slate-400 {
+    color: #94a3b8 !important;
+}
+body.dark-theme input,
+body.dark-theme select,
+body.dark-theme textarea,
+body.dark-theme code {
+    background-color: #0f172a !important;
+    border-color: #334155 !important;
+    color: #f8fafc !important;
+}
+body.dark-theme .hover\:bg-slate-50:hover,
+body.dark-theme .hover\:bg-slate-100:hover {
+    background-color: #1e293b !important;
+}
+

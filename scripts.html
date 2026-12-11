@@ -6,6 +6,8 @@
     <title>Explore Scripts — Dev-Box</title>
     <meta name="theme-color" content="#6366f1">
     <link rel="icon" href="assets/uploads/branding/dev-box-favicon.png">
+    <link rel="apple-touch-icon" href="assets/uploads/branding/dev-box-favicon.png">
+    <link rel="manifest" href="manifest.json">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -87,6 +89,9 @@
                     <button type="button" data-category="" data-filter="free" class="filter-btn flex-shrink-0 px-4 py-2 rounded-xl text-sm font-medium transition ${currentFilter === 'free' ? 'bg-emerald-600 text-white shadow-md shadow-emerald-500/30' : inactiveCls}">
                         <i class="fa-solid fa-gift mr-1"></i> Free Task
                     </button>
+                    <button type="button" data-category="" data-filter="saved" class="filter-btn flex-shrink-0 px-4 py-2 rounded-xl text-sm font-medium transition ${currentFilter === 'saved' ? 'bg-rose-600 text-white shadow-md shadow-rose-500/30' : inactiveCls}">
+                        <i class="fa-solid fa-heart mr-1"></i> Saved
+                    </button>
                 `;
                 cats.forEach(c => {
                     const isActive = currentCategory === c.slug;
@@ -122,10 +127,12 @@
 
             function renderScripts() {
                 const q = currentSearch.trim().toLowerCase();
+                const savedSlugs = window.DevBoxStore.getWishlist();
                 const filtered = (data.scripts || []).filter(s => {
                     if (s.status === 'draft') return false;
                     if (currentCategory && s.category !== currentCategory) return false;
                     if (currentFilter === 'free' && !s.free_via_tasks) return false;
+                    if (currentFilter === 'saved' && !savedSlugs.includes(s.slug)) return false;
                     if (q) {
                         const hay = `${s.title} ${s.category_name} ${s.description}`.toLowerCase();
                         if (!hay.includes(q)) return false;
@@ -165,12 +172,18 @@
                     return;
                 }
 
-                scriptsContainer.innerHTML = pageItems.map(s => `
+                scriptsContainer.innerHTML = pageItems.map(s => {
+                    const isSaved = window.DevBoxStore.isWishlisted(s.slug);
+                    return `
                     <a href="script.html?slug=${encodeURIComponent(s.slug)}" class="group bg-white rounded-2xl border border-slate-200 overflow-hidden hover:border-indigo-400 hover:shadow-lg transition flex flex-col">
                         <div class="aspect-video bg-slate-100 overflow-hidden relative">
                             <img src="${escapeHtml(s.thumbnail)}" alt="${escapeHtml(s.title)}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" loading="lazy">
-                            <div class="absolute top-2 right-2">
+                            <div class="absolute top-2 right-2 flex items-center gap-1.5">
                                 ${s.free_via_tasks ? `<span class="text-[10px] font-bold uppercase tracking-wide text-emerald-700 bg-emerald-100/90 backdrop-blur px-2 py-1 rounded-md">Free via task</span>` : `<span class="text-[10px] font-bold uppercase tracking-wide text-indigo-700 bg-indigo-100/90 backdrop-blur px-2 py-1 rounded-md">Donation</span>`}
+                                <button type="button" onclick="event.preventDefault(); event.stopPropagation(); toggleListWish(this, '${escapeHtml(s.slug)}')" title="Save to Wishlist"
+                                    class="w-7 h-7 rounded-full bg-white/90 backdrop-blur flex items-center justify-center shadow-sm hover:scale-110 transition ${isSaved ? 'text-rose-500' : 'text-slate-400 hover:text-rose-500'}">
+                                    <i class="${isSaved ? 'fa-solid' : 'fa-regular'} fa-heart text-xs"></i>
+                                </button>
                             </div>
                         </div>
                         <div class="p-4 flex-1 flex flex-col">
@@ -181,8 +194,19 @@
                                 <span class="text-xs font-medium text-slate-400 group-hover:text-indigo-600 transition">View details <i class="fa-solid fa-arrow-right ml-1"></i></span>
                             </div>
                         </div>
-                    </a>
-                `).join('');
+                    </a>`;
+                }).join('');
+
+                window.toggleListWish = async function (btn, slug) {
+                    const res = await window.DevBoxStore.toggleWishlist(slug);
+                    if (currentFilter === 'saved') {
+                        renderScripts();
+                    } else {
+                        btn.className = `w-7 h-7 rounded-full bg-white/90 backdrop-blur flex items-center justify-center shadow-sm hover:scale-110 transition ${res.saved ? 'text-rose-500' : 'text-slate-400 hover:text-rose-500'}`;
+                        btn.innerHTML = `<i class="${res.saved ? 'fa-solid' : 'fa-regular'} fa-heart text-xs"></i>`;
+                    }
+                    window.showToast(res.saved ? 'Added to Saved Scripts!' : 'Removed from Saved Scripts');
+                };
 
                 if (totalPages <= 1) {
                     paginationContainer.innerHTML = '';

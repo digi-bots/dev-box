@@ -236,15 +236,43 @@
         }
     }
 
-    // 1. OVERVIEW
+    // 1. OVERVIEW & ANALYTICS
     function renderOverview() {
         const { escapeHtml } = Store;
         const d = state.data;
         const scripts = d.scripts || [];
         const cats = d.categories || [];
-        const reqs = d.requests || [];
+        const logs = d.unlockLogs || [];
+        const users = d.users || [];
         const totalDownloads = scripts.reduce((sum, s) => sum + (Number(s.downloads) || 0), 0);
         const freeCount = scripts.filter(s => s.free_via_tasks).length;
+
+        const approvedLogs = logs.filter(l => (l.status || 'approved').toLowerCase() === 'approved');
+        const pendingLogs = logs.filter(l => (l.status || '').toLowerCase() === 'pending');
+        const totalRevenue = approvedLogs.reduce((sum, l) => sum + (Number(l.amount) || 0), 0);
+        const taskCount = logs.filter(l => String(l.type || l.method || '').toLowerCase().includes('task')).length;
+        const donationCount = logs.length - taskCount;
+
+        // 7-day unlock activity
+        const dayBuckets = [];
+        for (let i = 6; i >= 0; i--) {
+            const dt = new Date();
+            dt.setDate(dt.getDate() - i);
+            const isoPrefix = dt.toISOString().slice(0, 10);
+            const shortLbl = dt.toLocaleDateString('en-US', { weekday: 'short' });
+            const formattedDate = dt.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' });
+            const cnt = logs.filter(l => (l.timestamp && l.timestamp.startsWith(isoPrefix)) || l.date === formattedDate).length;
+            dayBuckets.push({ label: shortLbl, count: cnt });
+        }
+        const maxDay = Math.max(1, ...dayBuckets.map(b => b.count));
+
+        // Top referrers
+        const refMap = {};
+        users.forEach(u => {
+            const rb = (u.referredBy || '').trim().toLowerCase();
+            if (rb) refMap[rb] = (refMap[rb] || 0) + 1;
+        });
+        const topReferrers = Object.entries(refMap).sort((a, b) => b[1] - a[1]).slice(0, 5);
 
         const catStats = cats.map(c => ({
             name: c.name,
@@ -256,6 +284,31 @@
 
         return `
             <div class="space-y-6">
+                <!-- Export & Backup Bar -->
+                <div class="admin-card bg-white rounded-2xl border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center"><i class="fa-solid fa-file-export"></i></span>
+                        <div>
+                            <p class="text-sm font-extrabold">Analytics &amp; Data Export</p>
+                            <p class="text-[11px] admin-muted text-slate-500">Download CSV reports or a complete JSON backup anytime</p>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" onclick="window.DevBoxAdmin.exportCsv('orders')" class="px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold hover:bg-emerald-100">
+                            <i class="fa-solid fa-file-csv mr-1"></i> Orders CSV
+                        </button>
+                        <button type="button" onclick="window.DevBoxAdmin.exportCsv('users')" class="px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold hover:bg-indigo-100">
+                            <i class="fa-solid fa-file-csv mr-1"></i> Users CSV
+                        </button>
+                        <button type="button" onclick="window.DevBoxAdmin.exportCsv('scripts')" class="px-3 py-2 rounded-xl bg-purple-50 text-purple-700 border border-purple-200 text-xs font-bold hover:bg-purple-100">
+                            <i class="fa-solid fa-file-csv mr-1"></i> Scripts CSV
+                        </button>
+                        <button type="button" onclick="window.DevBoxAdmin.exportFullBackup()" class="px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800">
+                            <i class="fa-solid fa-database mr-1"></i> Full JSON Backup
+                        </button>
+                    </div>
+                </div>
+
                 <!-- KPI Grid -->
                 <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
                     <div class="admin-card bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
@@ -268,27 +321,69 @@
                     </div>
                     <div class="admin-card bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
                         <div class="flex items-center justify-between mb-3">
-                            <span class="text-xs font-bold uppercase admin-muted text-slate-400">Categories</span>
-                            <span class="w-9 h-9 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center"><i class="fa-solid fa-folder-tree"></i></span>
+                            <span class="text-xs font-bold uppercase admin-muted text-slate-400">Donations Revenue</span>
+                            <span class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i class="fa-solid fa-sack-dollar"></i></span>
                         </div>
-                        <p class="text-3xl font-extrabold">${cats.length}</p>
-                        <p class="text-xs admin-muted text-slate-500 mt-1">All cloned & dynamic</p>
+                        <p class="text-3xl font-extrabold">$${totalRevenue.toFixed(2)}</p>
+                        <p class="text-xs admin-muted text-slate-500 mt-1">${donationCount} donations • ${taskCount} tasks</p>
                     </div>
                     <div class="admin-card bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
                         <div class="flex items-center justify-between mb-3">
-                            <span class="text-xs font-bold uppercase admin-muted text-slate-400">Requests</span>
-                            <span class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center"><i class="fa-solid fa-lightbulb"></i></span>
+                            <span class="text-xs font-bold uppercase admin-muted text-slate-400">Pending Orders</span>
+                            <span class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center"><i class="fa-solid fa-hourglass-half"></i></span>
                         </div>
-                        <p class="text-3xl font-extrabold">${reqs.length}</p>
-                        <p class="text-xs text-blue-600 font-semibold mt-1">${reqs.filter(r => r.status === 'in progress').length} In Progress</p>
+                        <p class="text-3xl font-extrabold">${pendingLogs.length}</p>
+                        <p class="text-xs text-amber-600 font-semibold mt-1">${pendingLogs.filter(o => o.manualDelivery).length} need manual link</p>
                     </div>
                     <div class="admin-card bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
                         <div class="flex items-center justify-between mb-3">
                             <span class="text-xs font-bold uppercase admin-muted text-slate-400">Total Unlocks</span>
-                            <span class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i class="fa-solid fa-download"></i></span>
+                            <span class="w-9 h-9 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center"><i class="fa-solid fa-download"></i></span>
                         </div>
                         <p class="text-3xl font-extrabold">${totalDownloads.toLocaleString()}</p>
-                        <p class="text-xs text-emerald-600 font-semibold mt-1">${(d.users || []).length} Registered Users</p>
+                        <p class="text-xs text-emerald-600 font-semibold mt-1">${users.length} Users • ${Object.values(refMap).reduce((a, b) => a + b, 0)} Referrals</p>
+                    </div>
+                </div>
+
+                <!-- 7-Day Activity & Top Referrers -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="lg:col-span-2 admin-card bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                        <div class="flex items-center justify-between mb-5">
+                            <div>
+                                <h3 class="font-extrabold text-base">7-Day Unlock Activity</h3>
+                                <p class="text-xs admin-muted text-slate-500">Total orders &amp; task completions per day</p>
+                            </div>
+                            <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700">${logs.length} total logs</span>
+                        </div>
+                        <div class="grid grid-cols-7 gap-3 items-end h-36 pt-4">
+                            ${dayBuckets.map(b => {
+                                const hPct = Math.max(8, Math.round((b.count / maxDay) * 100));
+                                return `
+                                    <div class="flex flex-col items-center gap-2 h-full justify-end">
+                                        <span class="text-[11px] font-bold text-indigo-600">${b.count}</span>
+                                        <div class="w-full max-w-[36px] rounded-t-xl bg-gradient-to-t from-indigo-600 to-purple-500 transition-all" style="height:${hPct}%"></div>
+                                        <span class="text-[11px] font-semibold admin-muted text-slate-500">${b.label}</span>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+
+                    <div class="admin-card bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="font-extrabold text-base">Top Referrers</h3>
+                            <button type="button" onclick="window.DevBoxAdmin.switchTab('users')" class="text-xs font-bold text-indigo-600 hover:underline">Users</button>
+                        </div>
+                        ${topReferrers.length ? `
+                            <div class="space-y-2.5">
+                                ${topReferrers.map(([uname, cnt]) => `
+                                    <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 admin-surface">
+                                        <span class="text-xs font-bold">@${escapeHtml(uname)}</span>
+                                        <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-xs font-extrabold">${cnt} invited</span>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        ` : `<p class="text-xs admin-muted text-slate-400 py-8 text-center">No referral signups recorded yet.</p>`}
                     </div>
                 </div>
 
@@ -1002,6 +1097,46 @@
                     </div>
                 </div>
 
+                <div class="border-t border-slate-100 pt-5 space-y-4 text-sm">
+                    <h4 class="font-extrabold text-sm flex items-center gap-2"><i class="fa-solid fa-bullhorn text-indigo-600"></i> Announcement Bar, Popup &amp; Maintenance Mode</h4>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="p-4 rounded-2xl border border-slate-200 admin-surface space-y-3">
+                            <label class="flex items-center gap-2 font-bold text-xs">
+                                <input type="checkbox" id="ann-bar-on" ${(state.data.announcement || {}).topBarEnabled ? 'checked' : ''}> Enable Top Announcement Bar
+                            </label>
+                            <input type="text" id="ann-bar-text" value="${escapeHtml((state.data.announcement || {}).topBarText || '')}" placeholder="Announcement bar message..." class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">
+                            <div class="grid grid-cols-2 gap-2">
+                                <input type="text" id="ann-bar-url" value="${escapeHtml((state.data.announcement || {}).topBarUrl || '')}" placeholder="Link URL (optional)" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">
+                                <select id="ann-bar-bg" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">
+                                    ${['indigo', 'emerald', 'amber', 'rose'].map(c => `<option value="${c}" ${((state.data.announcement || {}).topBarBg || 'indigo') === c ? 'selected' : ''}>${c.toUpperCase()} Banner</option>`).join('')}
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="p-4 rounded-2xl border border-slate-200 admin-surface space-y-3">
+                            <label class="flex items-center gap-2 font-bold text-xs">
+                                <input type="checkbox" id="ann-pop-on" ${(state.data.announcement || {}).popupEnabled ? 'checked' : ''}> Enable Popup Announcement Modal
+                            </label>
+                            <input type="text" id="ann-pop-title" value="${escapeHtml((state.data.announcement || {}).popupTitle || '')}" placeholder="Popup Title" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">
+                            <input type="text" id="ann-pop-msg" value="${escapeHtml((state.data.announcement || {}).popupMessage || '')}" placeholder="Popup message..." class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">
+                            <div class="grid grid-cols-2 gap-2">
+                                <input type="text" id="ann-pop-btn" value="${escapeHtml((state.data.announcement || {}).popupBtnText || '')}" placeholder="Button Text" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">
+                                <input type="text" id="ann-pop-url" value="${escapeHtml((state.data.announcement || {}).popupBtnUrl || '')}" placeholder="Button URL" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="p-4 rounded-2xl border border-amber-200 bg-amber-50/40 space-y-3">
+                        <label class="flex items-center gap-2 font-bold text-xs text-amber-800">
+                            <input type="checkbox" id="ann-maint-on" ${(state.data.announcement || {}).maintenanceMode ? 'checked' : ''} class="accent-amber-600"> Enable Maintenance Mode (Locks public site; Admins bypass automatically)
+                        </label>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <input type="text" id="ann-maint-title" value="${escapeHtml((state.data.announcement || {}).maintenanceTitle || 'Scheduled Maintenance')}" placeholder="Maintenance Title" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">
+                            <input type="text" id="ann-maint-msg" value="${escapeHtml((state.data.announcement || {}).maintenanceMessage || '')}" placeholder="Maintenance message..." class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">
+                        </div>
+                    </div>
+                </div>
+
                 <div class="pt-2">
                     <button type="submit" class="px-6 py-3 rounded-xl bg-indigo-600 text-white font-bold text-sm hover:bg-indigo-700">Save Homepage & Dashboard Layout</button>
                 </div>
@@ -1045,7 +1180,21 @@
                 adButtonUrl: document.getElementById('hf-dash-url').value.trim(),
                 adDescription: document.getElementById('hf-dash-desc').value.trim()
             };
-            await persist('Homepage & dashboard layout saved!', this);
+            state.data.announcement = {
+                topBarEnabled: document.getElementById('ann-bar-on').checked,
+                topBarText: document.getElementById('ann-bar-text').value.trim(),
+                topBarUrl: document.getElementById('ann-bar-url').value.trim(),
+                topBarBg: document.getElementById('ann-bar-bg').value,
+                popupEnabled: document.getElementById('ann-pop-on').checked,
+                popupTitle: document.getElementById('ann-pop-title').value.trim(),
+                popupMessage: document.getElementById('ann-pop-msg').value.trim(),
+                popupBtnText: document.getElementById('ann-pop-btn').value.trim(),
+                popupBtnUrl: document.getElementById('ann-pop-url').value.trim(),
+                maintenanceMode: document.getElementById('ann-maint-on').checked,
+                maintenanceTitle: document.getElementById('ann-maint-title').value.trim(),
+                maintenanceMessage: document.getElementById('ann-maint-msg').value.trim()
+            };
+            await persist('Homepage, announcement & dashboard saved!', this);
         };
     }
 
@@ -1458,21 +1607,26 @@
         const sub = state.userSubTab;
         let body = '';
         if (sub === 'users') {
+            const allUsers = state.data.users || [];
             body = `
                 <div class="admin-card bg-white rounded-2xl border border-slate-200 overflow-x-auto">
                     <table class="w-full text-left text-sm">
                         <thead class="bg-slate-50 admin-surface text-xs uppercase text-slate-500 border-b border-slate-200">
-                            <tr><th class="px-4 py-3">User</th><th class="px-4 py-3">Email</th><th class="px-4 py-3">Role</th><th class="px-4 py-3">Joined</th></tr>
+                            <tr><th class="px-4 py-3">User</th><th class="px-4 py-3">Email</th><th class="px-4 py-3">Role</th><th class="px-4 py-3">Referred By</th><th class="px-4 py-3">Invites</th><th class="px-4 py-3">Joined</th></tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
-                            ${(state.data.users || []).map(u => `
+                            ${allUsers.map(u => {
+                                const invCount = allUsers.filter(x => (x.referredBy || '').toLowerCase() === (u.username || '').toLowerCase()).length;
+                                return `
                                 <tr>
                                     <td class="px-4 py-3 font-bold">${escapeHtml(u.username)}</td>
                                     <td class="px-4 py-3 admin-muted text-slate-500">${escapeHtml(u.email)}</td>
                                     <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-md text-xs font-bold uppercase ${u.role === 'admin' ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-600'}">${escapeHtml(u.role)}</span></td>
+                                    <td class="px-4 py-3 text-xs">${u.referredBy ? `<span class="font-semibold text-indigo-600">@${escapeHtml(u.referredBy)}</span>` : '<span class="text-slate-400">—</span>'}</td>
+                                    <td class="px-4 py-3 text-xs font-bold">${invCount}</td>
                                     <td class="px-4 py-3 text-xs admin-muted text-slate-500">${escapeHtml(u.joined || '')}</td>
-                                </tr>
-                            `).join('')}
+                                </tr>`;
+                            }).join('')}
                         </tbody>
                     </table>
                 </div>
@@ -2342,6 +2496,46 @@
             a.download = 'site-data.json';
             a.click();
             toast('Exported site-data.json!');
+        },
+        exportFullBackup: () => {
+            const stamp = new Date().toISOString().slice(0, 10);
+            const blob = new Blob([JSON.stringify(state.data, null, 2)], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `dev-box-backup-${stamp}.json`;
+            a.click();
+            toast(`Downloaded dev-box-backup-${stamp}.json!`);
+        },
+        exportCsv: (kind) => {
+            const escCsv = (val) => '"' + String(val ?? '').replace(/"/g, '""') + '"';
+            let headers = [];
+            let rows = [];
+            if (kind === 'orders') {
+                headers = ['ID', 'Username', 'Script', 'Slug', 'Type', 'Method', 'Amount', 'Status', 'TX_ID', 'Delivery_URL', 'Date'];
+                rows = (state.data.unlockLogs || []).map(l => [
+                    l.id, l.username, l.scriptTitle, l.scriptSlug, l.type || '', l.method,
+                    Number(l.amount || 0).toFixed(2), l.status || 'approved', l.transactionId || '', l.deliveryUrl || '', l.date || ''
+                ]);
+            } else if (kind === 'users') {
+                headers = ['Username', 'Email', 'Role', 'Status', 'Referred_By', 'Joined'];
+                rows = (state.data.users || []).map(u => [
+                    u.username, u.email, u.role, u.status || 'active', u.referredBy || '', u.joined || ''
+                ]);
+            } else {
+                headers = ['ID', 'Title', 'Slug', 'Category', 'Min_Donation', 'Free_Via_Tasks', 'Downloads', 'Status', 'Download_URL', 'Updated'];
+                rows = (state.data.scripts || []).map(s => [
+                    s.id, s.title, s.slug, s.category_name, Number(s.min_donation || 0).toFixed(2),
+                    !!s.free_via_tasks, s.downloads || 0, s.status || 'published', s.download_url || '', s.updated_at || ''
+                ]);
+            }
+            const csv = [headers.map(escCsv).join(','), ...rows.map(r => r.map(escCsv).join(','))].join('\n');
+            const stamp = new Date().toISOString().slice(0, 10);
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `dev-box-${kind}-${stamp}.csv`;
+            a.click();
+            toast(`Exported ${kind} CSV (${rows.length} rows)!`);
         },
         importJson: (input) => {
             const file = input.files && input.files[0];

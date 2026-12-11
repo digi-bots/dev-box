@@ -8,6 +8,8 @@
     <meta name="keywords" content="php scripts, source code, web templates, download scripts, free source code">
     <meta name="theme-color" content="#6366f1">
     <link rel="icon" href="assets/uploads/branding/dev-box-favicon.png">
+    <link rel="apple-touch-icon" href="assets/uploads/branding/dev-box-favicon.png">
+    <link rel="manifest" href="manifest.json">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -72,7 +74,9 @@
                 </a>
             `).join('');
 
-            const latestHtml = latestScripts.map(s => `
+            const latestHtml = latestScripts.map(s => {
+                const saved = window.DevBoxStore.isWishlisted(s.slug);
+                return `
                 <a href="script.html?slug=${encodeURIComponent(s.slug)}"
                    class="group bg-white rounded-3xl border border-slate-200 overflow-hidden hover:border-indigo-400 hover:shadow-xl transition-all duration-300 flex flex-col">
                     <div class="aspect-video bg-slate-100 overflow-hidden relative">
@@ -82,7 +86,7 @@
                                 ${escapeHtml(s.category_name)}
                             </span>
                         </div>
-                        <div class="absolute top-3 right-3">
+                        <div class="absolute top-3 right-3 flex items-center gap-1.5">
                             ${s.free_via_tasks ? `
                                 <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-100/90 backdrop-blur px-2.5 py-1 rounded-md shadow-sm flex items-center gap-1">
                                     <i class="fa-solid fa-gift"></i> Free Task
@@ -90,6 +94,10 @@
                                 <span class="text-[10px] font-bold uppercase tracking-wider text-indigo-700 bg-indigo-100/90 backdrop-blur px-2.5 py-1 rounded-md shadow-sm">
                                     Premium
                                 </span>`}
+                            <button type="button" onclick="event.preventDefault(); event.stopPropagation(); toggleCardWish(this, '${escapeHtml(s.slug)}')" title="Save to Wishlist"
+                                class="w-7 h-7 rounded-full bg-white/90 backdrop-blur flex items-center justify-center shadow-sm hover:scale-110 transition ${saved ? 'text-rose-500' : 'text-slate-400 hover:text-rose-500'}">
+                                <i class="${saved ? 'fa-solid' : 'fa-regular'} fa-heart text-xs"></i>
+                            </button>
                         </div>
                     </div>
                     <div class="p-5 flex-1 flex flex-col">
@@ -104,8 +112,39 @@
                             </div>
                         </div>
                     </div>
-                </a>
-            `).join('');
+                </a>`;
+            }).join('');
+
+            const recentSlugs = window.DevBoxStore.getRecentlyViewed();
+            const recentScripts = recentSlugs.map(sl => published.find(s => s.slug === sl)).filter(Boolean).slice(0, 4);
+            const recentHtml = recentScripts.length ? `
+                <section class="mt-12 px-4 md:px-0">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-xl md:text-2xl font-extrabold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-clock-rotate-left text-indigo-500 text-lg"></i> Recently Viewed</h2>
+                        <a href="dashboard.html#wishlist" class="text-xs font-bold text-indigo-600 hover:underline">Saved &amp; History</a>
+                    </div>
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                        ${recentScripts.map(r => `
+                            <a href="script.html?slug=${encodeURIComponent(r.slug)}" class="group bg-white rounded-2xl border border-slate-200 overflow-hidden hover:border-indigo-400 hover:shadow-md transition flex flex-col">
+                                <div class="aspect-video bg-slate-100 overflow-hidden">
+                                    <img src="${escapeHtml(r.thumbnail)}" alt="${escapeHtml(r.title)}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" loading="lazy">
+                                </div>
+                                <div class="p-3">
+                                    <p class="text-xs font-bold text-slate-800 line-clamp-1 group-hover:text-indigo-600">${escapeHtml(r.title)}</p>
+                                    <p class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(r.category_name)} • $${Number(r.min_donation || 1).toFixed(2)}</p>
+                                </div>
+                            </a>
+                        `).join('')}
+                    </div>
+                </section>
+            ` : '';
+
+            window.toggleCardWish = async function (btn, slug) {
+                const res = await window.DevBoxStore.toggleWishlist(slug);
+                btn.className = `w-7 h-7 rounded-full bg-white/90 backdrop-blur flex items-center justify-center shadow-sm hover:scale-110 transition ${res.saved ? 'text-rose-500' : 'text-slate-400 hover:text-rose-500'}`;
+                btn.innerHTML = `<i class="${res.saved ? 'fa-solid' : 'fa-regular'} fa-heart text-xs"></i>`;
+                window.showToast(res.saved ? 'Added to Saved Scripts!' : 'Removed from Saved Scripts');
+            };
 
             const stepsHtml = (hero.steps || []).map(st => {
                 const colorMap = {
@@ -197,6 +236,8 @@
                     </div>
                 </section>
                 ` : ''}
+
+                ${recentHtml}
 
                 ${hero.showHowItWorks !== false ? `
                 <!-- How it works -->

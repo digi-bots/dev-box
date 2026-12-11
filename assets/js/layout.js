@@ -1,11 +1,74 @@
 /**
- * Dev-Box Dynamic Layout Renderer (Header, Menus & Submenus, Live Search, Mobile Nav, Footer, Toast)
+ * Dev-Box Dynamic Layout Renderer (Header, Notifications, Dark Mode, Announcements, PWA, Footer, Toast)
  */
 (function (window) {
-    const { escapeHtml, getCurrentUser, logout } = window.DevBoxStore;
+    const {
+        escapeHtml, getCurrentUser, logout,
+        captureReferralFromUrl, getNotifications, markNotificationSeen, markAllNotificationsSeen
+    } = window.DevBoxStore;
 
     const DEFAULT_LOGO = 'assets/uploads/branding/dev-box-logo.png';
     const DEFAULT_FAVICON = 'assets/uploads/branding/dev-box-favicon.png';
+    const PUBLIC_THEME_KEY = 'devbox_public_theme';
+
+    let deferredInstallPrompt = null;
+    let lastLoadedData = null;
+
+    // 1. Apply Public Dark Mode immediately (skipped on admin.html which has its own theme)
+    function isPublicDark() {
+        return localStorage.getItem(PUBLIC_THEME_KEY) === 'dark';
+    }
+
+    function applyPublicTheme() {
+        if (window.location.pathname.endsWith('admin.html')) return;
+        const dark = isPublicDark();
+        document.documentElement.classList.toggle('dark-theme', dark);
+        if (document.body) document.body.classList.toggle('dark-theme', dark);
+        document.querySelectorAll('.public-theme-icon').forEach(ic => {
+            ic.className = dark
+                ? 'public-theme-icon fa-solid fa-sun text-amber-400'
+                : 'public-theme-icon fa-solid fa-moon';
+        });
+    }
+
+    function togglePublicTheme() {
+        const next = isPublicDark() ? 'light' : 'dark';
+        localStorage.setItem(PUBLIC_THEME_KEY, next);
+        applyPublicTheme();
+    }
+
+    applyPublicTheme();
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', applyPublicTheme);
+    }
+
+    // 2. Capture ?ref=username referral codes on any landing page
+    if (captureReferralFromUrl) captureReferralFromUrl();
+
+    // 3. Register PWA Service Worker & Capture Install Prompt
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        document.querySelectorAll('.pwa-install-btn').forEach(btn => btn.classList.remove('hidden'));
+    });
+
+    if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('./sw.js').catch(() => {});
+        });
+    }
+
+    async function triggerPwaInstall() {
+        if (deferredInstallPrompt) {
+            deferredInstallPrompt.prompt();
+            try { await deferredInstallPrompt.userChoice; } catch {}
+            deferredInstallPrompt = null;
+            document.querySelectorAll('.pwa-install-btn').forEach(btn => btn.classList.add('hidden'));
+            return;
+        }
+        const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+        showToast(isIos ? 'Tap Share → "Add to Home Screen" to install Dev-Box!' : 'Use your browser menu → "Install app" / "Add to Home screen"');
+    }
 
     function isActivePath(url) {
         const path = window.location.pathname.split('/').pop() || 'index.html';
@@ -52,6 +115,19 @@
         }
         link.href = favUrl;
 
+        if (!document.querySelector("link[rel='manifest']")) {
+            const man = document.createElement('link');
+            man.rel = 'manifest';
+            man.href = 'manifest.json';
+            document.head.appendChild(man);
+        }
+        if (!document.querySelector("link[rel='apple-touch-icon']")) {
+            const apple = document.createElement('link');
+            apple.rel = 'apple-touch-icon';
+            apple.href = favUrl;
+            document.head.appendChild(apple);
+        }
+
         if (theme) {
             document.documentElement.style.setProperty('--brand-primary', theme);
         }
@@ -61,12 +137,17 @@
         const el = document.getElementById(containerId);
         if (!el) return;
 
+        lastLoadedData = data;
         const branding = data.branding || {};
         const logoSrc = branding.logoUrl || DEFAULT_LOGO;
         const headerMenus = (data.menus && data.menus.header) || [];
         const user = getCurrentUser();
+        const dark = isPublicDark();
+        const notifs = getNotifications ? getNotifications(data) : [];
+        const unreadCount = notifs.filter(n => n.unread).length;
 
         syncSeoMeta(data);
+        applyPublicTheme();
 
         // Desktop Navigation + Sub-menus
         const navHtml = headerMenus
@@ -116,13 +197,68 @@
                 `;
             }).join('');
 
+        // Notification Bell Html
+        const notifColorMap = {
+            emerald: 'bg-emerald-100 text-emerald-600',
+            amber: 'bg-amber-100 text-amber-600',
+            red: 'bg-red-100 text-red-600',
+            indigo: 'bg-indigo-100 text-indigo-600'
+        };
+        const notifItemsHtml = notifs.length ? notifs.map(n => `
+            <a href="${escapeHtml(n.url || 'dashboard.html')}" onclick="window.DevBoxLayout.openNotifItem('${escapeHtml(n.id)}')"
+               class="flex items-start gap-3 px-4 py-3 hover:bg-slate-50 transition border-b border-slate-50 ${n.unread ? 'bg-indigo-50/40' : ''}">
+                <div class="w-8 h-8 rounded-xl ${notifColorMap[n.color] || notifColorMap.indigo} flex items-center justify-center flex-shrink-0 mt-0.5 text-xs">
+                    <i class="${escapeHtml(n.icon || 'fa-solid fa-bell')}"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                    <div class="flex items-center justify-between gap-2">
+                        <p class="text-xs font-bold text-slate-800 truncate">${escapeHtml(n.title)}</p>
+                        ${n.unread ? '<span class="w-2 h-2 rounded-full bg-indigo-600 flex-shrink-0"></span>' : ''}
+                    </div>
+                    <p class="text-[11px] text-slate-500 line-clamp-2 mt-0.5">${escapeHtml(n.text)}</p>
+                    <p class="text-[10px] text-slate-400 mt-1">${escapeHtml(n.time || '')}</p>
+                </div>
+            </a>
+        `).join('') : `
+            <div class="p-6 text-center text-xs text-slate-400">
+                <i class="fa-regular fa-bell-slash text-xl mb-2 block"></i>
+                No notifications yet.
+            </div>
+        `;
+
+        const notifBellHtml = `
+            <div class="relative" id="notif-dropdown-container">
+                <button type="button" onclick="window.DevBoxLayout.toggleNotifDropdown()" title="Notifications"
+                    class="relative w-9 h-9 md:w-10 md:h-10 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-600 transition">
+                    <i class="fa-regular fa-bell text-base md:text-lg"></i>
+                    ${unreadCount > 0 ? `<span id="notif-badge" class="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-extrabold flex items-center justify-center shadow">${unreadCount > 9 ? '9+' : unreadCount}</span>` : ''}
+                </button>
+                <div id="notif-dropdown" class="absolute right-0 mt-2 w-80 max-w-[92vw] bg-white rounded-2xl shadow-2xl border border-slate-100 overflow-hidden hidden z-[10000]">
+                    <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Notifications</span>
+                        ${unreadCount > 0 ? `<button type="button" onclick="window.DevBoxLayout.markAllNotifsRead()" class="text-[11px] font-bold text-indigo-600 hover:underline">Mark all read</button>` : ''}
+                    </div>
+                    <div class="max-h-80 overflow-y-auto">${notifItemsHtml}</div>
+                </div>
+            </div>
+        `;
+
+        const themeToggleBtn = `
+            <button type="button" onclick="window.DevBoxLayout.togglePublicTheme()" title="Toggle Dark Mode"
+                class="w-9 h-9 md:w-10 md:h-10 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-600 transition" aria-label="Toggle dark mode">
+                <i class="public-theme-icon ${dark ? 'fa-solid fa-sun text-amber-400' : 'fa-solid fa-moon'} text-base"></i>
+            </button>
+        `;
+
         // User Actions / Profile Dropdown (Dev-Box logged-in & logged-out header)
         let userActionsHtml = '';
         if (user) {
             const initials = (user.username || 'U').slice(0, 1).toUpperCase();
             userActionsHtml = `
-                <a href="chat.html" title="Support Chat" class="relative w-10 h-10 rounded-full hover:bg-indigo-50 flex items-center justify-center text-indigo-600 transition">
-                    <i class="fa-solid fa-comment-dots text-lg"></i>
+                ${themeToggleBtn}
+                ${notifBellHtml}
+                <a href="chat.html" title="Support Chat" class="relative w-9 h-9 md:w-10 md:h-10 rounded-full hover:bg-indigo-50 flex items-center justify-center text-indigo-600 transition">
+                    <i class="fa-solid fa-comment-dots text-base md:text-lg"></i>
                 </a>
                 <div class="relative" id="profile-dropdown-container">
                     <button type="button" onclick="window.DevBoxLayout.toggleProfileDropdown()" class="flex items-center gap-2 focus:outline-none">
@@ -140,15 +276,20 @@
                         <a href="dashboard.html" class="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-indigo-600">
                             <i class="fa-solid fa-gauge w-4 mr-2 text-slate-400"></i> Dashboard
                         </a>
+                        <a href="dashboard.html#wishlist" class="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-indigo-600">
+                            <i class="fa-solid fa-heart w-4 mr-2 text-rose-400"></i> Saved Scripts
+                        </a>
                         <a href="orders.html" class="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-indigo-600">
                             <i class="fa-solid fa-clock-rotate-left w-4 mr-2 text-slate-400"></i> My Activity
                         </a>
                         <a href="profile.html" class="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-indigo-600">
                             <i class="fa-solid fa-user-gear w-4 mr-2 text-slate-400"></i> Settings
                         </a>
-                        <a href="admin.html" class="block px-4 py-2 text-sm font-semibold text-indigo-600 hover:bg-indigo-50">
-                            <i class="fa-solid fa-sliders w-4 mr-2"></i> Admin Panel
-                        </a>
+                        ${user.role === 'admin' ? `
+                            <a href="admin.html" class="block px-4 py-2 text-sm font-semibold text-indigo-600 hover:bg-indigo-50">
+                                <i class="fa-solid fa-sliders w-4 mr-2"></i> Admin Panel
+                            </a>
+                        ` : ''}
                         <div class="h-px bg-slate-100 my-1"></div>
                         <button type="button" onclick="window.DevBoxLayout.handleLogout()"
                             class="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50">
@@ -159,9 +300,8 @@
             `;
         } else {
             userActionsHtml = `
-                <a href="admin.html" title="Admin Panel" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-full border border-slate-200 text-xs font-bold text-slate-600 hover:border-indigo-400 hover:text-indigo-600 transition">
-                    <i class="fa-solid fa-sliders"></i> Admin
-                </a>
+                ${themeToggleBtn}
+                ${notifBellHtml}
                 <a href="login.html" class="hidden md:block text-sm font-semibold text-slate-600 hover:text-indigo-600 transition">Log in</a>
                 <a href="register.html" class="px-4 md:px-5 py-2 md:py-2.5 rounded-full bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-xs md:text-sm font-bold shadow-lg shadow-indigo-500/30 hover:scale-105 transition-transform">Sign Up Free</a>
             `;
@@ -221,8 +361,25 @@
             </div>
         `;
 
+        const ann = data.announcement || {};
+        const bgColors = {
+            indigo: 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white',
+            emerald: 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white',
+            amber: 'bg-amber-500 text-slate-950',
+            rose: 'bg-gradient-to-r from-rose-600 to-pink-600 text-white'
+        };
+        const topBarHtml = (ann.topBarEnabled && ann.topBarText) ? `
+            <div class="w-full px-4 py-2 text-center text-xs font-bold ${bgColors[ann.topBarBg] || bgColors.indigo} flex items-center justify-center gap-2">
+                <i class="fa-solid fa-bullhorn"></i>
+                ${ann.topBarUrl
+                    ? `<a href="${escapeHtml(ann.topBarUrl)}" class="underline-offset-2 hover:underline">${escapeHtml(ann.topBarText)}</a>`
+                    : `<span>${escapeHtml(ann.topBarText)}</span>`}
+            </div>
+        ` : '';
+
         el.className = 'sticky top-0 z-[9999] bg-white border-b border-slate-200 shadow-sm isolate';
         el.innerHTML = `
+            ${topBarHtml}
             <div class="max-w-7xl mx-auto px-4 md:px-6 h-16 flex items-center justify-between gap-3 md:gap-4">
                 <div class="flex items-center gap-2.5">
                     <button type="button" onclick="window.DevBoxLayout.toggleMobileDrawer(true)"
@@ -303,6 +460,10 @@
                                 Admin Panel
                             </a>
                         ` : ''}
+                        <button type="button" onclick="window.DevBoxLayout.triggerPwaInstall()" class="pwa-install-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 mt-3 transition">
+                            <i class="fa-solid fa-mobile-screen-button w-4 text-center"></i>
+                            Install Dev-Box App
+                        </button>
                     </div>
                     ${drawerFooterHtml}
                 </div>
@@ -386,6 +547,11 @@
             const pd = document.getElementById('profile-dropdown');
             if (pdContainer && pd && !pdContainer.contains(e.target)) {
                 pd.classList.add('hidden');
+            }
+            const ndContainer = document.getElementById('notif-dropdown-container');
+            const nd = document.getElementById('notif-dropdown');
+            if (ndContainer && nd && !ndContainer.contains(e.target)) {
+                nd.classList.add('hidden');
             }
         });
     }
@@ -473,6 +639,108 @@
                 <span id="toast-message" class="text-sm font-medium">Copied to clipboard!</span>
             </div>
         `;
+
+        renderAnnouncementAndMaintenance(data);
+        applyPublicTheme();
+    }
+
+    function renderAnnouncementAndMaintenance(data) {
+        const ann = (data && data.announcement) || {};
+        const user = getCurrentUser();
+        const isAdmin = user && user.role === 'admin';
+        const pageName = window.location.pathname.split('/').pop() || 'index.html';
+        const isAuthOrAdmin = ['admin.html', 'login.html', 'register.html'].includes(pageName);
+
+        // Maintenance Overlay
+        const existingMaint = document.getElementById('devbox-maintenance-overlay');
+        if (existingMaint) existingMaint.remove();
+        if (ann.maintenanceMode && !isAuthOrAdmin) {
+            if (isAdmin) {
+                const badge = document.createElement('div');
+                badge.id = 'devbox-maintenance-overlay';
+                badge.className = 'fixed bottom-20 md:bottom-4 right-4 z-[10020] px-3.5 py-2 rounded-full bg-amber-500 text-slate-950 text-xs font-extrabold shadow-lg flex items-center gap-2';
+                badge.innerHTML = '<i class="fa-solid fa-wrench"></i> Maintenance Mode Active (Admin Bypass)';
+                document.body.appendChild(badge);
+            } else {
+                const overlay = document.createElement('div');
+                overlay.id = 'devbox-maintenance-overlay';
+                overlay.className = 'fixed inset-0 z-[10080] bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-6 text-center text-white';
+                overlay.innerHTML = `
+                    <div class="max-w-md w-full bg-slate-900 border border-slate-800 rounded-3xl p-8 shadow-2xl">
+                        <div class="w-16 h-16 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center text-3xl mx-auto mb-5">
+                            <i class="fa-solid fa-screwdriver-wrench"></i>
+                        </div>
+                        <h2 class="text-2xl font-extrabold mb-2">${escapeHtml(ann.maintenanceTitle || 'Scheduled Maintenance')}</h2>
+                        <p class="text-sm text-slate-300 leading-relaxed mb-6">${escapeHtml(ann.maintenanceMessage || 'We are upgrading Dev-Box. Please check back shortly!')}</p>
+                        <div class="flex flex-col gap-2">
+                            <button type="button" onclick="window.location.reload()" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 font-bold text-sm transition">Refresh Page</button>
+                            <a href="login.html" class="text-xs text-slate-400 hover:text-white pt-1">Admin Sign In</a>
+                        </div>
+                    </div>
+                `;
+                document.body.appendChild(overlay);
+                return;
+            }
+        }
+
+        // Announcement Popup Modal
+        const existingPopup = document.getElementById('devbox-announcement-popup');
+        if (existingPopup) existingPopup.remove();
+        if (ann.popupEnabled && (ann.popupTitle || ann.popupMessage) && !isAuthOrAdmin) {
+            const sig = `${ann.popupTitle || ''}|${ann.popupMessage || ''}`;
+            if (sessionStorage.getItem('devbox_popup_dismissed') === sig) return;
+            const modal = document.createElement('div');
+            modal.id = 'devbox-announcement-popup';
+            modal.className = 'fixed inset-0 z-[10060] flex items-center justify-center p-4';
+            modal.innerHTML = `
+                <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onclick="window.DevBoxLayout.dismissAnnouncementPopup()"></div>
+                <div id="announcement-popup-card" class="relative w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-100 p-6 md:p-7 z-10 text-center">
+                    <button type="button" onclick="window.DevBoxLayout.dismissAnnouncementPopup()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center hover:bg-slate-200"><i class="fa-solid fa-xmark"></i></button>
+                    <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white flex items-center justify-center text-2xl mx-auto mb-4 shadow-lg">
+                        <i class="fa-solid fa-bullhorn"></i>
+                    </div>
+                    <h3 class="text-xl font-extrabold text-slate-900 mb-2">${escapeHtml(ann.popupTitle || 'Announcement')}</h3>
+                    <p class="text-sm text-slate-500 leading-relaxed mb-6">${escapeHtml(ann.popupMessage || '')}</p>
+                    <div class="space-y-2">
+                        ${ann.popupBtnText ? `
+                            <a href="${escapeHtml(ann.popupBtnUrl || 'scripts.html')}" onclick="window.DevBoxLayout.dismissAnnouncementPopup()"
+                               class="flex items-center justify-center w-full py-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold text-sm shadow-lg hover:opacity-95 transition">
+                                ${escapeHtml(ann.popupBtnText)}
+                            </a>
+                        ` : ''}
+                        <button type="button" onclick="window.DevBoxLayout.dismissAnnouncementPopup()" class="w-full py-2 text-xs font-semibold text-slate-400 hover:text-slate-700">Dismiss</button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+        }
+    }
+
+    function dismissAnnouncementPopup() {
+        const ann = (lastLoadedData && lastLoadedData.announcement) || {};
+        const sig = `${ann.popupTitle || ''}|${ann.popupMessage || ''}`;
+        sessionStorage.setItem('devbox_popup_dismissed', sig);
+        const el = document.getElementById('devbox-announcement-popup');
+        if (el) el.remove();
+    }
+
+    function toggleNotifDropdown() {
+        const nd = document.getElementById('notif-dropdown');
+        const pd = document.getElementById('profile-dropdown');
+        if (pd) pd.classList.add('hidden');
+        if (nd) nd.classList.toggle('hidden');
+    }
+
+    function openNotifItem(id) {
+        if (markNotificationSeen && id) markNotificationSeen(id);
+    }
+
+    function markAllNotifsRead() {
+        if (markAllNotificationsSeen && lastLoadedData) {
+            markAllNotificationsSeen(lastLoadedData);
+            renderHeader(lastLoadedData);
+            showToast('All notifications marked as read');
+        }
     }
 
     function showToast(message) {
@@ -544,6 +812,12 @@
         copyText,
         toggleProfileDropdown,
         toggleMobileDrawer,
-        handleLogout
+        handleLogout,
+        togglePublicTheme,
+        toggleNotifDropdown,
+        openNotifItem,
+        markAllNotifsRead,
+        dismissAnnouncementPopup,
+        triggerPwaInstall
     };
 })(window);

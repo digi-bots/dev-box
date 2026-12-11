@@ -185,6 +185,7 @@
             videoTaskSteps: data.videoTaskSteps || [],
             taskSettings: data.taskSettings || {},
             dashboardConfig: data.dashboardConfig || {},
+            announcement: data.announcement || {},
             firebaseConfig: data.firebaseConfig || {}
         };
         await fbDb.collection('config').doc('site').set(sitePayload);
@@ -235,6 +236,7 @@
             videoTaskSteps: data.videoTaskSteps || [],
             taskSettings: data.taskSettings || {},
             dashboardConfig: data.dashboardConfig || {},
+            announcement: data.announcement || {},
             firebaseConfig: data.firebaseConfig || {}
         };
         await fbDb.collection('config').doc('site').set(sitePayload);
@@ -327,13 +329,15 @@
         return profile;
     }
 
-    async function registerAccount({ username, email, password, role = 'user' }) {
+    async function registerAccount({ username, email, password, role = 'user', referredBy = '' }) {
         if (!fbAuth || !fbDb) throw new Error('Firebase is not initialized.');
         const cleanUser = username.trim().toLowerCase();
         const existing = await fbDb.collection('users').where('username', '==', cleanUser).limit(1).get();
         if (!existing.empty) {
             throw new Error('Username already exists. Please choose another.');
         }
+        const cleanRef = (referredBy || '').trim().toLowerCase();
+        const validRef = cleanRef && cleanRef !== cleanUser ? cleanRef : '';
         const cred = await fbAuth.createUserWithEmailAndPassword(email.trim(), password);
         const profile = {
             uid: cred.user.uid,
@@ -342,10 +346,29 @@
             email: email.trim(),
             role,
             status: 'active',
+            referredBy: validRef,
+            wishlist: [],
             joined: new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
         };
         await fbDb.collection('users').doc(cred.user.uid).set(profile);
         return profile;
+    }
+
+    async function updateUserWishlist(uid, wishlist) {
+        if (!fbDb || !uid) return;
+        try {
+            await fbDb.collection('users').doc(uid).update({ wishlist: Array.isArray(wishlist) ? wishlist : [] });
+        } catch {}
+    }
+
+    async function getUserReferrals(username) {
+        if (!fbDb || !username) return [];
+        try {
+            const snap = await fbDb.collection('users').where('referredBy', '==', username.toLowerCase()).get();
+            return snap.docs.map(d => d.data());
+        } catch {
+            return [];
+        }
     }
 
     async function changePassword(currentPassword, newPassword) {
@@ -408,6 +431,8 @@
         subscribeChats,
         loginWithUsernameOrEmail,
         registerAccount,
+        updateUserWishlist,
+        getUserReferrals,
         changePassword,
         logoutFirebase,
         compressImageFile
