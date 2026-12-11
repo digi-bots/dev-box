@@ -12,22 +12,6 @@
     const UNLOCKS_KEY = 'devbox_unlocked_scripts';
     const GH_TOKEN_KEY = 'devbox_gh_token';
 
-    (function migrateLegacyKeys() {
-        const pairs = [
-            ['devgive_site_data_v1', STORAGE_KEY],
-            ['devgive_local_override', OVERRIDE_KEY],
-            ['devgive_current_user', USER_KEY],
-            ['devgive_voted_requests', VOTES_KEY],
-            ['devgive_unlocked_scripts', UNLOCKS_KEY],
-            ['devgive_gh_token', GH_TOKEN_KEY]
-        ];
-        pairs.forEach(([oldK, newK]) => {
-            const v = localStorage.getItem(oldK);
-            if (v !== null && localStorage.getItem(newK) === null) localStorage.setItem(newK, v);
-            if (v !== null) localStorage.removeItem(oldK);
-        });
-    })();
-
     let cachedData = null;
     let hybridServerAvailable = false;
     let firebaseActive = false;

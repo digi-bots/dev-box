@@ -5,14 +5,6 @@
     const Store = window.DevBoxStore;
     const ADMIN_SESSION_KEY = 'devbox_admin_authed';
     const THEME_KEY = 'devbox_admin_theme';
-    if (sessionStorage.getItem('devgive_admin_authed') && !sessionStorage.getItem(ADMIN_SESSION_KEY)) {
-        sessionStorage.setItem(ADMIN_SESSION_KEY, sessionStorage.getItem('devgive_admin_authed'));
-        sessionStorage.removeItem('devgive_admin_authed');
-    }
-    if (localStorage.getItem('devgive_admin_theme') && !localStorage.getItem(THEME_KEY)) {
-        localStorage.setItem(THEME_KEY, localStorage.getItem('devgive_admin_theme'));
-        localStorage.removeItem('devgive_admin_theme');
-    }
 
     let state = {
         data: null,

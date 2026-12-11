@@ -116,7 +116,7 @@
                 `;
             }).join('');
 
-        // User Actions / Profile Dropdown (Matches DevGive logged-in & logged-out header)
+        // User Actions / Profile Dropdown (Dev-Box logged-in & logged-out header)
         let userActionsHtml = '';
         if (user) {
             const initials = (user.username || 'U').slice(0, 1).toUpperCase();
