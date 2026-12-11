@@ -390,9 +390,31 @@
         return pending || orders[0];
     }
 
+    function isActivePro(user) {
+        if (!user || !user.proExpiresAt) return false;
+        const ts = new Date(user.proExpiresAt).getTime();
+        return Number.isFinite(ts) && ts > Date.now();
+    }
+
+    function isProOrVip(user) {
+        return !!(user && (user.vip === true || isActivePro(user)));
+    }
+
+    function getRemainingExclusiveDays(script) {
+        if (!script) return 0;
+        const days = Number(script.vipExclusiveDays || 0);
+        if (!days || days <= 0) return 0;
+        const rawDate = script.publishedAt || script.updated_at || '';
+        const baseTs = rawDate ? new Date(rawDate).getTime() : Date.now();
+        if (!Number.isFinite(baseTs)) return 0;
+        const endTs = baseTs + days * 86400000;
+        const remMs = endTs - Date.now();
+        return remMs > 0 ? Math.ceil(remMs / 86400000) : 0;
+    }
+
     async function submitOrderRequest({ slug, scriptTitle = '', type = 'Task', method = 'Free Task', amount = 0, transactionId = '', proofs = [], autoApprove = true, extra = {} }, data) {
         const user = getCurrentUser();
-        const isReviewType = ['VIP Access', 'Sponsor Request', 'Script Submission', 'TG Seller App'].includes(type);
+        const isReviewType = ['VIP Access', 'Pro Monthly', 'Sponsor Request', 'Script Submission', 'TG Seller App', 'Request Bounty', 'TG Seller Activity'].includes(type);
         const script = (!isReviewType && slug) ? (data.scripts || []).find(s => s.slug === slug) : null;
         const scriptDl = script && script.download_url ? String(script.download_url).trim() : '';
         const hasDownloadLink = !!(scriptDl && scriptDl !== '#');
@@ -475,6 +497,22 @@
         }
     }
 
+    async function toggleUserPro(targetUser, enabled, days = 30, data) {
+        if (!targetUser) return;
+        const exp = enabled ? new Date(Date.now() + Number(days || 30) * 86400000).toISOString() : '';
+        targetUser.proExpiresAt = exp;
+        const cur = getCurrentUser();
+        if (cur && ((cur.uid && cur.uid === targetUser.uid) || cur.username === targetUser.username)) {
+            cur.proExpiresAt = exp;
+            setCurrentUser(cur);
+        }
+        if (isFirebaseMode() && targetUser.uid && window.DevBoxFirebase.updateUserFields) {
+            await window.DevBoxFirebase.updateUserFields(targetUser.uid, { proExpiresAt: exp });
+        } else if (data) {
+            await saveData(data);
+        }
+    }
+
     async function setOrderStatus(orderId, newStatus, data, extra = {}) {
         const logs = data.unlockLogs || [];
         const order = logs.find(l => Number(l.id) === Number(orderId));
@@ -490,7 +528,7 @@
             order.deliveryNote = String(extra.deliveryNote || '').trim();
         }
 
-        const isSpecialType = ['VIP Access', 'Sponsor Request', 'Script Submission', 'TG Seller App'].includes(order.type);
+        const isSpecialType = ['VIP Access', 'Pro Monthly', 'Sponsor Request', 'Script Submission', 'TG Seller App', 'Request Bounty', 'TG Seller Activity'].includes(order.type);
         const script = !isSpecialType ? (data.scripts || []).find(s => s.slug === order.scriptSlug) : null;
 
         if (newStatus === 'approved') {
@@ -502,6 +540,15 @@
                     await window.DevBoxFirebase.updateUserFields(order.uid, { vip: true, vipSince: formatDate(new Date()) });
                 }
                 if (!order.deliveryNote) order.deliveryNote = 'VIP Crown Lifetime Access activated! Enjoy 1-click downloads & priority support.';
+            } else if (order.type === 'Pro Monthly') {
+                const days = Number((data.eventsConfig && data.eventsConfig.proMonthly && data.eventsConfig.proMonthly.durationDays) || 30);
+                const targetUser = (data.users || []).find(u => (order.uid && u.uid === order.uid) || (u.username || '').toLowerCase() === (order.username || '').toLowerCase());
+                if (targetUser) {
+                    await toggleUserPro(targetUser, true, days, data);
+                } else if (isFirebaseMode() && order.uid && window.DevBoxFirebase.updateUserFields) {
+                    await window.DevBoxFirebase.updateUserFields(order.uid, { proExpiresAt: new Date(Date.now() + days * 86400000).toISOString() });
+                }
+                if (!order.deliveryNote) order.deliveryNote = `Monthly Pro Pass activated for ${days} days! Enjoy 1-click access & priority support.`;
             } else if (order.type === 'TG Seller App') {
                 const tgUser = (order.tgPayload && order.tgPayload.tgUsername) || '';
                 const targetUser = (data.users || []).find(u => (order.uid && u.uid === order.uid) || (u.username || '').toLowerCase() === (order.username || '').toLowerCase());
@@ -512,7 +559,32 @@
                 if (isFirebaseMode() && order.uid && window.DevBoxFirebase.updateUserFields) {
                     await window.DevBoxFirebase.updateUserFields(order.uid, { tgSeller: true, tgUsername: tgUser });
                 }
-                if (!order.deliveryNote) order.deliveryNote = 'Telegram Shop Seller approved! Start sharing products via the Telegram Shop bot.';
+                if (!order.deliveryNote) order.deliveryNote = 'Telegram Shop Seller approved! Start sharing products & submitting @adboxshopbot sales here.';
+            } else if (order.type === 'TG Seller Activity') {
+                const act = order.tgActivityPayload || {};
+                const targetUser = (data.users || []).find(u => (order.uid && u.uid === order.uid) || (u.username || '').toLowerCase() === (order.username || '').toLowerCase());
+                if (targetUser) {
+                    targetUser.tgSeller = true;
+                    targetUser.tgSalesCount = Number(targetUser.tgSalesCount || 0) + 1;
+                    targetUser.tgSalesVolume = Number(targetUser.tgSalesVolume || 0) + Number(act.saleAmount || order.amount || 0);
+                }
+                if (isFirebaseMode() && order.uid && window.DevBoxFirebase.updateUserFields) {
+                    await window.DevBoxFirebase.updateUserFields(order.uid, {
+                        tgSeller: true,
+                        tgSalesCount: targetUser ? targetUser.tgSalesCount : 1,
+                        tgSalesVolume: targetUser ? targetUser.tgSalesVolume : Number(act.saleAmount || order.amount || 0)
+                    });
+                }
+                if (!order.deliveryNote) order.deliveryNote = `Verified @adboxshopbot sale (#${act.externalOrderId || order.id})! Credited toward your seller commission & monthly bonus.`;
+            } else if (order.type === 'Request Bounty') {
+                const reqId = order.requestId;
+                const reqItem = (data.requests || []).find(r => Number(r.id) === Number(reqId));
+                if (reqItem) {
+                    reqItem.bountyAmount = Number(order.amount || reqItem.bountyAmount || 0);
+                    reqItem.bountyVerified = true;
+                    await updateRequestItem(reqItem, data);
+                }
+                if (!order.deliveryNote) order.deliveryNote = `Fast-Track Bounty ($${Number(order.amount || 0).toFixed(2)}) verified! Your request is prioritized.`;
             } else if (order.type === 'Sponsor Request' && order.sponsorPayload) {
                 data.sponsors = data.sponsors || [];
                 const sp = order.sponsorPayload;
@@ -524,18 +596,23 @@
                         url: sp.url || '#',
                         logoUrl: sp.logoUrl || 'assets/uploads/branding/dev-box-favicon.png',
                         role: sp.role || '',
-                        badge: 'Sponsored',
+                        badge: sp.pinned ? 'Pinned Sponsor' : 'Sponsored',
+                        pinned: !!sp.pinned,
                         enabled: true
                     });
                     await saveData(data);
                 }
-                if (!order.deliveryNote) order.deliveryNote = 'Your sponsored site card is now live on Dev-Box!';
+                if (!order.deliveryNote) order.deliveryNote = sp.pinned ? 'Your PINNED Top Sponsor card is now live on Dev-Box!' : 'Your sponsored site card is now live on Dev-Box!';
             } else if (order.type === 'Script Submission' && order.scriptPayload) {
                 const sp = Object.assign({}, order.scriptPayload);
                 sp.id = sp.id || Date.now();
                 sp.slug = sp.slug || (sp.title || 'script').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + String(sp.id).slice(-4);
                 sp.status = 'published';
                 sp.submittedBy = order.username;
+                sp.featured = !!sp.featuredBoost || !!sp.featured;
+                sp.vipExclusiveDays = Number(sp.vipExclusiveDays || 0);
+                sp.creatorCommissionPercent = Number((data.eventsConfig && data.eventsConfig.creatorCommissionPercent) || 50);
+                sp.publishedAt = new Date().toISOString();
                 sp.updated_at = formatDate(new Date());
                 sp.downloads = sp.downloads || 0;
                 data.scripts = data.scripts || [];
@@ -544,7 +621,7 @@
                 }
                 await saveScriptItem(sp, data);
                 order.deliveryUrl = `script.html?slug=${encodeURIComponent(sp.slug)}`;
-                if (!order.deliveryNote) order.deliveryNote = 'Your script has been approved and published live!';
+                if (!order.deliveryNote) order.deliveryNote = `Your script has been published live${sp.featured ? ' (Featured Boost Active)' : ''}! You earn ${sp.creatorCommissionPercent}% commission on verified donations.`;
             } else if (script) {
                 if (!order.zipPassword) order.zipPassword = script.zip_password || 'dev-box-open-source';
                 if (script.license_api && !order.licenseKey) order.licenseKey = generateLicenseKey();
@@ -978,6 +1055,10 @@
         unlockScript,
         setOrderStatus,
         toggleUserVip,
+        toggleUserPro,
+        isActivePro,
+        isProOrVip,
+        getRemainingExclusiveDays,
         sendChatMessage,
         markShowWelcomeModal,
         consumeShowWelcomeModal,

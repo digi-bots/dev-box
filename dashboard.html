@@ -199,21 +199,21 @@
 
             main.innerHTML = `
                 <!-- Welcome Banner -->
-                <div class="bg-gradient-to-r ${user.vip ? 'from-amber-500 via-orange-500 to-purple-600' : 'from-indigo-600 to-purple-600'} rounded-3xl p-6 md:p-8 text-white relative overflow-hidden shadow-lg mb-6">
+                <div class="bg-gradient-to-r ${(user.vip || window.DevBoxStore.isActivePro(user)) ? 'from-amber-500 via-orange-500 to-purple-600' : 'from-indigo-600 to-purple-600'} rounded-3xl p-6 md:p-8 text-white relative overflow-hidden shadow-lg mb-6">
                     <div class="absolute -right-10 -top-10 w-40 h-40 rounded-full bg-white/10"></div>
                     <div class="absolute -right-20 -bottom-20 w-60 h-60 rounded-full bg-white/5"></div>
                     <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div class="flex items-center gap-4">
                             <div class="relative w-16 h-16 rounded-full bg-white/20 backdrop-blur text-white flex items-center justify-center text-2xl font-bold border-2 border-white/30">
                                 ${escapeHtml(initials)}
-                                ${user.vip ? '<span class="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-amber-300 text-slate-950 text-xs flex items-center justify-center shadow"><i class="fa-solid fa-crown"></i></span>' : ''}
+                                ${(user.vip || window.DevBoxStore.isActivePro(user)) ? '<span class="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-amber-300 text-slate-950 text-xs flex items-center justify-center shadow"><i class="fa-solid fa-crown"></i></span>' : ''}
                             </div>
                             <div>
                                 <h1 class="text-2xl md:text-3xl font-bold mb-1 flex flex-wrap items-center gap-2">
                                     <span>Hello, ${escapeHtml(user.username)}! 👋</span>
-                                    ${user.vip ? '<span class="px-2.5 py-0.5 rounded-full bg-amber-300 text-slate-950 text-xs font-extrabold"><i class="fa-solid fa-crown mr-1"></i>VIP CROWN</span>' : ''}
+                                    ${user.vip ? '<span class="px-2.5 py-0.5 rounded-full bg-amber-300 text-slate-950 text-xs font-extrabold"><i class="fa-solid fa-crown mr-1"></i>VIP CROWN</span>' : (window.DevBoxStore.isActivePro(user) ? '<span class="px-2.5 py-0.5 rounded-full bg-white text-indigo-700 text-xs font-extrabold">PRO PASS</span>' : '')}
                                 </h1>
-                                <p class="text-indigo-100 text-sm md:text-base">${user.vip ? 'VIP Lifetime Access Active — 1-click downloads & priority support enabled.' : 'Welcome back to your dashboard.'}</p>
+                                <p class="text-indigo-100 text-sm md:text-base">${user.vip ? 'VIP Lifetime Access Active — 1-click downloads & priority support enabled.' : (window.DevBoxStore.isActivePro(user) ? `Monthly Pro Pass active until ${escapeHtml(new Date(user.proExpiresAt).toLocaleDateString())} — 1-click downloads enabled.` : 'Welcome back to your dashboard.')}</p>
                             </div>
                         </div>
                         <div class="flex flex-wrap gap-2">

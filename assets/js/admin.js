@@ -648,11 +648,12 @@
                         <label class="block text-xs font-bold uppercase mb-1">ZIP Password</label>
                         <input type="text" id="sf-pass" value="${escapeHtml(s.zip_password || '')}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
                     </div>
-                    <div class="md:col-span-2 flex flex-wrap gap-4 py-1">
+                    <div class="md:col-span-2 flex flex-wrap items-center gap-4 py-1">
                         <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="sf-free" ${s.free_via_tasks ? 'checked' : ''}> Free via Task</label>
                         <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="sf-lic" ${s.license_api ? 'checked' : ''}> License API Badge</label>
                         <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="sf-feat" ${s.featured ? 'checked' : ''}> Featured on Homepage</label>
                         <label class="flex items-center gap-2 font-semibold text-indigo-600"><input type="checkbox" id="sf-notify" ${!existing ? 'checked' : ''}> Notify Users in Bell</label>
+                        <label class="flex items-center gap-2 font-semibold text-amber-700">VIP Early Access Days: <input type="number" id="sf-vipdays" min="0" max="60" value="${Number(s.vipExclusiveDays || 0)}" class="w-16 px-2 py-1 rounded-lg border border-amber-200 admin-input text-xs"></label>
                     </div>
                     <div class="md:col-span-2">
                         <label class="block text-xs font-bold uppercase mb-1">Description</label>
@@ -690,6 +691,8 @@
                 free_via_tasks: document.getElementById('sf-free').checked,
                 license_api: document.getElementById('sf-lic').checked,
                 featured: document.getElementById('sf-feat').checked,
+                vipExclusiveDays: parseInt(document.getElementById('sf-vipdays').value || '0', 10) || 0,
+                publishedAt: (existing && existing.publishedAt) || new Date().toISOString(),
                 status: document.getElementById('sf-status').value,
                 demo_url: document.getElementById('sf-demo').value.trim(),
                 download_url: document.getElementById('sf-dl').value.trim() || '#',
@@ -799,6 +802,16 @@
                     <label class="block text-xs font-bold uppercase mb-1">FontAwesome Icon Class</label>
                     <input type="text" id="cf-icon" value="${escapeHtml(c.icon)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
                 </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold uppercase mb-1">Setup / Install Upsell ($ USD)</label>
+                        <input type="number" step="0.5" min="0" id="cf-setup-price" value="${Number(c.setupServicePrice ?? 15)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase mb-1">Setup Service Label</label>
+                        <input type="text" id="cf-setup-label" value="${escapeHtml(c.setupServiceLabel || 'Full Server & Script Setup Service')}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                    </div>
+                </div>
                 <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="cf-vis" ${c.visible !== false ? 'checked' : ''}> Visible on Storefront</label>
                 <div class="flex justify-end gap-2">
                     <button type="button" onclick="window.DevBoxAdmin.closeModal()" class="px-4 py-2.5 rounded-xl border border-slate-200 font-bold">Cancel</button>
@@ -815,6 +828,8 @@
                 slug,
                 name,
                 icon: document.getElementById('cf-icon').value.trim() || 'fa-solid fa-folder',
+                setupServicePrice: parseFloat(document.getElementById('cf-setup-price').value || '15'),
+                setupServiceLabel: document.getElementById('cf-setup-label').value.trim() || 'Full Server & Script Setup Service',
                 visible: document.getElementById('cf-vis').checked
             };
             if (existing) state.data.categories[idx] = item;
@@ -1081,6 +1096,7 @@
                                 <p class="text-xs font-extrabold uppercase text-indigo-600">Step ${idx + 1}</p>
                                 <input type="text" id="hf-st-title-${idx}" value="${escapeHtml(st.title)}" placeholder="Title" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs font-bold outline-none">
                                 <textarea id="hf-st-desc-${idx}" rows="2" placeholder="Description" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">${escapeHtml(st.desc)}</textarea>
+                                <input type="text" id="hf-st-snap-${idx}" value="${escapeHtml(st.snapshotUrl || '')}" placeholder="Snapshot image URL" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">
                             </div>
                         `).join('')}
                     </div>
@@ -1183,10 +1199,13 @@
             h.howItWorksTitle = document.getElementById('hf-howtitle').value.trim();
             h.howItWorksSubtitle = document.getElementById('hf-howsub').value.trim();
             const colors = ['indigo', 'emerald', 'purple'];
+            const prevSteps = h.steps || [];
             h.steps = [0, 1, 2].map(idx => ({
                 num: idx + 1,
                 title: document.getElementById(`hf-st-title-${idx}`).value.trim(),
                 desc: document.getElementById(`hf-st-desc-${idx}`).value.trim(),
+                snapshotUrl: document.getElementById(`hf-st-snap-${idx}`)?.value.trim() || (prevSteps[idx] && prevSteps[idx].snapshotUrl) || '',
+                taskTips: (prevSteps[idx] && prevSteps[idx].taskTips) || [],
                 color: colors[idx]
             }));
             state.data.dashboardConfig = {
@@ -1565,12 +1584,14 @@
         const ev = state.data.eventsConfig || {};
         const lucky = ev.luckyDraw || {};
         const vip = ev.vip || {};
+        const pro = ev.proMonthly || {};
         const tgShop = ev.tgShop || {};
+        const lb = ev.monthlyLeaderboard || {};
         const wg = state.data.welcomeGuide || {};
         const sponsors = state.data.sponsors || [];
         const broadcasts = state.data.broadcastNotifications || [];
         const pendingCommunity = (state.data.unlockLogs || []).filter(o =>
-            ['Script Submission', 'VIP Access', 'Sponsor Request', 'TG Seller App'].includes(o.type)
+            ['Script Submission', 'VIP Access', 'Pro Monthly', 'Sponsor Request', 'TG Seller App', 'TG Seller Activity', 'Request Bounty'].includes(o.type)
         );
 
         return `
@@ -1600,8 +1621,9 @@
                                             </div>
                                             <p class="font-bold text-sm truncate">${escapeHtml(o.scriptTitle)}</p>
                                             <p class="admin-muted text-slate-500">Method: ${escapeHtml(o.method)} ${o.amount > 0 ? `($${Number(o.amount).toFixed(2)})` : ''} ${o.transactionId ? `• TX/Ref: <code>${escapeHtml(o.transactionId)}</code>` : ''}</p>
-                                            ${o.sponsorPayload ? `<p class="text-indigo-600 truncate mt-0.5">${escapeHtml(o.sponsorPayload.url)} — ${escapeHtml(o.sponsorPayload.role)}</p>` : ''}
-                                            ${o.scriptPayload ? `<p class="text-emerald-600 truncate mt-0.5">${escapeHtml(o.scriptPayload.category_name)} • $${Number(o.scriptPayload.min_donation || 1).toFixed(2)} • DL: ${escapeHtml(o.scriptPayload.download_url || '#')}</p>` : ''}
+                                            ${o.sponsorPayload ? `<p class="text-indigo-600 truncate mt-0.5">${escapeHtml(o.sponsorPayload.url)} ${o.sponsorPayload.pinned ? '<strong>[PINNED]</strong>' : ''} — ${escapeHtml(o.sponsorPayload.role)}</p>` : ''}
+                                            ${o.scriptPayload ? `<p class="text-emerald-600 truncate mt-0.5">${escapeHtml(o.scriptPayload.category_name)} • $${Number(o.scriptPayload.min_donation || 1).toFixed(2)} ${o.scriptPayload.featuredBoost ? '• <strong>[FEATURED BOOST]</strong>' : ''} ${o.scriptPayload.vipExclusiveDays ? `• [${o.scriptPayload.vipExclusiveDays}d VIP]` : ''}</p>` : ''}
+                                            ${o.tgActivityPayload ? `<p class="text-sky-600 truncate mt-0.5">Order: ${escapeHtml(o.tgActivityPayload.externalOrderId)} • Product: ${escapeHtml(o.tgActivityPayload.productName)} • Buyer: ${escapeHtml(o.tgActivityPayload.buyerHandle)}</p>` : ''}
                                         </div>
                                         <div class="flex flex-wrap gap-1.5 flex-shrink-0">
                                             ${st !== 'approved' ? `<button type="button" onclick="window.DevBoxAdmin.setOrderStatus(${o.id}, 'approved')" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold hover:bg-emerald-700">Approve &amp; Activate</button>` : ''}
@@ -1661,9 +1683,31 @@
                             <input type="url" id="ev-tg-grp" value="${escapeHtml(ev.telegramGroupUrl || '')}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input text-xs outline-none">
                         </div>
                         <label class="flex items-center gap-2 font-semibold text-xs"><input type="checkbox" id="ev-usersub" ${ev.userSubmissionEnabled !== false ? 'checked' : ''}> Allow Users to Post Scripts (submit-script.html)</label>
-                        <div class="flex items-center gap-3">
-                            <label class="flex items-center gap-2 font-semibold text-xs"><input type="checkbox" id="ev-spon-on" ${ev.sponsorEnabled !== false ? 'checked' : ''}> Allow Sponsor Requests</label>
-                            <input type="number" step="1" id="ev-spon-min" value="${Number(ev.sponsorMinDonation || 10)}" class="w-24 px-2.5 py-1.5 rounded-lg border border-slate-200 admin-input text-xs" title="Min Sponsor Donation ($)">
+                        <div class="flex flex-wrap items-center gap-3">
+                            <label class="flex items-center gap-2 font-semibold text-xs"><input type="checkbox" id="ev-spon-on" ${ev.sponsorEnabled !== false ? 'checked' : ''}> Sponsor Requests</label>
+                            <input type="number" step="1" id="ev-spon-min" value="${Number(ev.sponsorMinDonation || 10)}" class="w-20 px-2 py-1.5 rounded-lg border border-slate-200 admin-input text-xs" title="Std Sponsor ($)">
+                            <input type="number" step="1" id="ev-spon-pin" value="${Number(ev.pinnedSponsorMinDonation || 25)}" class="w-20 px-2 py-1.5 rounded-lg border border-slate-200 admin-input text-xs" title="Pinned Sponsor ($)">
+                            <input type="number" step="1" id="ev-boost-price" value="${Number(ev.featuredBoostPrice || 5)}" class="w-20 px-2 py-1.5 rounded-lg border border-slate-200 admin-input text-xs" title="Featured Boost ($)">
+                            <input type="number" step="1" id="ev-comm-pct" value="${Number(ev.creatorCommissionPercent || 50)}" class="w-20 px-2 py-1.5 rounded-lg border border-slate-200 admin-input text-xs" title="Creator Comm %">
+                        </div>
+                    </div>
+
+                    <!-- Monthly Pro Pass + Leaderboard -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="p-4 rounded-2xl border border-indigo-200 bg-indigo-50/30 space-y-2.5">
+                            <label class="flex items-center gap-2 font-extrabold text-xs text-indigo-800"><input type="checkbox" id="ev-pro-on" ${pro.enabled !== false ? 'checked' : ''}> Monthly Pro Pass</label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <input type="number" step="0.01" id="ev-pro-price" value="${Number(pro.price || 6.99)}" placeholder="Price $" class="px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">
+                                <input type="number" step="1" id="ev-pro-days" value="${Number(pro.durationDays || 30)}" placeholder="Days" class="px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">
+                            </div>
+                            <input type="text" id="ev-pro-title" value="${escapeHtml(pro.title || 'Monthly Pro Pass (30 Days)')}" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">
+                            <textarea id="ev-pro-perks" rows="2" placeholder="One perk per line" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">${escapeHtml((pro.perks || []).join('\n'))}</textarea>
+                        </div>
+                        <div class="p-4 rounded-2xl border border-emerald-200 bg-emerald-50/30 space-y-2.5">
+                            <label class="flex items-center gap-2 font-extrabold text-xs text-emerald-800"><input type="checkbox" id="ev-lb-on" ${lb.enabled !== false ? 'checked' : ''}> Monthly Top Referrer &amp; TG Seller Bonus</label>
+                            <input type="text" id="ev-lb-title" value="${escapeHtml(lb.title || '')}" placeholder="Leaderboard Title" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">
+                            <input type="text" id="ev-lb-prizes" value="${escapeHtml(lb.prizesText || '')}" placeholder="1st: $30 • 2nd: $15 • 3rd: $10" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">
+                            <input type="text" id="ev-lb-sched" value="${escapeHtml(lb.scheduleText || '')}" placeholder="Schedule" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs outline-none">
                         </div>
                     </div>
 
@@ -1785,6 +1829,25 @@
                     userSubmissionEnabled: document.getElementById('ev-usersub').checked,
                     sponsorEnabled: document.getElementById('ev-spon-on').checked,
                     sponsorMinDonation: parseFloat(document.getElementById('ev-spon-min').value || '10'),
+                    pinnedSponsorMinDonation: parseFloat(document.getElementById('ev-spon-pin').value || '25'),
+                    featuredBoostPrice: parseFloat(document.getElementById('ev-boost-price').value || '5'),
+                    creatorCommissionPercent: parseFloat(document.getElementById('ev-comm-pct').value || '50'),
+                    tgSellerActivityEnabled: true,
+                    proMonthly: {
+                        enabled: document.getElementById('ev-pro-on').checked,
+                        title: document.getElementById('ev-pro-title').value.trim() || 'Monthly Pro Pass (30 Days)',
+                        price: parseFloat(document.getElementById('ev-pro-price').value || '6.99'),
+                        durationDays: parseInt(document.getElementById('ev-pro-days').value || '30', 10),
+                        badgeLabel: 'PRO PASS',
+                        description: (state.data.eventsConfig.proMonthly && state.data.eventsConfig.proMonthly.description) || '30-day 1-click access to all scripts & priority support.',
+                        perks: document.getElementById('ev-pro-perks').value.split('\n').map(x => x.trim()).filter(Boolean)
+                    },
+                    monthlyLeaderboard: {
+                        enabled: document.getElementById('ev-lb-on').checked,
+                        title: document.getElementById('ev-lb-title').value.trim(),
+                        prizesText: document.getElementById('ev-lb-prizes').value.trim(),
+                        scheduleText: document.getElementById('ev-lb-sched').value.trim()
+                    },
                     luckyDraw: {
                         enabled: document.getElementById('ev-lucky-on').checked,
                         title: document.getElementById('ev-lucky-title').value.trim(),
@@ -1852,7 +1915,10 @@
                     </div>
                 </div>
                 <div><label class="block text-xs font-bold uppercase mb-1">What the site does *</label><textarea id="spf-role" rows="2" required class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none">${escapeHtml(sp.role || '')}</textarea></div>
-                <label class="flex items-center gap-2 font-semibold text-xs"><input type="checkbox" id="spf-vis" ${sp.enabled !== false ? 'checked' : ''}> Visible on Storefront</label>
+                <div class="flex flex-wrap gap-4">
+                    <label class="flex items-center gap-2 font-semibold text-xs"><input type="checkbox" id="spf-vis" ${sp.enabled !== false ? 'checked' : ''}> Visible on Storefront</label>
+                    <label class="flex items-center gap-2 font-semibold text-xs text-amber-700"><input type="checkbox" id="spf-pin" ${sp.pinned ? 'checked' : ''}> Pin to Top (Pinned Sponsor)</label>
+                </div>
                 <div class="flex justify-end gap-2 pt-2">
                     <button type="button" onclick="window.DevBoxAdmin.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 font-bold">Cancel</button>
                     <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 text-white font-bold">Save Site</button>
@@ -1868,6 +1934,7 @@
                 url: document.getElementById('spf-url').value.trim(),
                 logoUrl: document.getElementById('spf-logo').value.trim() || 'assets/uploads/branding/dev-box-favicon.png',
                 role: document.getElementById('spf-role').value.trim(),
+                pinned: document.getElementById('spf-pin').checked,
                 enabled: document.getElementById('spf-vis').checked
             };
             state.data.sponsors = state.data.sponsors || [];
@@ -1962,13 +2029,17 @@
                                     <td class="px-4 py-3 space-x-1">
                                         <span class="px-2 py-0.5 rounded-md text-xs font-bold uppercase ${u.role === 'admin' ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-600'}">${escapeHtml(u.role)}</span>
                                         ${u.vip ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-100 text-amber-800"><i class="fa-solid fa-crown mr-1"></i>VIP</span>' : ''}
-                                        ${u.tgSeller ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-sky-100 text-sky-700"><i class="fa-brands fa-telegram mr-1"></i>Seller</span>' : ''}
+                                        ${u.tgSeller ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-sky-100 text-sky-700"><i class="fa-brands fa-telegram mr-1"></i>Seller (${Number(u.tgSalesCount || 0)})</span>` : ''}
+                                        ${Store.isActivePro(u) ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-indigo-100 text-indigo-700">PRO</span>' : ''}
                                     </td>
                                     <td class="px-4 py-3 text-xs">${u.referredBy ? `<span class="font-semibold text-indigo-600">@${escapeHtml(u.referredBy)}</span>` : '<span class="text-slate-400">—</span>'}</td>
                                     <td class="px-4 py-3 text-xs font-bold">${invCount}</td>
-                                    <td class="px-4 py-3 whitespace-nowrap">
+                                    <td class="px-4 py-3 whitespace-nowrap space-x-1">
                                         <button type="button" onclick="window.DevBoxAdmin.toggleUserVipAdmin(${uIdx})" class="px-2.5 py-1 rounded-lg text-xs font-bold ${u.vip ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-slate-100 text-slate-600 hover:bg-amber-50'}">
                                             <i class="fa-solid fa-crown mr-1"></i>${u.vip ? 'Revoke VIP' : 'Grant VIP'}
+                                        </button>
+                                        <button type="button" onclick="window.DevBoxAdmin.toggleUserProAdmin(${uIdx})" class="px-2.5 py-1 rounded-lg text-xs font-bold ${Store.isActivePro(u) ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-600 hover:bg-indigo-50'}">
+                                            ${Store.isActivePro(u) ? 'Revoke Pro' : 'Grant 30d Pro'}
                                         </button>
                                     </td>
                                 </tr>`;
@@ -1997,6 +2068,7 @@
                                         <td class="px-4 py-3 font-bold">${escapeHtml(l.username)}</td>
                                         <td class="px-4 py-3 max-w-xs truncate">
                                             <span>${escapeHtml(l.scriptTitle)}</span>
+                                            ${l.setupService ? `<div class="mt-0.5"><span class="inline-block px-2 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[10px] font-bold">+ Setup Service ($${Number(l.setupServicePrice || 0).toFixed(0)})</span></div>` : ''}
                                             ${needsDelivery ? '<div class="mt-0.5"><span class="inline-block px-2 py-0.5 rounded bg-orange-100 text-orange-700 text-[10px] font-bold">Manual Delivery Needed</span></div>' : ''}
                                             ${l.deliveryUrl ? `<div class="text-[11px] text-emerald-600 truncate"><i class="fa-solid fa-link mr-1"></i>${escapeHtml(l.deliveryUrl)}</div>` : ''}
                                         </td>
@@ -2845,6 +2917,15 @@
             await Store.toggleUserVip(u, !u.vip, state.data);
             showSaveBanner(`${u.vip ? 'Granted' : 'Revoked'} VIP Crown for @${u.username}`, true);
             toast(u.vip ? 'VIP Crown Granted!' : 'VIP Crown Revoked');
+            renderContent();
+        },
+        toggleUserProAdmin: async (uIdx) => {
+            const u = (state.data.users || [])[uIdx];
+            if (!u) return;
+            const active = Store.isActivePro(u);
+            await Store.toggleUserPro(u, !active, 30, state.data);
+            showSaveBanner(`${!active ? 'Granted 30d Pro' : 'Revoked Pro'} for @${u.username}`, true);
+            toast(!active ? 'Monthly Pro Granted!' : 'Pro Pass Revoked');
             renderContent();
         },
         createNewPage: async () => {

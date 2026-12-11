@@ -37,21 +37,40 @@
             const ev = data.eventsConfig || {};
             const lucky = ev.luckyDraw || {};
             const vip = ev.vip || {};
+            const pro = ev.proMonthly || {};
             const tgShop = ev.tgShop || {};
-            const sponsors = (data.sponsors || []).filter(s => s.enabled !== false);
+            const lb = ev.monthlyLeaderboard || {};
+            const sponsors = (data.sponsors || []).filter(s => s.enabled !== false).sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
             const gateways = (data.paymentMethods || []).filter(g => g.enabled !== false);
             const tgChannel = ev.telegramChannelUrl || (data.branding && data.branding.telegramUrl) || '';
             const tgGroup = ev.telegramGroupUrl || (data.branding && data.branding.telegramGroupUrl) || '';
 
             const user = getCurrentUser();
+            const isVip = !!(user && user.vip);
+            const isPro = window.DevBoxStore.isActivePro ? window.DevBoxStore.isActivePro(user) : false;
             const orders = user ? getUserOrders(data, user.username) : [];
             const hasDonated = orders.some(o => (o.status === 'approved' || !o.status) && Number(o.amount || 0) > 0);
-            const pendingVip = orders.find(o => o.type === 'VIP Access' && o.status === 'pending');
+            const pendingVip = orders.find(o => (o.type === 'VIP Access' || o.type === 'Pro Monthly') && o.status === 'pending');
             const pendingSeller = orders.find(o => o.type === 'TG Seller App' && o.status === 'pending');
+            const myTgActivities = orders.filter(o => o.type === 'TG Seller Activity');
 
+            const allUsers = data.users || [];
+            const topReferrers = allUsers.map(u => ({
+                username: u.username,
+                count: allUsers.filter(x => (x.referredBy || '').toLowerCase() === (u.username || '').toLowerCase()).length
+            })).filter(x => x.count > 0).sort((a, b) => b.count - a.count).slice(0, 5);
+
+            const topSellers = allUsers.map(u => ({
+                username: u.username,
+                sales: Number(u.tgSalesCount || 0),
+                vol: Number(u.tgSalesVolume || 0)
+            })).filter(x => x.sales > 0).sort((a, b) => b.vol - a.vol || b.sales - a.sales).slice(0, 5);
+
+            let selectedPassPlan = 'vip';
             let selectedVipMethod = gateways[0] ? gateways[0].name : 'Binance Pay';
             let selectedSpMethod = gateways[0] ? gateways[0].name : 'Binance Pay';
             let spLogoData = '';
+            let tgActProofData = '';
 
             function renderGatewayPicker(prefix, selectedName) {
                 return gateways.map(g => {
@@ -113,27 +132,41 @@
                 </section>
                 ` : ''}
 
-                <!-- 2. VIP Crown Lifetime Access -->
+                <!-- 2. Monthly Pro Pass vs VIP Crown Lifetime -->
                 ${vip.enabled !== false ? `
                 <section id="vip-access" class="bg-white rounded-3xl border-2 border-amber-300 shadow-lg p-6 md:p-8 mb-8">
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
                         <div>
                             <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-extrabold uppercase mb-3">
-                                <i class="fa-solid fa-crown text-amber-500"></i> ${escapeHtml(vip.badgeLabel || 'VIP CROWN')}
+                                <i class="fa-solid fa-crown text-amber-500"></i> Choose Your Pass
                             </div>
                             <h2 class="text-2xl md:text-3xl font-extrabold text-slate-900 mb-2">${escapeHtml(vip.title || 'VIP Crown Lifetime Access')}</h2>
                             <p class="text-sm text-slate-600 leading-relaxed mb-5">${escapeHtml(vip.description || '')}</p>
-                            <div class="flex items-baseline gap-2 mb-5">
-                                <span class="text-4xl font-extrabold text-slate-900">$${Number(vip.price || 29.99).toFixed(2)}</span>
-                                <span class="text-xs font-bold uppercase text-amber-600 bg-amber-50 px-2.5 py-1 rounded-full">One-Time • Lifetime</span>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
+                                ${pro.enabled !== false ? `
+                                <div class="p-4 rounded-2xl border-2 border-indigo-200 bg-indigo-50/40">
+                                    <span class="px-2 py-0.5 rounded bg-indigo-600 text-white text-[10px] font-extrabold uppercase">${escapeHtml(pro.badgeLabel || 'PRO PASS')}</span>
+                                    <p class="text-2xl font-extrabold text-slate-900 mt-2">$${Number(pro.price || 6.99).toFixed(2)} <span class="text-xs font-semibold text-slate-500">/ ${Number(pro.durationDays || 30)} days</span></p>
+                                    <p class="text-xs text-slate-600 mt-1 mb-2">${escapeHtml(pro.description || '')}</p>
+                                    <ul class="space-y-1 text-[11px] text-slate-700">
+                                        ${(pro.perks || []).map(p => `<li class="flex items-start gap-1.5"><i class="fa-solid fa-check text-indigo-600 mt-0.5"></i><span>${escapeHtml(p)}</span></li>`).join('')}
+                                    </ul>
+                                </div>
+                                ` : ''}
+                                <div class="p-4 rounded-2xl border-2 border-amber-300 bg-amber-50/50">
+                                    <span class="px-2 py-0.5 rounded bg-amber-500 text-slate-950 text-[10px] font-extrabold uppercase">${escapeHtml(vip.badgeLabel || 'VIP CROWN')} • BEST VALUE</span>
+                                    <p class="text-2xl font-extrabold text-slate-900 mt-2">$${Number(vip.price || 29.99).toFixed(2)} <span class="text-xs font-semibold text-amber-700">/ Lifetime</span></p>
+                                    <p class="text-xs text-slate-600 mt-1 mb-2">One-time unlock forever + VIP Early Access.</p>
+                                    <ul class="space-y-1 text-[11px] text-slate-700">
+                                        ${(vip.perks || []).map(p => `<li class="flex items-start gap-1.5"><i class="fa-solid fa-crown text-amber-500 mt-0.5"></i><span>${escapeHtml(p)}</span></li>`).join('')}
+                                    </ul>
+                                </div>
                             </div>
-                            <ul class="space-y-2.5 mb-5">
-                                ${(vip.perks || []).map(p => `<li class="flex items-center gap-2.5 text-sm font-medium text-slate-700"><i class="fa-solid fa-crown text-amber-500 text-xs"></i> ${escapeHtml(p)}</li>`).join('')}
-                            </ul>
                         </div>
 
                         <div class="bg-slate-50 rounded-2xl border border-slate-200 p-5">
-                            ${user && user.vip ? `
+                            ${isVip ? `
                                 <div class="text-center py-6">
                                     <div class="w-16 h-16 rounded-full bg-gradient-to-br from-amber-400 to-orange-500 text-white flex items-center justify-center text-3xl mx-auto mb-3 shadow-lg">
                                         <i class="fa-solid fa-crown"></i>
@@ -148,24 +181,37 @@
                             ` : pendingVip ? `
                                 <div class="text-center py-6">
                                     <div class="w-14 h-14 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center text-2xl mx-auto mb-3"><i class="fa-solid fa-hourglass-half"></i></div>
-                                    <h3 class="font-extrabold text-slate-800">VIP Request Pending Review</h3>
-                                    <p class="text-xs text-slate-500 mt-1 mb-4">TX ID: <code>${escapeHtml(pendingVip.transactionId || 'Submitted')}</code>. Admin will activate your VIP Crown shortly.</p>
+                                    <h3 class="font-extrabold text-slate-800">${escapeHtml(pendingVip.type)} Pending Review</h3>
+                                    <p class="text-xs text-slate-500 mt-1 mb-4">TX ID: <code>${escapeHtml(pendingVip.transactionId || 'Submitted')}</code>. Admin will activate your pass shortly.</p>
                                     <a href="orders.html" class="inline-block px-4 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold">Check Status</a>
                                 </div>
                             ` : `
-                                <h3 class="font-extrabold text-base text-slate-800 mb-3">Unlock VIP Crown Now</h3>
+                                <h3 class="font-extrabold text-base text-slate-800 mb-3">${isPro ? 'Upgrade Pro Pass to VIP Crown Lifetime' : 'Unlock Pro Pass or VIP Crown'}</h3>
+                                ${isPro ? `<p class="text-xs text-indigo-700 font-bold mb-3 bg-indigo-50 p-2.5 rounded-xl">Monthly Pro Active until ${escapeHtml(new Date(user.proExpiresAt).toLocaleDateString())}</p>` : ''}
                                 ${!user ? `
-                                    <p class="text-xs text-slate-500 mb-4">Please log in or create a free account first to activate VIP Crown on your profile.</p>
-                                    <a href="login.html?redirect=${encodeURIComponent('events.html#vip-access')}" class="block w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white text-center font-bold text-sm shadow">Log In to Get VIP Crown</a>
+                                    <p class="text-xs text-slate-500 mb-4">Please log in or create a free account first to activate Pro or VIP Crown on your profile.</p>
+                                    <a href="login.html?redirect=${encodeURIComponent('events.html#vip-access')}" class="block w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white text-center font-bold text-sm shadow">Log In to Get Pro / VIP</a>
                                 ` : `
                                     <form id="vip-request-form" class="space-y-3 text-sm">
+                                        ${pro.enabled !== false && !isPro ? `
+                                        <div class="grid grid-cols-2 gap-2">
+                                            <label class="p-2.5 rounded-xl border-2 border-slate-200 bg-white cursor-pointer has-[:checked]:border-indigo-600 has-[:checked]:bg-indigo-50/40 text-xs">
+                                                <input type="radio" name="pass-plan" value="pro" onchange="window.selectPassPlan('pro')" class="accent-indigo-600 mr-1">
+                                                <strong>Monthly Pro</strong><br><span class="text-indigo-600 font-extrabold">$${Number(pro.price || 6.99).toFixed(2)} / ${Number(pro.durationDays || 30)}d</span>
+                                            </label>
+                                            <label class="p-2.5 rounded-xl border-2 border-slate-200 bg-white cursor-pointer has-[:checked]:border-amber-500 has-[:checked]:bg-amber-50/40 text-xs">
+                                                <input type="radio" name="pass-plan" value="vip" checked onchange="window.selectPassPlan('vip')" class="accent-amber-500 mr-1">
+                                                <strong>VIP Lifetime</strong><br><span class="text-amber-700 font-extrabold">$${Number(vip.price || 29.99).toFixed(2)} once</span>
+                                            </label>
+                                        </div>
+                                        ` : ''}
                                         <div class="space-y-2 max-h-48 overflow-y-auto pr-1">${renderGatewayPicker('vip', selectedVipMethod)}</div>
                                         <div id="vip-gw-details" class="p-3 rounded-xl bg-white border border-slate-200 text-xs text-slate-600"></div>
                                         <div>
                                             <label class="block text-xs font-bold uppercase mb-1">Transaction / Reference ID *</label>
                                             <input type="text" id="vip-tx" required placeholder="Paste payment TX ID" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white outline-none text-xs">
                                         </div>
-                                        <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold text-sm shadow-lg hover:opacity-95 transition">
+                                        <button type="submit" id="vip-submit-btn" class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold text-sm shadow-lg hover:opacity-95 transition">
                                             <i class="fa-solid fa-crown mr-1.5"></i> Pay $${Number(vip.price || 29.99).toFixed(2)} &amp; Request VIP Crown
                                         </button>
                                     </form>
@@ -197,11 +243,35 @@
 
                         <div class="bg-slate-50 rounded-2xl border border-slate-200 p-5">
                             ${user && user.tgSeller ? `
-                                <div class="text-center py-5">
-                                    <div class="w-14 h-14 rounded-full bg-sky-100 text-sky-600 flex items-center justify-center text-2xl mx-auto mb-3"><i class="fa-brands fa-telegram"></i></div>
-                                    <h3 class="font-extrabold text-slate-800">Approved Telegram Shop Seller!</h3>
-                                    <p class="text-xs text-slate-500 mt-1 mb-4">Handle: <strong>${escapeHtml(user.tgUsername || '')}</strong>. Open the Telegram shop bot to list &amp; share products.</p>
-                                    <a href="${escapeHtml(tgShop.botUrl || 'https://t.me/adboxshopbot')}" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-xl bg-sky-500 text-white text-xs font-bold">Launch ${escapeHtml(tgShop.botHandle || '@adboxshopbot')}</a>
+                                <div class="space-y-4">
+                                    <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-200">
+                                        <div>
+                                            <h3 class="font-extrabold text-slate-800 text-sm"><i class="fa-brands fa-telegram text-sky-500 mr-1"></i> Approved Seller: ${escapeHtml(user.tgUsername || user.username)}</h3>
+                                            <p class="text-[11px] text-slate-500">Submit your external <strong>${escapeHtml(tgShop.botHandle || '@adboxshopbot')}</strong> sales below to get verified &amp; earn commissions + monthly bonus!</p>
+                                        </div>
+                                        <a href="${escapeHtml(tgShop.botUrl || 'https://t.me/adboxshopbot')}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg bg-sky-500 text-white text-[11px] font-bold flex-shrink-0">Open Bot</a>
+                                    </div>
+                                    <form id="tg-activity-form" class="space-y-2.5 text-xs">
+                                        <div class="grid grid-cols-2 gap-2">
+                                            <input type="text" id="tga-oid" required placeholder="Bot Order ID (e.g. #SHP-104)" class="px-3 py-2 rounded-xl border border-slate-200 bg-white outline-none">
+                                            <input type="number" step="0.5" min="1" id="tga-amt" required placeholder="Sale Amount ($)" class="px-3 py-2 rounded-xl border border-slate-200 bg-white outline-none">
+                                        </div>
+                                        <div class="grid grid-cols-2 gap-2">
+                                            <input type="text" id="tga-prod" required placeholder="Product Sold" class="px-3 py-2 rounded-xl border border-slate-200 bg-white outline-none">
+                                            <input type="text" id="tga-buyer" required placeholder="Buyer @tgHandle" class="px-3 py-2 rounded-xl border border-slate-200 bg-white outline-none">
+                                        </div>
+                                        <label class="flex items-center justify-between px-3 py-2 rounded-xl border border-dashed border-sky-300 bg-white cursor-pointer">
+                                            <span id="tga-proof-lbl" class="text-slate-600 truncate">Attach Bot Sale Screenshot (Optional)</span>
+                                            <span class="px-2 py-0.5 rounded bg-sky-50 text-sky-700 font-bold">Upload</span>
+                                            <input type="file" accept="image/*" id="tga-proof-file" class="hidden">
+                                        </label>
+                                        <button type="submit" class="w-full py-2.5 rounded-xl bg-sky-600 text-white font-bold hover:bg-sky-700 transition">Submit @adboxshopbot Sale Proof</button>
+                                    </form>
+                                    ${myTgActivities.length ? `
+                                        <div class="pt-2 border-t border-slate-200 space-y-1.5 max-h-36 overflow-y-auto">
+                                            ${myTgActivities.map(a => `<div class="flex items-center justify-between text-[11px] bg-white px-2.5 py-1.5 rounded-lg border border-slate-100"><span class="truncate font-semibold">${escapeHtml(a.scriptTitle)} ($${Number(a.amount || 0).toFixed(2)})</span><span class="px-2 py-0.5 rounded font-bold uppercase text-[9px] ${a.status === 'approved' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${escapeHtml(a.status)}</span></div>`).join('')}
+                                        </div>
+                                    ` : ''}
                                 </div>
                             ` : pendingSeller ? `
                                 <div class="text-center py-5">
@@ -235,6 +305,32 @@
                 </section>
                 ` : ''}
 
+                <!-- 3b. Monthly Top Referrer & TG Seller Cash Bonus Leaderboard -->
+                ${lb.enabled !== false ? `
+                <section id="leaderboard" class="bg-gradient-to-br from-indigo-50 via-white to-sky-50 rounded-3xl border border-indigo-200 p-6 md:p-8 mb-8 shadow-sm">
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-5">
+                        <div>
+                            <span class="px-2.5 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-extrabold uppercase">Monthly Cash Rewards</span>
+                            <h2 class="text-2xl font-extrabold text-slate-900 mt-1">${escapeHtml(lb.title || 'Monthly Top Referrer & TG Seller Cash Bonus')}</h2>
+                            <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(lb.scheduleText || 'Paid 1st of every month')}</p>
+                        </div>
+                        <div class="px-4 py-2.5 rounded-2xl bg-amber-100 border border-amber-300 text-amber-900 text-xs font-extrabold">
+                            <i class="fa-solid fa-sack-dollar text-amber-600 mr-1.5"></i> ${escapeHtml(lb.prizesText || '1st: $30 • 2nd: $15 • 3rd: $10')}
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <div class="bg-white rounded-2xl border border-slate-200 p-4">
+                            <h3 class="font-extrabold text-sm text-slate-800 mb-3 flex items-center gap-2"><i class="fa-solid fa-user-plus text-indigo-600"></i> Top Referrers</h3>
+                            ${topReferrers.length ? `<div class="space-y-2">${topReferrers.map((r, i) => `<div class="flex items-center justify-between text-xs p-2 rounded-xl bg-slate-50"><span class="font-bold">#${i + 1} @${escapeHtml(r.username)}</span><span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-700 font-extrabold">${r.count} invites</span></div>`).join('')}</div>` : `<p class="text-xs text-slate-400">Share your referral link from Dashboard to top this month's board!</p>`}
+                        </div>
+                        <div class="bg-white rounded-2xl border border-slate-200 p-4">
+                            <h3 class="font-extrabold text-sm text-slate-800 mb-3 flex items-center gap-2"><i class="fa-brands fa-telegram text-sky-500"></i> Top Verified TG Shop Sellers</h3>
+                            ${topSellers.length ? `<div class="space-y-2">${topSellers.map((s, i) => `<div class="flex items-center justify-between text-xs p-2 rounded-xl bg-slate-50"><span class="font-bold">#${i + 1} @${escapeHtml(s.username)}</span><span class="px-2 py-0.5 rounded bg-sky-100 text-sky-700 font-extrabold">${s.sales} sales ($${s.vol.toFixed(0)})</span></div>`).join('')}</div>` : `<p class="text-xs text-slate-400">Submit your verified @adboxshopbot sales above to win monthly bonuses!</p>`}
+                        </div>
+                    </div>
+                </section>
+                ` : ''}
+
                 <!-- 4. Sponsors & Useful Sites Showcase + Request -->
                 <section id="sponsors" class="space-y-6">
                     <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
@@ -247,13 +343,14 @@
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                         ${sponsors.map(sp => `
-                            <a href="${escapeHtml(sp.url || '#')}" target="_blank" rel="noopener" class="group bg-white rounded-2xl border border-slate-200 p-5 hover:border-indigo-400 hover:shadow-lg transition flex flex-col">
+                            <a href="${escapeHtml(sp.url || '#')}" target="_blank" rel="noopener" class="group bg-white rounded-2xl border ${sp.pinned ? 'border-amber-300 ring-1 ring-amber-200 bg-amber-50/20' : 'border-slate-200'} p-5 hover:border-indigo-400 hover:shadow-lg transition flex flex-col">
                                 <div class="flex items-center gap-3 mb-3">
                                     <img src="${escapeHtml(sp.logoUrl || 'assets/uploads/branding/dev-box-favicon.png')}" alt="${escapeHtml(sp.name)}" class="w-12 h-12 rounded-xl object-contain bg-slate-50 border border-slate-100 p-1.5 flex-shrink-0">
                                     <div class="min-w-0 flex-1">
-                                        <div class="flex items-center gap-2">
+                                        <div class="flex items-center gap-1.5 flex-wrap">
                                             <h3 class="font-extrabold text-slate-900 truncate group-hover:text-indigo-600">${escapeHtml(sp.name)}</h3>
-                                            ${sp.badge ? `<span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-bold flex-shrink-0">${escapeHtml(sp.badge)}</span>` : ''}
+                                            ${sp.pinned ? `<span class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold flex-shrink-0"><i class="fa-solid fa-thumbtack mr-0.5"></i>PINNED</span>` : ''}
+                                            ${sp.badge && !sp.pinned ? `<span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-bold flex-shrink-0">${escapeHtml(sp.badge)}</span>` : ''}
                                         </div>
                                         <p class="text-[11px] text-slate-400 truncate">${escapeHtml(sp.url || '')}</p>
                                     </div>
@@ -294,10 +391,17 @@
                                     <input type="text" id="sp-role" required maxlength="180" placeholder="Short description of your site or service..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 outline-none text-xs">
                                 </div>
                                 <div>
+                                    <label class="block text-xs font-bold uppercase mb-1">Sponsor Placement Tier</label>
+                                    <select id="sp-tier" onchange="document.getElementById('sp-amt').value = this.value === 'pinned' ? ${Number(ev.pinnedSponsorMinDonation || 25)} : ${Number(ev.sponsorMinDonation || 10)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 outline-none text-xs">
+                                        <option value="standard">Standard Sponsor Card ($${Number(ev.sponsorMinDonation || 10).toFixed(2)}+)</option>
+                                        <option value="pinned">Pinned Top Sponsor Slot ($${Number(ev.pinnedSponsorMinDonation || 25).toFixed(2)}+)</option>
+                                    </select>
+                                </div>
+                                <div>
                                     <label class="block text-xs font-bold uppercase mb-1">Donation Amount (USD) *</label>
                                     <input type="number" step="0.5" min="1" id="sp-amt" required value="${Number(ev.sponsorMinDonation || 10)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 outline-none text-xs">
                                 </div>
-                                <div>
+                                <div class="md:col-span-2">
                                     <label class="block text-xs font-bold uppercase mb-1">Payment Transaction ID *</label>
                                     <input type="text" id="sp-tx" required placeholder="Payment TX ID" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 outline-none text-xs">
                                 </div>
@@ -330,21 +434,76 @@
             window.updateGwChoice('vip', selectedVipMethod);
             window.updateGwChoice('sp', selectedSpMethod);
 
+            window.selectPassPlan = function (plan) {
+                selectedPassPlan = plan;
+                const btn = document.getElementById('vip-submit-btn');
+                if (!btn) return;
+                if (plan === 'pro') {
+                    btn.innerHTML = `<i class="fa-solid fa-bolt mr-1.5"></i> Pay $${Number(pro.price || 6.99).toFixed(2)} &amp; Request Monthly Pro`;
+                    btn.className = 'w-full py-3 rounded-xl bg-indigo-600 text-white font-bold text-sm shadow-lg hover:bg-indigo-700 transition';
+                } else {
+                    btn.innerHTML = `<i class="fa-solid fa-crown mr-1.5"></i> Pay $${Number(vip.price || 29.99).toFixed(2)} &amp; Request VIP Crown`;
+                    btn.className = 'w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold text-sm shadow-lg hover:opacity-95 transition';
+                }
+            };
+
             const vipForm = document.getElementById('vip-request-form');
             if (vipForm) {
                 vipForm.onsubmit = async (e) => {
                     e.preventDefault();
                     const tx = document.getElementById('vip-tx').value.trim();
+                    const isProPlan = selectedPassPlan === 'pro' && pro.enabled !== false && !isPro;
                     await submitOrderRequest({
-                        slug: 'vip-crown-lifetime',
-                        scriptTitle: vip.title || 'VIP Crown Lifetime Access',
-                        type: 'VIP Access',
+                        slug: isProPlan ? 'monthly-pro-pass' : 'vip-crown-lifetime',
+                        scriptTitle: isProPlan ? (pro.title || 'Monthly Pro Pass (30 Days)') : (vip.title || 'VIP Crown Lifetime Access'),
+                        type: isProPlan ? 'Pro Monthly' : 'VIP Access',
                         method: selectedVipMethod,
-                        amount: Number(vip.price || 29.99),
+                        amount: isProPlan ? Number(pro.price || 6.99) : Number(vip.price || 29.99),
                         transactionId: tx,
                         autoApprove: false
                     }, data);
-                    window.showToast('VIP Crown request submitted! Check My Activity for updates.');
+                    window.showToast(`${isProPlan ? 'Monthly Pro' : 'VIP Crown'} request submitted! Check My Activity for updates.`);
+                    setTimeout(() => window.location.reload(), 900);
+                };
+            }
+
+            const tgaProofFile = document.getElementById('tga-proof-file');
+            if (tgaProofFile) {
+                tgaProofFile.onchange = async function () {
+                    const file = this.files && this.files[0];
+                    if (!file) return;
+                    if (window.DevBoxFirebase && window.DevBoxFirebase.compressImageFile) {
+                        tgActProofData = await window.DevBoxFirebase.compressImageFile(file, 640, 0.65);
+                    } else {
+                        const r = new FileReader();
+                        tgActProofData = await new Promise(res => { r.onload = ev => res(ev.target.result); r.readAsDataURL(file); });
+                    }
+                    const lbl = document.getElementById('tga-proof-lbl');
+                    if (lbl) lbl.textContent = 'Attached: ' + file.name;
+                    window.showToast('Bot sale screenshot attached!');
+                };
+            }
+
+            const tgActForm = document.getElementById('tg-activity-form');
+            if (tgActForm) {
+                tgActForm.onsubmit = async (e) => {
+                    e.preventDefault();
+                    const oid = document.getElementById('tga-oid').value.trim();
+                    const amt = Number(document.getElementById('tga-amt').value || 0);
+                    const prod = document.getElementById('tga-prod').value.trim();
+                    const buyer = document.getElementById('tga-buyer').value.trim();
+                    await submitOrderRequest({
+                        slug: 'tg-sale-' + Date.now(),
+                        scriptTitle: `TG Sale: ${prod} (${oid})`,
+                        type: 'TG Seller Activity',
+                        method: tgShop.botHandle || '@adboxshopbot',
+                        amount: amt,
+                        transactionId: oid,
+                        proofs: tgActProofData ? [{ step: 'Bot Sale Screenshot', file: oid, previewDataUrl: tgActProofData }] : [],
+                        autoApprove: false,
+                        extra: { tgActivityPayload: { externalOrderId: oid, productName: prod, saleAmount: amt, buyerHandle: buyer } }
+                    }, data);
+                    window.showToast('External @adboxshopbot sale submitted for verification!');
                     setTimeout(() => window.location.reload(), 900);
                 };
             }
@@ -396,15 +555,16 @@
                     const spRole = document.getElementById('sp-role').value.trim();
                     const spAmt = Number(document.getElementById('sp-amt').value || 10);
                     const spTx = document.getElementById('sp-tx').value.trim();
+                    const isPinned = (document.getElementById('sp-tier')?.value === 'pinned');
                     await submitOrderRequest({
                         slug: 'sponsor-' + Date.now(),
-                        scriptTitle: `Sponsor: ${spName}`,
+                        scriptTitle: `Sponsor${isPinned ? ' (Pinned)' : ''}: ${spName}`,
                         type: 'Sponsor Request',
                         method: selectedSpMethod,
                         amount: spAmt,
                         transactionId: spTx,
                         autoApprove: false,
-                        extra: { sponsorPayload: { name: spName, url: spUrl, logoUrl: spLogo, role: spRole } }
+                        extra: { sponsorPayload: { name: spName, url: spUrl, logoUrl: spLogo, role: spRole, pinned: isPinned } }
                     }, data);
                     window.showToast('Sponsor request submitted! Admin will review & publish it.');
                     spForm.reset();

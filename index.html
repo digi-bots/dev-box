@@ -76,6 +76,7 @@
 
             const latestHtml = latestScripts.map(s => {
                 const saved = window.DevBoxStore.isWishlisted(s.slug);
+                const exclDays = window.DevBoxStore.getRemainingExclusiveDays ? window.DevBoxStore.getRemainingExclusiveDays(s) : 0;
                 return `
                 <a href="script.html?slug=${encodeURIComponent(s.slug)}"
                    class="group bg-white rounded-3xl border border-slate-200 overflow-hidden hover:border-indigo-400 hover:shadow-xl transition-all duration-300 flex flex-col">
@@ -85,6 +86,7 @@
                             <span class="text-[10px] uppercase tracking-wider font-bold text-slate-800 bg-white/90 backdrop-blur px-2.5 py-1 rounded-md shadow-sm">
                                 ${escapeHtml(s.category_name)}
                             </span>
+                            ${exclDays > 0 ? `<span class="text-[10px] uppercase tracking-wider font-extrabold text-amber-900 bg-amber-300/95 backdrop-blur px-2.5 py-1 rounded-md shadow-sm"><i class="fa-solid fa-crown mr-1"></i>VIP Early (${exclDays}d)</span>` : ''}
                         </div>
                         <div class="absolute top-3 right-3 flex items-center gap-1.5">
                             ${s.free_via_tasks ? `
@@ -146,6 +148,25 @@
                 window.showToast(res.saved ? 'Added to Saved Scripts!' : 'Removed from Saved Scripts');
             };
 
+            window.openGuideSnapshot = function (url, title) {
+                const old = document.getElementById('guide-snap-modal');
+                if (old) old.remove();
+                const m = document.createElement('div');
+                m.id = 'guide-snap-modal';
+                m.className = 'fixed inset-0 z-[10075] flex items-center justify-center p-4';
+                m.innerHTML = `
+                    <div class="absolute inset-0 bg-slate-950/75 backdrop-blur-sm" onclick="document.getElementById('guide-snap-modal').remove()"></div>
+                    <div class="relative max-w-3xl w-full bg-white rounded-3xl p-4 shadow-2xl z-10">
+                        <div class="flex items-center justify-between mb-3 px-1">
+                            <p class="font-extrabold text-sm text-slate-800">${escapeHtml(title || 'Step Preview')}</p>
+                            <button type="button" onclick="document.getElementById('guide-snap-modal').remove()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center hover:bg-slate-200"><i class="fa-solid fa-xmark"></i></button>
+                        </div>
+                        <img src="${escapeHtml(url)}" alt="${escapeHtml(title)}" class="w-full rounded-2xl border border-slate-200 shadow-sm">
+                    </div>
+                `;
+                document.body.appendChild(m);
+            };
+
             const stepsHtml = (hero.steps || []).map(st => {
                 const colorMap = {
                     indigo: 'bg-indigo-100 text-indigo-600',
@@ -153,11 +174,23 @@
                     purple: 'bg-purple-100 text-purple-600'
                 };
                 const cls = colorMap[st.color] || colorMap.indigo;
+                const tips = Array.isArray(st.taskTips) ? st.taskTips : [];
                 return `
-                    <div class="text-center bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+                    <div class="text-center bg-white rounded-2xl p-6 shadow-sm border border-slate-100 flex flex-col">
                         <div class="w-14 h-14 mx-auto ${cls} rounded-2xl flex items-center justify-center text-2xl mb-4 font-bold">${escapeHtml(st.num)}</div>
                         <h3 class="font-bold text-slate-800 mb-2">${escapeHtml(st.title)}</h3>
-                        <p class="text-sm text-slate-500">${escapeHtml(st.desc)}</p>
+                        <p class="text-sm text-slate-500 mb-4">${escapeHtml(st.desc)}</p>
+                        ${st.snapshotUrl ? `
+                            <button type="button" onclick="window.openGuideSnapshot('${escapeHtml(st.snapshotUrl)}', 'Step ${escapeHtml(st.num)}: ${escapeHtml(st.title)}')" class="group relative rounded-xl overflow-hidden border border-slate-200 mb-3 bg-slate-50 hover:border-indigo-400 transition text-left w-full">
+                                <img src="${escapeHtml(st.snapshotUrl)}" alt="${escapeHtml(st.title)}" class="w-full aspect-video object-cover group-hover:scale-[1.02] transition" loading="lazy">
+                                <span class="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-slate-900/80 text-white text-[10px] font-bold"><i class="fa-solid fa-magnifying-glass-plus mr-1"></i>View Snapshot</span>
+                            </button>
+                        ` : ''}
+                        ${tips.length ? `
+                            <ul class="mt-auto text-left space-y-1.5 pt-2 border-t border-slate-100">
+                                ${tips.map(t => `<li class="text-[11px] text-slate-600 flex items-start gap-1.5"><i class="fa-solid fa-circle-check text-emerald-500 mt-0.5 flex-shrink-0"></i><span>${escapeHtml(t)}</span></li>`).join('')}
+                            </ul>
+                        ` : ''}
                     </div>
                 `;
             }).join('');
@@ -168,7 +201,7 @@
             const tgShop = ev.tgShop || {};
             const tgChannel = ev.telegramChannelUrl || (data.branding && data.branding.telegramUrl) || '';
             const tgGroup = ev.telegramGroupUrl || (data.branding && data.branding.telegramGroupUrl) || '';
-            const sponsors = (data.sponsors || []).filter(s => s.enabled !== false);
+            const sponsors = (data.sponsors || []).filter(s => s.enabled !== false).sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
 
             const eventsStripHtml = `
                 <section class="px-4 md:px-0 pt-5 md:pt-7">
@@ -231,12 +264,13 @@
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                         ${sponsors.map(sp => `
-                            <a href="${escapeHtml(sp.url || '#')}" target="_blank" rel="noopener" class="group bg-white rounded-2xl border border-slate-200 p-4 hover:border-indigo-400 hover:shadow-md transition flex items-start gap-3.5">
+                            <a href="${escapeHtml(sp.url || '#')}" target="_blank" rel="noopener" class="group bg-white rounded-2xl border ${sp.pinned ? 'border-amber-300 ring-1 ring-amber-200 bg-amber-50/20' : 'border-slate-200'} p-4 hover:border-indigo-400 hover:shadow-md transition flex items-start gap-3.5">
                                 <img src="${escapeHtml(sp.logoUrl || 'assets/uploads/branding/dev-box-favicon.png')}" alt="${escapeHtml(sp.name)}" class="w-12 h-12 rounded-xl object-contain bg-slate-50 border border-slate-100 p-1.5 flex-shrink-0">
                                 <div class="min-w-0 flex-1">
-                                    <div class="flex items-center gap-2">
+                                    <div class="flex items-center gap-1.5 flex-wrap">
                                         <h3 class="font-bold text-sm text-slate-800 truncate group-hover:text-indigo-600">${escapeHtml(sp.name)}</h3>
-                                        ${sp.badge ? `<span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-bold flex-shrink-0">${escapeHtml(sp.badge)}</span>` : ''}
+                                        ${sp.pinned ? `<span class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold flex-shrink-0"><i class="fa-solid fa-thumbtack mr-0.5"></i>PINNED</span>` : ''}
+                                        ${sp.badge && !sp.pinned ? `<span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-bold flex-shrink-0">${escapeHtml(sp.badge)}</span>` : ''}
                                     </div>
                                     <p class="text-xs text-slate-500 line-clamp-2 mt-1">${escapeHtml(sp.role || '')}</p>
                                 </div>

@@ -65,9 +65,10 @@
 
             const box = document.getElementById('chat-messages');
             const user = getCurrentUser();
-            if (user && user.vip) {
+            const isPassUser = window.DevBoxStore.isProOrVip ? window.DevBoxStore.isProOrVip(user) : !!(user && user.vip);
+            if (isPassUser) {
                 const hdrTitle = document.querySelector('h1');
-                if (hdrTitle) hdrTitle.innerHTML = 'Developer Support Chat <span class="ml-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold"><i class="fa-solid fa-crown text-amber-500 mr-1"></i>VIP PRIORITY</span>';
+                if (hdrTitle) hdrTitle.innerHTML = 'Developer Support Chat <span class="ml-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold"><i class="fa-solid fa-crown text-amber-500 mr-1"></i>VIP/PRO PRIORITY</span>';
             }
 
             function renderMessages() {
@@ -107,7 +108,7 @@
                     uid: (user && user.uid) || '',
                     sender: user ? user.username : 'Guest Visitor',
                     role: user && user.role === 'admin' ? 'admin' : 'user',
-                    vip: !!(user && user.vip),
+                    vip: isPassUser,
                     text,
                     time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
                 }, data);

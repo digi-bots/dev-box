@@ -75,12 +75,13 @@
             function renderSubmitBox() {
                 const user = getCurrentUser();
                 const box = document.getElementById('submit');
+                const gateways = (data.paymentMethods || []).filter(g => g.enabled !== false);
                 if (user) {
                     box.innerHTML = `
                         <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden mb-10">
                             <div class="bg-gradient-to-r from-indigo-50 to-purple-50 p-6 md:p-8 border-b border-slate-100">
                                 <h2 class="font-bold text-lg text-slate-800">Submit a New Idea</h2>
-                                <p class="text-sm text-slate-500 mt-1">Note: Links and Images are strictly prohibited.</p>
+                                <p class="text-sm text-slate-500 mt-1">Note: Links and Images are strictly prohibited. Optional: attach a Fast-Track Bounty to prioritize your request!</p>
                             </div>
                             <form id="new-request-form" class="p-6 md:p-8 space-y-5">
                                 <div>
@@ -98,6 +99,19 @@
                                     </div>
                                     <textarea id="req-desc" rows="4" required maxlength="500" placeholder="Describe the features you need..."
                                         class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition text-sm"></textarea>
+                                </div>
+                                <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-3">
+                                    <label class="flex items-center justify-between gap-2 cursor-pointer">
+                                        <span class="font-extrabold text-xs text-amber-900"><i class="fa-solid fa-bolt text-amber-500 mr-1"></i> Optional: Attach Fast-Track Priority Bounty ($5–$25+)</span>
+                                        <input type="checkbox" id="req-bounty-on" class="w-4 h-4 accent-amber-500" onchange="document.getElementById('req-bounty-box').classList.toggle('hidden', !this.checked)">
+                                    </label>
+                                    <div id="req-bounty-box" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-amber-200/70">
+                                        <input type="number" id="req-bounty-amt" min="5" step="1" value="10" placeholder="Amount ($)" class="px-3 py-2 rounded-xl border border-amber-200 bg-white text-xs outline-none">
+                                        <select id="req-bounty-gw" class="px-3 py-2 rounded-xl border border-amber-200 bg-white text-xs outline-none">
+                                            ${gateways.map(g => `<option value="${escapeHtml(g.name)}">${escapeHtml(g.name)} (${escapeHtml(g.details || '')})</option>`).join('')}
+                                        </select>
+                                        <input type="text" id="req-bounty-tx" placeholder="Bounty Payment TX ID *" class="px-3 py-2 rounded-xl border border-amber-200 bg-white text-xs outline-none">
+                                    </div>
                                 </div>
                                 <div class="pt-2">
                                     <button type="submit" class="w-full md:w-auto px-8 py-3 bg-indigo-600 text-white text-sm font-bold rounded-xl hover:bg-indigo-700 transition shadow-lg shadow-indigo-500/30">
@@ -117,9 +131,18 @@
                         e.preventDefault();
                         const title = document.getElementById('req-title').value.trim();
                         const desc = document.getElementById('req-desc').value.trim();
+                        const hasBounty = document.getElementById('req-bounty-on')?.checked;
+                        const bountyAmt = Number(document.getElementById('req-bounty-amt')?.value || 0);
+                        const bountyGw = document.getElementById('req-bounty-gw')?.value || 'Gateway';
+                        const bountyTx = document.getElementById('req-bounty-tx')?.value.trim() || '';
                         if (!title || !desc) return;
+                        if (hasBounty && (!bountyTx || bountyAmt < 1)) {
+                            window.showToast('Please enter a valid Bounty Amount and TX ID!');
+                            return;
+                        }
+                        const reqId = Date.now();
                         await addRequestItem({
-                            id: Date.now(),
+                            id: reqId,
                             uid: user.uid || '',
                             votes: 1,
                             status: 'pending',
@@ -127,11 +150,26 @@
                             date: window.DevBoxStore.formatDate(new Date()),
                             title,
                             description: desc,
+                            bountyAmount: hasBounty ? bountyAmt : 0,
+                            bountyVerified: false,
                             admin_note: ''
                         }, data);
+                        if (hasBounty && window.DevBoxStore.submitOrderRequest) {
+                            await window.DevBoxStore.submitOrderRequest({
+                                slug: 'req-bounty-' + reqId,
+                                scriptTitle: `Bounty: ${title}`,
+                                type: 'Request Bounty',
+                                method: bountyGw,
+                                amount: bountyAmt,
+                                transactionId: bountyTx,
+                                autoApprove: false,
+                                extra: { requestId: reqId }
+                            }, data);
+                        }
                         document.getElementById('req-title').value = '';
                         document.getElementById('req-desc').value = '';
-                        window.showToast('Project request submitted!');
+                        if (document.getElementById('req-bounty-on')) document.getElementById('req-bounty-on').checked = false;
+                        window.showToast(hasBounty ? 'Priority Bounty Request submitted!' : 'Project request submitted!');
                         renderRequests();
                     });
                 } else {
@@ -184,6 +222,7 @@
                                     <span class="text-[10px] px-2.5 py-1 rounded-md font-bold uppercase tracking-wider border ${statusBadgeClass(r.status)}">
                                         ${escapeHtml(r.status || 'pending')}
                                     </span>
+                                    ${Number(r.bountyAmount || 0) > 0 ? `<span class="text-[10px] px-2.5 py-1 rounded-md font-extrabold uppercase bg-amber-100 text-amber-800 border border-amber-300"><i class="fa-solid fa-bolt mr-1"></i>$${Number(r.bountyAmount).toFixed(0)} Bounty${r.bountyVerified ? ' ✓' : ' (Pending)'}</span>` : ''}
                                     <span class="text-xs text-slate-400">Requested by <strong>${escapeHtml(r.author)}</strong> on ${escapeHtml(r.date)}</span>
                                 </div>
                                 <h3 class="text-lg font-bold text-slate-900 mb-2 leading-tight">${escapeHtml(r.title)}</h3>

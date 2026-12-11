@@ -256,6 +256,8 @@
         if (user) {
             const initials = (user.username || 'U').slice(0, 1).toUpperCase();
             const isVip = !!user.vip;
+            const isPro = !isVip && window.DevBoxStore && window.DevBoxStore.isActivePro && window.DevBoxStore.isActivePro(user);
+            const hasPass = isVip || isPro;
             userActionsHtml = `
                 ${themeToggleBtn}
                 ${notifBellHtml}
@@ -264,13 +266,13 @@
                 </a>
                 <div class="relative" id="profile-dropdown-container">
                     <button type="button" onclick="window.DevBoxLayout.toggleProfileDropdown()" class="flex items-center gap-2 focus:outline-none">
-                        <div class="relative w-9 h-9 rounded-full ${isVip ? 'bg-gradient-to-tr from-amber-500 to-yellow-400 ring-2 ring-amber-300' : 'bg-gradient-to-tr from-indigo-500 to-purple-500'} text-white flex items-center justify-center font-bold shadow-md">
+                        <div class="relative w-9 h-9 rounded-full ${hasPass ? 'bg-gradient-to-tr from-amber-500 to-yellow-400 ring-2 ring-amber-300' : 'bg-gradient-to-tr from-indigo-500 to-purple-500'} text-white flex items-center justify-center font-bold shadow-md">
                             ${escapeHtml(initials)}
-                            ${isVip ? '<span title="VIP Crown Member" class="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-amber-500 text-white text-[9px] flex items-center justify-center border border-white"><i class="fa-solid fa-crown"></i></span>' : ''}
+                            ${hasPass ? '<span title="VIP / Pro Member" class="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-amber-500 text-white text-[9px] flex items-center justify-center border border-white"><i class="fa-solid fa-crown"></i></span>' : ''}
                         </div>
                         <span class="hidden md:flex items-center gap-1 text-sm font-semibold text-slate-700 max-w-[130px] truncate">
                             <span class="truncate">${escapeHtml(user.username)}</span>
-                            ${isVip ? '<i class="fa-solid fa-crown text-amber-500 text-xs flex-shrink-0" title="VIP Crown"></i>' : ''}
+                            ${isVip ? '<i class="fa-solid fa-crown text-amber-500 text-xs flex-shrink-0" title="VIP Crown"></i>' : (isPro ? '<span class="px-1 py-0.2 rounded bg-amber-100 text-amber-700 text-[9px] font-extrabold">PRO</span>' : '')}
                         </span>
                         <i class="fa-solid fa-chevron-down text-xs text-slate-400 hidden md:block"></i>
                     </button>
@@ -278,7 +280,7 @@
                         <div class="px-4 py-2 border-b border-slate-100 mb-1">
                             <p class="text-xs font-bold text-slate-800 truncate flex items-center gap-1.5">
                                 <span>${escapeHtml(user.username)}</span>
-                                ${isVip ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 text-[9px] font-extrabold"><i class="fa-solid fa-crown mr-0.5"></i>VIP</span>' : ''}
+                                ${isVip ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 text-[9px] font-extrabold"><i class="fa-solid fa-crown mr-0.5"></i>VIP</span>' : (isPro ? '<span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[9px] font-extrabold">PRO</span>' : '')}
                             </p>
                             <p class="text-[11px] text-slate-400 truncate">${escapeHtml(user.email || '')}</p>
                         </div>
@@ -703,7 +705,20 @@
                     </div>
                 </div>
                 <p class="text-sm text-slate-600 leading-relaxed mb-4">${escapeHtml(wg.welcomeMessage || '')}</p>
-                ${steps ? `<div class="bg-slate-50 rounded-2xl p-4 border border-slate-100 mb-5"><p class="text-[11px] font-extrabold uppercase text-slate-500 mb-2.5">How to Get Started</p><ul class="space-y-2">${steps}</ul></div>` : ''}
+                ${steps ? `<div class="bg-slate-50 rounded-2xl p-4 border border-slate-100 mb-4"><p class="text-[11px] font-extrabold uppercase text-slate-500 mb-2.5">How to Get Started</p><ul class="space-y-2">${steps}</ul></div>` : ''}
+                ${(data.hero && Array.isArray(data.hero.steps) && data.hero.steps.some(s => s.snapshotUrl)) ? `
+                    <div class="mb-5">
+                        <p class="text-[11px] font-extrabold uppercase text-slate-500 mb-2">Live Site Task Snapshots (Click to Enlarge)</p>
+                        <div class="grid grid-cols-3 gap-2">
+                            ${data.hero.steps.filter(s => s.snapshotUrl).map(s => `
+                                <a href="${escapeHtml(s.snapshotUrl)}" target="_blank" rel="noopener" class="group block rounded-xl overflow-hidden border border-slate-200 hover:border-indigo-400 transition bg-slate-50">
+                                    <img src="${escapeHtml(s.snapshotUrl)}" alt="${escapeHtml(s.title)}" class="w-full aspect-video object-cover">
+                                    <p class="text-[10px] font-bold text-slate-700 px-1.5 py-1 truncate text-center">Step ${escapeHtml(s.num)}: ${escapeHtml(s.title)}</p>
+                                </a>
+                            `).join('')}
+                        </div>
+                    </div>
+                ` : ''}
                 ${(tgChannel || tgGroup) ? `
                     <div class="p-3.5 rounded-2xl bg-sky-50 border border-sky-100 mb-5">
                         <p class="text-xs font-bold text-sky-900 mb-2"><i class="fa-brands fa-telegram text-sky-500 mr-1"></i> Join Official Telegram for Giveaways &amp; Updates</p>
