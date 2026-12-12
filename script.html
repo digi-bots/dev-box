@@ -416,6 +416,49 @@
                 document.head.appendChild(ldEl);
             }
 
+            const featCfg = currentData.featuresConfig || {};
+            const fmtPrice = (v) => window.DevBoxStore.formatPrice ? window.DevBoxStore.formatPrice(v, currentData) : ('$' + Number(v || 0).toFixed(2));
+            const saleInfo = window.DevBoxStore.getDiscountedPrice ? window.DevBoxStore.getDiscountedPrice(Number(currentScript.min_donation || 1), currentData) : { original: Number(currentScript.min_donation || 1), final: Number(currentScript.min_donation || 1), onSale: false };
+
+            window.openLiveDemoModal = function (demoUrl) {
+                if (!demoUrl) return;
+                let m = document.getElementById('live-demo-modal');
+                if (!m) {
+                    m = document.createElement('div');
+                    m.id = 'live-demo-modal';
+                    m.className = 'fixed inset-0 z-[10050] bg-slate-950/80 backdrop-blur-sm flex flex-col p-3 md:p-6';
+                    document.body.appendChild(m);
+                }
+                m.classList.remove('hidden');
+                m.innerHTML = `
+                    <div class="bg-white rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 mb-3 shadow-lg">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="px-2.5 py-1 rounded-lg bg-indigo-100 text-indigo-700 text-xs font-extrabold">LIVE DEMO</span>
+                            <span class="text-xs font-bold text-slate-700 truncate max-w-[200px] sm:max-w-md">${escapeHtml(currentScript.title)}</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="document.getElementById('demo-iframe').style.maxWidth='100%'" class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold hover:bg-indigo-50"><i class="fa-solid fa-desktop"></i></button>
+                            <button type="button" onclick="document.getElementById('demo-iframe').style.maxWidth='768px'" class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold hover:bg-indigo-50"><i class="fa-solid fa-tablet-screen-button"></i></button>
+                            <button type="button" onclick="document.getElementById('demo-iframe').style.maxWidth='390px'" class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold hover:bg-indigo-50"><i class="fa-solid fa-mobile-screen"></i></button>
+                            <a href="${escapeHtml(demoUrl)}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700"><i class="fa-solid fa-arrow-up-right-from-square mr-1"></i>New Tab</a>
+                            <button type="button" onclick="document.getElementById('live-demo-modal').classList.add('hidden')" class="w-8 h-8 rounded-lg bg-slate-200 text-slate-700 flex items-center justify-center font-bold"><i class="fa-solid fa-xmark"></i></button>
+                        </div>
+                    </div>
+                    <div class="flex-1 bg-slate-900 rounded-2xl p-2 flex items-center justify-center overflow-hidden">
+                        <iframe id="demo-iframe" src="${escapeHtml(demoUrl)}" class="w-full h-full bg-white rounded-xl transition-all duration-300 border-0"></iframe>
+                    </div>
+                `;
+            };
+
+            window.handleSecureDownload = async function (rawUrl) {
+                if (!rawUrl || rawUrl === '#') { window.showToast('Download link is currently unavailable for this release.'); return; }
+                window.showToast('Preparing secure download...');
+                const finalUrl = window.DevBoxStore.getSecureDownloadUrl
+                    ? await window.DevBoxStore.getSecureDownloadUrl(currentData, currentScript.slug, rawUrl)
+                    : rawUrl;
+                window.open(finalUrl, '_blank', 'noopener');
+            };
+
             const related = scripts
                 .filter(s => s.slug !== currentScript.slug && s.status !== 'draft')
                 .sort((a, b) => (a.category === currentScript.category ? -1 : 1))
@@ -437,7 +480,7 @@
                         <span class="text-[11px] uppercase tracking-wide font-semibold text-indigo-600 mb-1">${escapeHtml(r.category_name)}</span>
                         <h3 class="font-bold text-slate-800 line-clamp-2 group-hover:text-indigo-600 leading-snug">${escapeHtml(r.title)}</h3>
                         <div class="mt-auto pt-4 flex items-center justify-between border-t border-slate-100">
-                            <span class="text-base font-extrabold text-slate-800">$${Number(r.min_donation || 1).toFixed(2)}</span>
+                            <span class="text-base font-extrabold text-slate-800">${fmtPrice(window.DevBoxStore.getDiscountedPrice ? window.DevBoxStore.getDiscountedPrice(Number(r.min_donation || 1), currentData).final : Number(r.min_donation || 1))}</span>
                             <span class="text-xs font-medium text-slate-400 group-hover:text-indigo-600">View <i class="fa-solid fa-arrow-right ml-1"></i></span>
                         </div>
                     </div>
@@ -454,7 +497,6 @@
                 </div>
             ` : '';
 
-            const evCfg = currentData.eventsConfig || {};
             const luckyCfg = evCfg.luckyDraw || {};
             const tgShopCfg = evCfg.tgShop || {};
             const lbCfg = evCfg.monthlyLeaderboard || {};
@@ -603,9 +645,9 @@
                     ` : ''}
                 </div>
                 ${dlUrl ? `
-                    <a href="${escapeHtml(dlUrl)}" target="_blank" rel="noopener" class="flex items-center justify-center w-full py-4 rounded-2xl bg-slate-900 text-white font-bold text-lg hover:bg-slate-800 transition shadow-lg">
+                    <button type="button" onclick="handleSecureDownload('${escapeHtml(dlUrl)}')" class="flex items-center justify-center w-full py-4 rounded-2xl bg-slate-900 text-white font-bold text-lg hover:bg-slate-800 transition shadow-lg">
                         <i class="fa-solid fa-download mr-2"></i> Download Source Code
-                    </a>
+                    </button>
                 ` : `
                     <button type="button" onclick="window.showToast('Download link is currently unavailable for this release.')" class="flex items-center justify-center w-full py-4 rounded-2xl bg-slate-900 text-white font-bold text-lg hover:bg-slate-800 transition shadow-lg">
                         <i class="fa-solid fa-download mr-2"></i> Download Source Code
@@ -651,9 +693,9 @@
             const mobileBottomBar = hasApproved ? `
                 <div class="lg:hidden fixed bottom-16 left-0 right-0 z-[90] bg-white/95 backdrop-blur border-t border-slate-200 p-3">
                     ${dlUrl ? `
-                        <a href="${escapeHtml(dlUrl)}" target="_blank" rel="noopener" class="w-full py-3.5 rounded-xl bg-slate-900 text-white font-bold text-center flex items-center justify-center gap-2 shadow-lg text-sm">
+                        <button type="button" onclick="handleSecureDownload('${escapeHtml(dlUrl)}')" class="w-full py-3.5 rounded-xl bg-slate-900 text-white font-bold text-center flex items-center justify-center gap-2 shadow-lg text-sm">
                             <i class="fa-solid fa-download"></i> Download Source Code
-                        </a>
+                        </button>
                     ` : `
                         <button type="button" onclick="window.showToast('Download link is currently unavailable for this release.')" class="w-full py-3.5 rounded-xl bg-slate-900 text-white font-bold text-center flex items-center justify-center gap-2 shadow-lg text-sm">
                             <i class="fa-solid fa-download"></i> Download Source Code
@@ -734,10 +776,15 @@
                             <h1 class="text-2xl md:text-4xl font-extrabold text-slate-900 leading-tight mb-4">${escapeHtml(currentScript.title)}</h1>
 
                             <div class="flex flex-wrap items-center gap-3 border-b border-slate-200 pb-6">
-                                ${currentScript.demo_url ? `
+                                ${currentScript.demo_url ? (featCfg.liveDemoModal?.enabled !== false ? `
+                                    <button type="button" onclick="openLiveDemoModal('${escapeHtml(currentScript.demo_url)}')" class="inline-flex items-center gap-2 px-5 py-2.5 bg-red-50 text-red-600 rounded-xl border border-red-100 hover:bg-red-100 hover:text-red-700 transition font-bold text-sm shadow-sm">
+                                        <i class="fa-solid fa-play"></i> Interactive Live Demo
+                                    </button>
+                                ` : `
                                     <a href="${escapeHtml(currentScript.demo_url)}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 px-5 py-2.5 bg-red-50 text-red-600 rounded-xl border border-red-100 hover:bg-red-100 hover:text-red-700 transition font-bold text-sm shadow-sm">
                                         <i class="fa-solid fa-play"></i> Watch Demo
-                                    </a>` : ''}
+                                    </a>
+                                `) : ''}
                                 <span class="inline-flex items-center gap-2 px-5 py-2.5 bg-slate-50 text-slate-600 rounded-xl border border-slate-200 font-semibold text-sm shadow-sm">
                                     <i class="fa-regular fa-clock text-slate-400"></i> Updated ${escapeHtml(currentScript.updated_at)}
                                 </span>
@@ -781,6 +828,21 @@
                                     ${featuresHtml}
                                 </ul>
                             </div>
+
+                            ${featCfg.changelog?.enabled !== false ? `
+                            <div class="mt-8 pt-6 border-t border-slate-100">
+                                <div class="flex items-center justify-between mb-3">
+                                    <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2"><i class="fa-solid fa-code-branch text-indigo-500"></i> Version &amp; Changelog</h3>
+                                    <span class="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-extrabold font-mono">${escapeHtml(currentScript.version || 'v1.0.0')}</span>
+                                </div>
+                                <ul class="space-y-2 text-xs sm:text-sm text-slate-600">
+                                    ${((Array.isArray(currentScript.changelog) && currentScript.changelog.length) ? currentScript.changelog : [
+                                        `${currentScript.version || 'v1.0.0'} — Initial production release (${currentScript.updated_at || 'Latest'})`,
+                                        'Verified source package, clean architecture & full documentation included.'
+                                    ]).map(ch => `<li class="flex items-start gap-2 bg-slate-50 rounded-xl p-2.5 border border-slate-100"><i class="fa-solid fa-circle-dot text-indigo-500 mt-1 text-[10px]"></i><span>${escapeHtml(ch)}</span></li>`).join('')}
+                                </ul>
+                            </div>
+                            ` : ''}
                         </div>
 
                         ${engCfg.enableReviews !== false ? `
@@ -840,10 +902,10 @@
                     <div class="hidden lg:block">
                         <div class="bg-white rounded-3xl border border-slate-200 p-6 sticky top-24 shadow-xl shadow-slate-200/50">
                             <div class="text-center pb-6 border-b border-slate-100">
-                                <p class="text-sm font-semibold text-slate-500 uppercase tracking-wide mb-1">Minimum Donation</p>
-                                <div class="flex items-center justify-center gap-1 text-slate-900">
-                                    <span class="text-2xl font-bold mt-1">$</span>
-                                    <span class="text-5xl font-extrabold tracking-tight">${Number(currentScript.min_donation || 1).toFixed(2)}</span>
+                                <p class="text-sm font-semibold text-slate-500 uppercase tracking-wide mb-1">Minimum Donation ${saleInfo.onSale ? `<span class="ml-1 px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-extrabold">${escapeHtml(saleInfo.badgeText)} -${saleInfo.discountPct}%</span>` : ''}</p>
+                                <div class="flex items-baseline justify-center gap-2 text-slate-900">
+                                    ${saleInfo.onSale ? `<span class="text-lg font-bold text-slate-400 line-through">${fmtPrice(saleInfo.original)}</span>` : ''}
+                                    <span class="text-4xl font-extrabold tracking-tight">${fmtPrice(saleInfo.final)}</span>
                                 </div>
                             </div>
 

@@ -197,6 +197,56 @@
                 `;
             }
 
+            const featCfg = data.featuresConfig || {};
+            const walletOn = featCfg.wallet?.enabled !== false;
+            const refOn = featCfg.referrals?.enabled !== false;
+            const walletBal = window.DevBoxStore.getUserWalletBalance ? window.DevBoxStore.getUserWalletBalance(user) : Number(user.walletBalance || 0);
+            const refEarned = Number(user.referralEarnings || 0);
+            const commPct = Number(featCfg.referrals?.commissionPct || 15);
+            const minTopup = Number(featCfg.wallet?.minTopup || 5);
+            const fmtPrice = (v) => window.DevBoxStore.formatPrice ? window.DevBoxStore.formatPrice(v, data) : ('$' + Number(v || 0).toFixed(2));
+
+            const walletRefHtml = (walletOn || refOn) ? `
+                <section class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                    ${walletOn ? `
+                        <div class="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between gap-4">
+                            <div class="flex items-start justify-between gap-3">
+                                <div>
+                                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-600"><i class="fa-solid fa-wallet mr-1"></i> Dev-Box Wallet</span>
+                                    <p class="text-3xl font-extrabold text-slate-900 mt-1">${fmtPrice(walletBal)}</p>
+                                    <p class="text-xs text-slate-500 mt-0.5">Use wallet balance for instant 1-click checkout without uploading screenshots.</p>
+                                </div>
+                                <span class="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg"><i class="fa-solid fa-coins"></i></span>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <a href="checkout.html?topup=${minTopup}" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition">+ Top-Up ${fmtPrice(minTopup)}</a>
+                                <a href="checkout.html?topup=${minTopup * 2}" class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200 transition">+${fmtPrice(minTopup * 2)}</a>
+                                <a href="checkout.html?topup=${minTopup * 5}" class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200 transition">+${fmtPrice(minTopup * 5)}</a>
+                            </div>
+                        </div>
+                    ` : ''}
+                    ${refOn ? `
+                        <div class="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between gap-4">
+                            <div class="flex items-start justify-between gap-3">
+                                <div>
+                                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-600"><i class="fa-solid fa-handshake-angle mr-1"></i> Affiliate &amp; Referrals (${commPct}% Commission)</span>
+                                    <div class="flex items-baseline gap-4 mt-1">
+                                        <p class="text-2xl font-extrabold text-slate-900">${referrals.length} <span class="text-xs font-semibold text-slate-500">Invites</span></p>
+                                        <p class="text-2xl font-extrabold text-indigo-600">${fmtPrice(refEarned)} <span class="text-xs font-semibold text-slate-500">Earned</span></p>
+                                    </div>
+                                    <p class="text-xs text-slate-500 mt-0.5">Earn ${commPct}% wallet credit automatically when your referrals make a purchase!</p>
+                                </div>
+                                <span class="w-11 h-11 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-lg"><i class="fa-solid fa-share-nodes"></i></span>
+                            </div>
+                            <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl p-2">
+                                <input type="text" readonly value="${escapeHtml(inviteUrl)}" class="flex-1 bg-transparent text-xs font-mono text-slate-600 outline-none truncate">
+                                <button type="button" onclick="window.copyText('${escapeHtml(inviteUrl)}', 'Referral Link')" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 flex-shrink-0"><i class="fa-regular fa-copy mr-1"></i>Copy</button>
+                            </div>
+                        </div>
+                    ` : ''}
+                </section>
+            ` : '';
+
             main.innerHTML = `
                 <!-- Welcome Banner -->
                 <div class="bg-gradient-to-r ${(user.vip || window.DevBoxStore.isActivePro(user)) ? 'from-amber-500 via-orange-500 to-purple-600' : 'from-indigo-600 to-purple-600'} rounded-3xl p-6 md:p-8 text-white relative overflow-hidden shadow-lg mb-6">
@@ -255,6 +305,8 @@
                         </div>
                     </a>
                 </section>
+
+                ${walletRefHtml}
 
                 ${adBannerHtml}
 

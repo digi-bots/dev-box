@@ -2986,5 +2986,70 @@
     "autoApproveReviews": true,
     "enableBrokenLinkReport": true,
     "enableWishlist": true
-  }
+  },
+  "featuresConfig": {
+    "currency": {
+      "enabled": true,
+      "defaultCurrency": "USD",
+      "bdtRate": 120
+    },
+    "flashSale": {
+      "enabled": false,
+      "title": "Flash Sale — 30% OFF All Scripts!",
+      "badgeText": "FLASH SALE",
+      "discountPct": 30,
+      "endsAt": ""
+    },
+    "bundles": {
+      "enabled": true
+    },
+    "wallet": {
+      "enabled": true,
+      "minTopup": 5
+    },
+    "referrals": {
+      "enabled": true,
+      "commissionPct": 15,
+      "minPayout": 5
+    },
+    "devTools": {
+      "enabled": true
+    },
+    "liveDemoModal": {
+      "enabled": true
+    },
+    "changelog": {
+      "enabled": true
+    },
+    "signedDownloads": {
+      "enabled": false,
+      "ttlMinutes": 10
+    },
+    "smsAutoVerify": {
+      "enabled": false,
+      "toleranceBdt": 5
+    },
+    "emailReceipts": {
+      "enabled": false
+    },
+    "telegramMiniApp": {
+      "enabled": true
+    }
+  },
+  "bundles": [
+    {
+      "id": "fintech-saas-starter-pack",
+      "title": "FinTech & SaaS Pro Starter Bundle",
+      "badge": "Save 50%",
+      "description": "Unlock our top trending FinTech, Crypto & SaaS scripts in one discounted bundle.",
+      "price": 12,
+      "comparePrice": 25,
+      "scriptSlugs": [
+        "complete-virtual-card-selling-platform-multi-currency-wallet-stripe-lithic-integration",
+        "crypto-trading-platform-real-time-feeds-admin-dashboard",
+        "complete-trx-mining-website-script-with-real-time-mining-engine-referral-system"
+      ],
+      "enabled": true
+    }
+  ]
 }

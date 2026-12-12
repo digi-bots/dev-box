@@ -90,7 +90,7 @@ service cloud.firestore {
       );
     }
 
-    // User profiles: block unauthenticated full-list dumps & block privilege/VIP/seller/unlock self-escalation
+    // User profiles: block unauthenticated full-list dumps & block privilege/VIP/seller/unlock/wallet self-escalation
     match /users/{uid} {
       allow get: if isAdmin() || isOwner(uid);
       allow list: if isAdmin() || isSignedIn() || (request.query.limit != null && request.query.limit <= 1);
@@ -98,12 +98,13 @@ service cloud.firestore {
         request.resource.data.role == 'user' &&
         !(request.resource.data.vip == true) &&
         !(request.resource.data.tgSeller == true) &&
-        !(request.resource.data.keys().hasAny(['unlockedScripts', 'proExpiresAtMs']));
+        !(request.resource.data.keys().hasAny(['unlockedScripts', 'proExpiresAtMs', 'walletBalance', 'referralEarnings', 'referralCount']));
       allow update: if isAdmin() || (
         isOwner(uid) &&
         !request.resource.data.diff(resource.data).affectedKeys().hasAny([
           'role', 'status', 'vip', 'vipSince', 'proExpiresAt', 'proExpiresAtMs',
-          'unlockedScripts', 'tgSeller', 'tgUsername', 'tgSalesCount', 'tgSalesVolume'
+          'unlockedScripts', 'tgSeller', 'tgUsername', 'tgSalesCount', 'tgSalesVolume',
+          'walletBalance', 'referralEarnings', 'referralCount'
         ])
       );
       allow delete: if isAdmin();
@@ -117,7 +118,7 @@ service cloud.firestore {
         (
           isAdmin() ||
           (
-            !(request.resource.data.type in ['VIP Access', 'Pro Monthly', 'Sponsor Request', 'Script Submission', 'TG Seller App', 'TG Seller Activity', 'Request Bounty']) &&
+            !(request.resource.data.type in ['VIP Access', 'Pro Monthly', 'Sponsor Request', 'Script Submission', 'TG Seller App', 'TG Seller Activity', 'Request Bounty', 'Wallet Top-up', 'Bundle Pack']) &&
             (request.resource.data.status == 'pending' || (request.resource.data.amount == 0 && request.resource.data.status == 'approved'))
           ) ||
           request.resource.data.status == 'pending'

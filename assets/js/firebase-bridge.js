@@ -141,6 +141,8 @@
             scripts: scripts.length ? scripts : (fallbackData?.scripts || []),
             requests: requests.length ? requests : (fallbackData?.requests || []),
             reviews,
+            featuresConfig: Object.assign({}, fallbackData?.featuresConfig || {}, siteDoc.featuresConfig || {}),
+            bundles: Array.isArray(siteDoc.bundles) ? siteDoc.bundles : (fallbackData?.bundles || []),
             adminConfig: Object.assign({}, fallbackData?.adminConfig || {}, adminDoc)
         });
         if (adminDoc.telegramSecrets && merged.telegramNotifyConfig) {
@@ -220,6 +222,8 @@
             coupons: data.coupons || [],
             seoConfig: data.seoConfig || {},
             engagementConfig: data.engagementConfig || {},
+            featuresConfig: data.featuresConfig || {},
+            bundles: data.bundles || [],
             telegramNotifyConfig: {
                 enabled: !!tg.enabled,
                 webhookUrl: tg.webhookUrl || '',
@@ -365,6 +369,24 @@
                 unlockedScripts: window.firebase.firestore.FieldValue.arrayUnion(String(slug))
             });
         } catch {}
+    }
+
+    async function grantUserUnlockedScriptsBatch(uid, slugs = []) {
+        if (!fbDb || !uid || !Array.isArray(slugs) || !slugs.length || !window.firebase?.firestore?.FieldValue) return;
+        try {
+            await fbDb.collection('users').doc(uid).update({
+                unlockedScripts: window.firebase.firestore.FieldValue.arrayUnion(...slugs.map(String))
+            });
+        } catch {}
+    }
+
+    async function getIdToken() {
+        if (!fbAuth || !fbAuth.currentUser) return '';
+        try {
+            return await fbAuth.currentUser.getIdToken();
+        } catch {
+            return '';
+        }
     }
 
     async function saveReview(rev) {
@@ -588,6 +610,8 @@
         migrateAllScriptSecrets,
         fetchScriptSecret,
         grantUserUnlockedScript,
+        grantUserUnlockedScriptsBatch,
+        getIdToken,
         saveReview,
         updateReview,
         deleteReview,

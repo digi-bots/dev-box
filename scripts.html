@@ -190,7 +190,13 @@
                             <span class="text-[11px] uppercase tracking-wide font-semibold text-indigo-600 mb-1">${escapeHtml(s.category_name)}</span>
                             <h3 class="font-semibold text-slate-800 line-clamp-2 group-hover:text-indigo-600 leading-snug">${escapeHtml(s.title)}</h3>
                             <div class="mt-auto pt-4 flex items-center justify-between border-t border-slate-100">
-                                <span class="text-sm font-bold text-slate-800">$${Number(s.min_donation || 1).toFixed(2)}</span>
+                                ${(() => {
+                                    const sale = window.DevBoxStore.getDiscountedPrice ? window.DevBoxStore.getDiscountedPrice(Number(s.min_donation || 1), data) : { final: Number(s.min_donation || 1), onSale: false };
+                                    const fp = v => window.DevBoxStore.formatPrice ? window.DevBoxStore.formatPrice(v, data) : ('$' + Number(v || 0).toFixed(2));
+                                    return sale.onSale
+                                        ? `<span class="text-sm font-extrabold text-rose-600"><span class="text-[11px] text-slate-400 line-through mr-1">${fp(sale.original)}</span>${fp(sale.final)}</span>`
+                                        : `<span class="text-sm font-bold text-slate-800">${fp(sale.final)}</span>`;
+                                })()}
                                 <span class="text-xs font-medium text-slate-400 group-hover:text-indigo-600 transition">View details <i class="fa-solid fa-arrow-right ml-1"></i></span>
                             </div>
                         </div>

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Combo Bundle Packs — Dev-Box</title>
+    <meta name="description" content="Save up to 60% with curated multi-script combo bundles on Dev-Box.">
+    <meta name="theme-color" content="#6366f1">
+    <link rel="icon" href="assets/uploads/branding/dev-box-favicon.png">
+    <link rel="apple-touch-icon" href="assets/uploads/branding/dev-box-favicon.png">
+    <link rel="manifest" href="manifest.json">
+    <link rel="stylesheet" href="assets/css/tailwind.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body class="min-h-full bg-slate-50 text-slate-800 font-sans flex flex-col">
+    <header id="site-header"></header>
+
+    <main id="bundles-main" class="flex-1 w-full max-w-6xl mx-auto px-4 md:px-6 pt-6 md:pt-10 pb-28 md:pb-12"></main>
+
+    <div id="site-footer"></div>
+
+    <script src="assets/js/firebase-bridge.js"></script>
+    <script src="assets/js/store.js"></script>
+    <script src="assets/js/layout.js"></script>
+    <script>
+        (async function () {
+            await window.DevBoxStore.checkHybridServer();
+            const data = await window.DevBoxStore.loadData();
+            const { escapeHtml, getBundles, formatPrice, getDiscountedPrice } = window.DevBoxStore;
+            window.DevBoxLayout.renderHeader(data);
+            window.DevBoxLayout.renderFooter(data);
+            window.DevBoxLayout.syncSeoMeta(data, `Combo Bundle Packs — ${data.branding?.siteName || 'Dev-Box'}`);
+
+            const main = document.getElementById('bundles-main');
+            const enabled = data.featuresConfig?.bundles?.enabled !== false;
+            const bundles = enabled ? getBundles(data) : [];
+            const scripts = data.scripts || [];
+
+            if (!enabled) {
+                main.innerHTML = `<div class="bg-white rounded-3xl border border-slate-200 p-10 text-center max-w-xl mx-auto"><h1 class="text-xl font-extrabold">Bundle Packs Disabled</h1><p class="text-sm text-slate-500 mt-1 mb-4">Admin has temporarily paused bundle offers.</p><a href="scripts.html" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-bold inline-block">Browse All Scripts</a></div>`;
+                return;
+            }
+
+            main.innerHTML = `
+                <div class="mb-8 flex flex-col md:flex-row md:items-end justify-between gap-4">
+                    <div>
+                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-extrabold uppercase tracking-wider mb-2">
+                            <i class="fa-solid fa-boxes-stacked"></i> Curated Combo Deals
+                        </span>
+                        <h1 class="text-3xl md:text-4xl font-extrabold text-slate-900">Developer Bundle Packs</h1>
+                        <p class="text-slate-500 mt-1">Unlock multiple production-ready scripts in one discounted package.</p>
+                    </div>
+                    <a href="events.html#vip-access" class="px-4 py-2.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-extrabold hover:bg-amber-400 transition whitespace-nowrap">
+                        <i class="fa-solid fa-crown mr-1"></i> Or Get VIP All-Access
+                    </a>
+                </div>
+
+                ${bundles.length === 0 ? `
+                    <div class="bg-white rounded-3xl border border-slate-200 p-10 text-center">
+                        <p class="text-slate-500 text-sm">No active bundle packs yet. Check back soon!</p>
+                    </div>
+                ` : `
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        ${bundles.map(b => {
+                            const inc = (b.scriptSlugs || []).map(sl => scripts.find(s => s.slug === sl)).filter(Boolean);
+                            const sale = getDiscountedPrice(Number(b.price || 0), data);
+                            const compare = Number(b.comparePrice || 0);
+                            return `
+                                <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm hover:shadow-xl transition flex flex-col justify-between">
+                                    <div>
+                                        <div class="flex items-center justify-between gap-2 mb-3">
+                                            <span class="px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-extrabold uppercase">${escapeHtml(b.badge || 'Bundle Deal')}</span>
+                                            <span class="text-xs font-bold text-emerald-600"><i class="fa-solid fa-layer-group mr-1"></i>${inc.length} Scripts Included</span>
+                                        </div>
+                                        <h2 class="text-xl font-extrabold text-slate-900">${escapeHtml(b.title)}</h2>
+                                        <p class="text-sm text-slate-500 mt-1 mb-4">${escapeHtml(b.description || '')}</p>
+                                        <div class="space-y-2 mb-5">
+                                            ${inc.map(s => `
+                                                <a href="script.html?slug=${encodeURIComponent(s.slug)}" class="flex items-center gap-3 p-2.5 rounded-2xl bg-slate-50 hover:bg-indigo-50 border border-slate-100 transition">
+                                                    <img src="${escapeHtml(s.thumbnail || 'assets/uploads/branding/dev-box-favicon.png')}" class="w-10 h-10 rounded-xl object-cover flex-shrink-0">
+                                                    <div class="min-w-0 flex-1">
+                                                        <p class="text-xs font-bold text-slate-800 truncate">${escapeHtml(s.title)}</p>
+                                                        <p class="text-[10px] text-slate-500">${escapeHtml(s.category_name || 'Script')}</p>
+                                                    </div>
+                                                    <span class="text-[11px] font-bold text-slate-400 line-through">${formatPrice(Number(s.min_donation || 1), data)}</span>
+                                                </a>
+                                            `).join('')}
+                                        </div>
+                                    </div>
+                                    <div class="pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
+                                        <div>
+                                            <p class="text-[10px] font-bold uppercase text-slate-400">Bundle Price</p>
+                                            <div class="flex items-baseline gap-2">
+                                                <span class="text-2xl font-extrabold text-indigo-600">${formatPrice(sale.final, data)}</span>
+                                                ${(compare > sale.final || sale.onSale) ? `<span class="text-xs text-slate-400 line-through">${formatPrice(Math.max(compare, sale.original), data)}</span>` : ''}
+                                            </div>
+                                        </div>
+                                        <a href="checkout.html?bundle=${encodeURIComponent(b.id)}" class="px-5 py-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-sm font-extrabold shadow-lg hover:scale-[1.02] transition">
+                                            <i class="fa-solid fa-bolt mr-1.5"></i> Unlock Bundle
+                                        </a>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                `}
+            `;
+        })();
+    </script>
+</body>
+</html>

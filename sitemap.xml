@@ -77,4 +77,6 @@
   <url><loc>https://dev.adbox.pro.bd/page.html?slug=privacy-policy</loc><lastmod>2026-12-12</lastmod><changefreq>monthly</changefreq><priority>0.5</priority></url>
   <url><loc>https://dev.adbox.pro.bd/page.html?slug=terms-conditions</loc><lastmod>2026-12-12</lastmod><changefreq>monthly</changefreq><priority>0.5</priority></url>
   <url><loc>https://dev.adbox.pro.bd/page.html?slug=disclaimer</loc><lastmod>2026-12-12</lastmod><changefreq>monthly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://dev.adbox.pro.bd/bundles.html</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://dev.adbox.pro.bd/tools.html</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
 </urlset>

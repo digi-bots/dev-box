@@ -40,6 +40,7 @@
         { id: 'gateways', label: 'Gateways & Tasks', icon: 'fa-solid fa-credit-card' },
         { id: 'pages', label: 'Pages & Legal', icon: 'fa-solid fa-file-lines' },
         { id: 'users', label: 'Users, Logs & Chat', icon: 'fa-solid fa-users' },
+        { id: 'features', label: 'Pro Features & Tools', icon: 'fa-solid fa-sliders' },
         { id: 'settings', label: 'SEO, Branding & Sync', icon: 'fa-brands fa-github' }
     ];
 
@@ -265,6 +266,7 @@
             case 'gateways': el.innerHTML = renderGatewaysTab(); bindTaskSettingsForm(); break;
             case 'pages': el.innerHTML = renderPagesTab(); bindPageForm(); break;
             case 'users': el.innerHTML = renderUsersTab(); break;
+            case 'features': el.innerHTML = renderFeaturesTab(); bindFeaturesForm(); break;
             case 'settings': el.innerHTML = renderSettingsTab(); bindSettingsForms(); break;
         }
     }
@@ -821,9 +823,17 @@
                         <label class="block text-xs font-bold uppercase mb-1">Download URL <span class="text-[10px] font-normal text-amber-600">(optional — blank = manual delivery)</span></label>
                         <input type="text" id="sf-dl" value="${escapeHtml(dlDisplayVal)}" placeholder="Leave blank for manual link delivery or paste URL" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
                     </div>
-                    <div class="md:col-span-2">
+                    <div>
                         <label class="block text-xs font-bold uppercase mb-1">ZIP Password</label>
                         <input type="text" id="sf-pass" value="${escapeHtml(s.zip_password || '')}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase mb-1">Version Tag</label>
+                        <input type="text" id="sf-ver" value="${escapeHtml(s.version || 'v1.0.0')}" placeholder="e.g. v2.1.0" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block text-xs font-bold uppercase mb-1">Version Changelog (one update note per line)</label>
+                        <textarea id="sf-changelog" rows="2" placeholder="v1.1.0 — Added Stripe webhook & dark mode" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 admin-input outline-none">${escapeHtml(Array.isArray(s.changelog) ? s.changelog.join('\n') : '')}</textarea>
                     </div>
                     <div class="md:col-span-2 flex flex-wrap items-center gap-4 py-1">
                         <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="sf-free" ${s.free_via_tasks ? 'checked' : ''}> Free via Task</label>
@@ -888,6 +898,8 @@
                 demo_url: document.getElementById('sf-demo').value.trim(),
                 download_url: document.getElementById('sf-dl').value.trim(),
                 zip_password: document.getElementById('sf-pass').value.trim(),
+                version: (document.getElementById('sf-ver')?.value || 'v1.0.0').trim(),
+                changelog: (document.getElementById('sf-changelog')?.value || '').split('\n').map(x => x.trim()).filter(Boolean),
                 description: document.getElementById('sf-desc').value.trim(),
                 features,
                 sourceUrl: (existing && existing.sourceUrl) || s.sourceUrl || '',
@@ -3605,7 +3617,7 @@
                 <div class="admin-card bg-white rounded-2xl border border-slate-200 overflow-x-auto">
                     <table class="w-full text-left text-sm">
                         <thead class="bg-slate-50 admin-surface text-xs uppercase text-slate-500 border-b border-slate-200">
-                            <tr><th class="px-4 py-3">User</th><th class="px-4 py-3">Email</th><th class="px-4 py-3">Role &amp; Badges</th><th class="px-4 py-3">Referred By</th><th class="px-4 py-3">Invites</th><th class="px-4 py-3">Action</th></tr>
+                            <tr><th class="px-4 py-3">User</th><th class="px-4 py-3">Email</th><th class="px-4 py-3">Role &amp; Badges</th><th class="px-4 py-3">Wallet</th><th class="px-4 py-3">Referred By</th><th class="px-4 py-3">Invites</th><th class="px-4 py-3">Action</th></tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
                             ${allUsers.map((u, uIdx) => {
@@ -3620,9 +3632,13 @@
                                         ${u.tgSeller ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-sky-100 text-sky-700"><i class="fa-brands fa-telegram mr-1"></i>Seller (${Number(u.tgSalesCount || 0)})</span>` : ''}
                                         ${Store.isActivePro(u) ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-indigo-100 text-indigo-700">PRO</span>' : ''}
                                     </td>
+                                    <td class="px-4 py-3 font-mono font-bold text-emerald-600">$${Number(u.walletBalance || 0).toFixed(2)}</td>
                                     <td class="px-4 py-3 text-xs">${u.referredBy ? `<span class="font-semibold text-indigo-600">@${escapeHtml(u.referredBy)}</span>` : '<span class="text-slate-400">—</span>'}</td>
                                     <td class="px-4 py-3 text-xs font-bold">${invCount}</td>
                                     <td class="px-4 py-3 whitespace-nowrap space-x-1">
+                                        <button type="button" onclick="window.DevBoxAdmin.creditUserWalletAdmin(${uIdx})" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100">
+                                            <i class="fa-solid fa-wallet mr-1"></i>± Wallet
+                                        </button>
                                         <button type="button" onclick="window.DevBoxAdmin.toggleUserVipAdmin(${uIdx})" class="px-2.5 py-1 rounded-lg text-xs font-bold ${u.vip ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-slate-100 text-slate-600 hover:bg-amber-50'}">
                                             <i class="fa-solid fa-crown mr-1"></i>${u.vip ? 'Revoke VIP' : 'Grant VIP'}
                                         </button>
@@ -3710,6 +3726,317 @@
                 ${body}
             </div>
         `;
+    }
+
+    // 8b. PRO FEATURES, TOOLS & AUTOMATIONS CONTROL CENTER
+    function renderFeaturesTab() {
+        const { escapeHtml } = Store;
+        const fc = state.data.featuresConfig || {};
+        const eng = state.data.engagementConfig || {};
+        const ev = state.data.eventsConfig || {};
+        const cur = fc.currency || {};
+        const fs = fc.flashSale || {};
+        const bun = fc.bundles || {};
+        const wal = fc.wallet || {};
+        const ref = fc.referrals || {};
+        const dt = fc.devTools || {};
+        const ldm = fc.liveDemoModal || {};
+        const chg = fc.changelog || {};
+        const sd = fc.signedDownloads || {};
+        const sms = fc.smsAutoVerify || {};
+        const eml = fc.emailReceipts || {};
+        const tma = fc.telegramMiniApp || {};
+        const bundles = state.data.bundles || [];
+        const broadcasts = (state.data.broadcastNotifications || []).slice(0, 6);
+
+        return `
+            <div class="space-y-6">
+                <form id="pro-features-form" class="admin-card bg-white rounded-2xl border border-slate-200 p-6 space-y-6">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                        <div>
+                            <h3 class="font-extrabold text-lg">Pro Features, Tools &amp; Automation Switches</h3>
+                            <p class="text-xs admin-muted text-slate-500">Turn any storefront feature, tool, or Worker automation ON/OFF and customize its settings below.</p>
+                        </div>
+                        <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-extrabold hover:bg-indigo-700 shadow">
+                            <i class="fa-solid fa-floppy-disk mr-1.5"></i> Save All Feature Toggles
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                        <!-- Multi-Currency -->
+                        <div class="p-4 rounded-2xl border border-slate-200 admin-surface space-y-3">
+                            <div class="flex items-center justify-between">
+                                <span class="font-extrabold flex items-center gap-2"><i class="fa-solid fa-coins text-amber-500"></i> Multi-Currency (USD $ / BDT ৳)</span>
+                                <label class="flex items-center gap-1.5 text-xs font-bold cursor-pointer"><input type="checkbox" id="fc-cur-en" ${cur.enabled !== false ? 'checked' : ''} class="w-4 h-4 accent-indigo-600"> ON</label>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div><label class="block text-[11px] font-bold uppercase mb-1">Default</label>
+                                    <select id="fc-cur-def" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs">
+                                        <option value="USD" ${cur.defaultCurrency !== 'BDT' ? 'selected' : ''}>USD ($)</option>
+                                        <option value="BDT" ${cur.defaultCurrency === 'BDT' ? 'selected' : ''}>BDT (৳)</option>
+                                    </select>
+                                </div>
+                                <div><label class="block text-[11px] font-bold uppercase mb-1">1 USD = BDT Rate</label>
+                                    <input type="number" id="fc-cur-rate" min="1" value="${Number(cur.bdtRate || 120)}" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Flash Sale -->
+                        <div class="p-4 rounded-2xl border border-rose-200 bg-rose-50/30 space-y-3">
+                            <div class="flex items-center justify-between">
+                                <span class="font-extrabold flex items-center gap-2"><i class="fa-solid fa-bolt text-rose-500"></i> Flash Sale &amp; Countdown Banner</span>
+                                <label class="flex items-center gap-1.5 text-xs font-bold cursor-pointer"><input type="checkbox" id="fc-fs-en" ${fs.enabled ? 'checked' : ''} class="w-4 h-4 accent-rose-600"> ON</label>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <input type="text" id="fc-fs-title" value="${escapeHtml(fs.title || 'Flash Sale — 30% OFF All Scripts!')}" placeholder="Sale Title" class="col-span-2 px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs">
+                                <div><label class="block text-[11px] font-bold uppercase mb-1">Discount %</label><input type="number" id="fc-fs-pct" min="5" max="90" value="${Number(fs.discountPct || 30)}" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs"></div>
+                                <div><label class="block text-[11px] font-bold uppercase mb-1">Ends At (Optional)</label><input type="datetime-local" id="fc-fs-end" value="${escapeHtml(fs.endsAt || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs"></div>
+                            </div>
+                        </div>
+
+                        <!-- Wallet & Top-Up -->
+                        <div class="p-4 rounded-2xl border border-slate-200 admin-surface space-y-3">
+                            <div class="flex items-center justify-between">
+                                <span class="font-extrabold flex items-center gap-2"><i class="fa-solid fa-wallet text-emerald-600"></i> User Wallet &amp; Credit Top-Up</span>
+                                <label class="flex items-center gap-1.5 text-xs font-bold cursor-pointer"><input type="checkbox" id="fc-wal-en" ${wal.enabled !== false ? 'checked' : ''} class="w-4 h-4 accent-emerald-600"> ON</label>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold uppercase mb-1">Minimum Top-Up ($ USD)</label>
+                                <input type="number" id="fc-wal-min" min="1" value="${Number(wal.minTopup || 5)}" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs">
+                            </div>
+                        </div>
+
+                        <!-- Affiliate / Referrals -->
+                        <div class="p-4 rounded-2xl border border-slate-200 admin-surface space-y-3">
+                            <div class="flex items-center justify-between">
+                                <span class="font-extrabold flex items-center gap-2"><i class="fa-solid fa-handshake-angle text-indigo-600"></i> Affiliate / Referral Commission</span>
+                                <label class="flex items-center gap-1.5 text-xs font-bold cursor-pointer"><input type="checkbox" id="fc-ref-en" ${ref.enabled !== false ? 'checked' : ''} class="w-4 h-4 accent-indigo-600"> ON</label>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold uppercase mb-1">Auto-Credit Commission % to Referrer Wallet</label>
+                                <input type="number" id="fc-ref-pct" min="1" max="80" value="${Number(ref.commissionPct || 15)}" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input text-xs">
+                            </div>
+                        </div>
+
+                        <!-- Worker Automations -->
+                        <div class="p-4 rounded-2xl border border-sky-200 bg-sky-50/30 space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <span class="font-extrabold flex items-center gap-2"><i class="fa-solid fa-mobile-screen-button text-sky-600"></i> bKash / Nagad SMS Auto-Verify</span>
+                                <label class="flex items-center gap-1.5 text-xs font-bold cursor-pointer"><input type="checkbox" id="fc-sms-en" ${sms.enabled ? 'checked' : ''} class="w-4 h-4 accent-sky-600"> ON</label>
+                            </div>
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex-1"><label class="block text-[11px] font-bold uppercase mb-1">BDT Tolerance (±৳)</label><input type="number" id="fc-sms-tol" min="0" value="${Number(sms.toleranceBdt || 5)}" class="w-full px-3 py-1.5 rounded-xl border border-slate-200 admin-input text-xs"></div>
+                                <button type="button" onclick="window.DevBoxAdmin.openSmsForwarderModal()" class="mt-4 px-3 py-2 rounded-xl bg-sky-600 text-white text-xs font-bold hover:bg-sky-700"><i class="fa-solid fa-circle-info mr-1"></i>Android Setup</button>
+                            </div>
+                        </div>
+
+                        <!-- Signed Download Links -->
+                        <div class="p-4 rounded-2xl border border-slate-200 admin-surface space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <span class="font-extrabold flex items-center gap-2"><i class="fa-solid fa-shield-halved text-purple-600"></i> Expiring Signed Download Links</span>
+                                <label class="flex items-center gap-1.5 text-xs font-bold cursor-pointer"><input type="checkbox" id="fc-dl-en" ${sd.enabled ? 'checked' : ''} class="w-4 h-4 accent-purple-600"> ON</label>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold uppercase mb-1">Link Expiry (Minutes)</label>
+                                <input type="number" id="fc-dl-ttl" min="1" max="60" value="${Number(sd.ttlMinutes || 10)}" class="w-full px-3 py-1.5 rounded-xl border border-slate-200 admin-input text-xs">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Master On/Off Toggle Grid for All Storefront Tools & Modules -->
+                    <div class="pt-4 border-t border-slate-100">
+                        <p class="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-3">Quick Module Switches (On / Off)</p>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs font-bold">
+                            <label class="flex items-center justify-between p-3 rounded-xl border border-slate-200 admin-surface cursor-pointer"><span><i class="fa-solid fa-boxes-stacked text-indigo-500 mr-1.5"></i>Bundle Packs Store</span><input type="checkbox" id="fc-bun-en" ${bun.enabled !== false ? 'checked' : ''} class="w-4 h-4 accent-indigo-600"></label>
+                            <label class="flex items-center justify-between p-3 rounded-xl border border-slate-200 admin-surface cursor-pointer"><span><i class="fa-solid fa-screwdriver-wrench text-emerald-500 mr-1.5"></i>Free Dev Tools Hub</span><input type="checkbox" id="fc-dt-en" ${dt.enabled !== false ? 'checked' : ''} class="w-4 h-4 accent-indigo-600"></label>
+                            <label class="flex items-center justify-between p-3 rounded-xl border border-slate-200 admin-surface cursor-pointer"><span><i class="fa-solid fa-display text-rose-500 mr-1.5"></i>Interactive Demo Modal</span><input type="checkbox" id="fc-ldm-en" ${ldm.enabled !== false ? 'checked' : ''} class="w-4 h-4 accent-indigo-600"></label>
+                            <label class="flex items-center justify-between p-3 rounded-xl border border-slate-200 admin-surface cursor-pointer"><span><i class="fa-solid fa-code-branch text-indigo-500 mr-1.5"></i>Version Changelog</span><input type="checkbox" id="fc-chg-en" ${chg.enabled !== false ? 'checked' : ''} class="w-4 h-4 accent-indigo-600"></label>
+                            <label class="flex items-center justify-between p-3 rounded-xl border border-slate-200 admin-surface cursor-pointer"><span><i class="fa-solid fa-envelope-open-text text-amber-500 mr-1.5"></i>Auto Email Receipts</span><input type="checkbox" id="fc-eml-en" ${eml.enabled ? 'checked' : ''} class="w-4 h-4 accent-indigo-600"></label>
+                            <label class="flex items-center justify-between p-3 rounded-xl border border-slate-200 admin-surface cursor-pointer"><span><i class="fa-brands fa-telegram text-sky-500 mr-1.5"></i>Telegram Mini App</span><input type="checkbox" id="fc-tma-en" ${tma.enabled !== false ? 'checked' : ''} class="w-4 h-4 accent-indigo-600"></label>
+                            <label class="flex items-center justify-between p-3 rounded-xl border border-slate-200 admin-surface cursor-pointer"><span><i class="fa-solid fa-star text-amber-500 mr-1.5"></i>Ratings &amp; Reviews</span><input type="checkbox" id="fc-rev-en" ${eng.enableReviews !== false ? 'checked' : ''} class="w-4 h-4 accent-indigo-600"></label>
+                            <label class="flex items-center justify-between p-3 rounded-xl border border-slate-200 admin-surface cursor-pointer"><span><i class="fa-solid fa-ticket text-purple-500 mr-1.5"></i>Promo Coupons</span><input type="checkbox" id="fc-cup-en" ${eng.enableCoupons !== false ? 'checked' : ''} class="w-4 h-4 accent-indigo-600"></label>
+                            <label class="flex items-center justify-between p-3 rounded-xl border border-slate-200 admin-surface cursor-pointer"><span><i class="fa-solid fa-heart text-rose-500 mr-1.5"></i>Wishlist / Bookmarks</span><input type="checkbox" id="fc-wsh-en" ${eng.enableWishlist !== false ? 'checked' : ''} class="w-4 h-4 accent-indigo-600"></label>
+                            <label class="flex items-center justify-between p-3 rounded-xl border border-slate-200 admin-surface cursor-pointer"><span><i class="fa-solid fa-link-slash text-slate-500 mr-1.5"></i>Broken Link Reports</span><input type="checkbox" id="fc-brk-en" ${eng.enableBrokenLinkReport !== false ? 'checked' : ''} class="w-4 h-4 accent-indigo-600"></label>
+                            <label class="flex items-center justify-between p-3 rounded-xl border border-slate-200 admin-surface cursor-pointer"><span><i class="fa-solid fa-trophy text-amber-600 mr-1.5"></i>Leaderboard</span><input type="checkbox" id="fc-lb-en" ${(ev.monthlyLeaderboard && ev.monthlyLeaderboard.enabled !== false) ? 'checked' : ''} class="w-4 h-4 accent-indigo-600"></label>
+                        </div>
+                    </div>
+                </form>
+
+                <!-- Bundle Packs Manager -->
+                <div class="admin-card bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                        <div>
+                            <h3 class="font-extrabold text-base"><i class="fa-solid fa-boxes-stacked text-indigo-600 mr-1.5"></i> Combo Bundle Packs (${bundles.length})</h3>
+                            <p class="text-xs admin-muted text-slate-500">Group multiple scripts at a discounted price — auto-unlocks all bundled scripts on approval.</p>
+                        </div>
+                        <button type="button" onclick="window.DevBoxAdmin.openBundleModal()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700"><i class="fa-solid fa-plus mr-1"></i> Create Bundle Pack</button>
+                    </div>
+                    ${bundles.length === 0 ? `<p class="text-xs text-slate-400">No bundle packs yet.</p>` : `
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            ${bundles.map((b, i) => `
+                                <div class="p-4 rounded-2xl border border-slate-200 admin-surface flex items-start justify-between gap-3">
+                                    <div class="min-w-0">
+                                        <div class="flex items-center gap-2">
+                                            <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${b.enabled !== false ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}">${b.enabled !== false ? 'ACTIVE' : 'OFF'}</span>
+                                            <span class="text-xs font-extrabold text-indigo-600">$${Number(b.price || 0).toFixed(2)}</span>
+                                            <span class="text-[11px] text-slate-400">(${(b.scriptSlugs || []).length} scripts)</span>
+                                        </div>
+                                        <p class="font-bold text-sm mt-1 truncate">${escapeHtml(b.title)}</p>
+                                        <p class="text-xs text-slate-500 line-clamp-1">${escapeHtml(b.description || '')}</p>
+                                    </div>
+                                    <div class="flex gap-1 flex-shrink-0">
+                                        <button type="button" onclick="window.DevBoxAdmin.openBundleModal(${i})" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold">Edit</button>
+                                        <button type="button" onclick="window.DevBoxAdmin.deleteBundle(${i})" class="px-2.5 py-1.5 rounded-lg bg-red-50 text-red-600 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    `}
+                </div>
+
+                <!-- In-App Bell Notification Broadcaster -->
+                <div class="admin-card bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+                    <h3 class="font-extrabold text-base border-b border-slate-100 pb-3"><i class="fa-solid fa-bell text-amber-500 mr-1.5"></i> Send In-App Bell Notification</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
+                        <input type="text" id="bn-title" placeholder="Notification Title (e.g. Weekend Bonus!)" class="px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                        <input type="text" id="bn-url" value="bundles.html" placeholder="Target URL (e.g. bundles.html)" class="px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                        <select id="bn-type" class="px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                            <option value="announcement">Announcement</option>
+                            <option value="release">New Release</option>
+                            <option value="event">Special Offer / Event</option>
+                        </select>
+                        <input type="text" id="bn-text" placeholder="Short message shown inside the Notification Bell dropdown..." class="md:col-span-2 px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                        <button type="button" onclick="window.DevBoxAdmin.sendBroadcastAlert()" class="px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-extrabold hover:bg-indigo-600 transition">Push to Bell Now</button>
+                    </div>
+                    ${broadcasts.length ? `
+                        <div class="flex flex-wrap gap-2 pt-1">
+                            ${broadcasts.map(b => `<span class="px-2.5 py-1 rounded-lg bg-slate-100 admin-surface text-[11px] font-semibold">${escapeHtml(b.title)} (${escapeHtml(b.date || '')})</span>`).join('')}
+                        </div>
+                    ` : ''}
+                </div>
+            </div>
+        `;
+    }
+
+    function bindFeaturesForm() {
+        const form = document.getElementById('pro-features-form');
+        if (!form) return;
+        form.onsubmit = async (e) => {
+            e.preventDefault();
+            state.data.featuresConfig = {
+                currency: {
+                    enabled: document.getElementById('fc-cur-en').checked,
+                    defaultCurrency: document.getElementById('fc-cur-def').value,
+                    bdtRate: Number(document.getElementById('fc-cur-rate').value || 120)
+                },
+                flashSale: {
+                    enabled: document.getElementById('fc-fs-en').checked,
+                    title: document.getElementById('fc-fs-title').value.trim(),
+                    badgeText: 'FLASH SALE',
+                    discountPct: Number(document.getElementById('fc-fs-pct').value || 30),
+                    endsAt: document.getElementById('fc-fs-end').value
+                },
+                bundles: { enabled: document.getElementById('fc-bun-en').checked },
+                wallet: { enabled: document.getElementById('fc-wal-en').checked, minTopup: Number(document.getElementById('fc-wal-min').value || 5) },
+                referrals: { enabled: document.getElementById('fc-ref-en').checked, commissionPct: Number(document.getElementById('fc-ref-pct').value || 15), minPayout: 5 },
+                devTools: { enabled: document.getElementById('fc-dt-en').checked },
+                liveDemoModal: { enabled: document.getElementById('fc-ldm-en').checked },
+                changelog: { enabled: document.getElementById('fc-chg-en').checked },
+                signedDownloads: { enabled: document.getElementById('fc-dl-en').checked, ttlMinutes: Number(document.getElementById('fc-dl-ttl').value || 10) },
+                smsAutoVerify: { enabled: document.getElementById('fc-sms-en').checked, toleranceBdt: Number(document.getElementById('fc-sms-tol').value || 5) },
+                emailReceipts: { enabled: document.getElementById('fc-eml-en').checked },
+                telegramMiniApp: { enabled: document.getElementById('fc-tma-en').checked }
+            };
+            state.data.engagementConfig = Object.assign({}, state.data.engagementConfig || {}, {
+                enableReviews: document.getElementById('fc-rev-en').checked,
+                enableCoupons: document.getElementById('fc-cup-en').checked,
+                enableWishlist: document.getElementById('fc-wsh-en').checked,
+                enableBrokenLinkReport: document.getElementById('fc-brk-en').checked
+            });
+            state.data.eventsConfig = state.data.eventsConfig || {};
+            state.data.eventsConfig.monthlyLeaderboard = Object.assign({}, state.data.eventsConfig.monthlyLeaderboard || {}, {
+                enabled: document.getElementById('fc-lb-en').checked
+            });
+            await persist('All feature toggles & settings saved!', form);
+        };
+    }
+
+    function openBundleModal(idx = null) {
+        const { escapeHtml } = Store;
+        state.data.bundles = state.data.bundles || [];
+        const existing = idx !== null ? state.data.bundles[idx] : null;
+        const b = existing || { id: '', title: '', badge: 'Save 50%', description: '', price: 12, comparePrice: 25, scriptSlugs: [], enabled: true };
+        const scripts = (state.data.scripts || []).filter(s => s.status !== 'draft');
+        openModal(`
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-extrabold">${existing ? 'Edit Bundle Pack' : 'Create Combo Bundle Pack'}</h3>
+                <button type="button" onclick="window.DevBoxAdmin.closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="bundle-form" class="space-y-4 text-sm">
+                <div><label class="block text-xs font-bold uppercase mb-1">Bundle Title *</label><input type="text" id="bun-title" required value="${escapeHtml(b.title)}" placeholder="e.g. FinTech & SaaS Starter Pack" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none"></div>
+                <div class="grid grid-cols-3 gap-3">
+                    <div><label class="block text-xs font-bold uppercase mb-1">Badge</label><input type="text" id="bun-badge" value="${escapeHtml(b.badge)}" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input"></div>
+                    <div><label class="block text-xs font-bold uppercase mb-1">Price ($)</label><input type="number" step="0.01" id="bun-price" required value="${Number(b.price || 10)}" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input"></div>
+                    <div><label class="block text-xs font-bold uppercase mb-1">Compare ($)</label><input type="number" step="0.01" id="bun-cmp" value="${Number(b.comparePrice || 20)}" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input"></div>
+                </div>
+                <div><label class="block text-xs font-bold uppercase mb-1">Description</label><textarea id="bun-desc" rows="2" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 admin-input">${escapeHtml(b.description || '')}</textarea></div>
+                <div>
+                    <label class="block text-xs font-bold uppercase mb-1">Included Scripts (Tick all to include)</label>
+                    <div class="max-h-48 overflow-y-auto border border-slate-200 rounded-xl p-2 space-y-1">
+                        ${scripts.map(s => `
+                            <label class="flex items-center gap-2 text-xs p-1.5 rounded-lg hover:bg-slate-50 cursor-pointer">
+                                <input type="checkbox" class="bun-slug-cb" value="${escapeHtml(s.slug)}" ${(b.scriptSlugs || []).includes(s.slug) ? 'checked' : ''}>
+                                <span class="truncate flex-1 font-semibold">${escapeHtml(s.title)}</span>
+                                <span class="text-slate-400">$${Number(s.min_donation || 1).toFixed(2)}</span>
+                            </label>
+                        `).join('')}
+                    </div>
+                </div>
+                <label class="flex items-center gap-2 font-bold"><input type="checkbox" id="bun-en" ${b.enabled !== false ? 'checked' : ''}> Active on Bundles Storefront</label>
+                <div class="flex justify-end gap-2"><button type="button" onclick="window.DevBoxAdmin.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 font-bold">Cancel</button><button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 text-white font-bold">Save Bundle</button></div>
+            </form>
+        `);
+        document.getElementById('bundle-form').onsubmit = async (e) => {
+            e.preventDefault();
+            const title = document.getElementById('bun-title').value.trim();
+            const slugs = Array.from(document.querySelectorAll('.bun-slug-cb:checked')).map(cb => cb.value);
+            if (!slugs.length) return toast('Select at least 1 script for the bundle.', true);
+            const item = {
+                id: existing?.id || (title.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + String(Date.now()).slice(-4)),
+                title,
+                badge: document.getElementById('bun-badge').value.trim() || 'Bundle',
+                price: Number(document.getElementById('bun-price').value || 10),
+                comparePrice: Number(document.getElementById('bun-cmp').value || 0),
+                description: document.getElementById('bun-desc').value.trim(),
+                scriptSlugs: slugs,
+                enabled: document.getElementById('bun-en').checked
+            };
+            if (existing) state.data.bundles[idx] = item;
+            else state.data.bundles.unshift(item);
+            await persist('Bundle pack saved!', e.target);
+            closeModal();
+            renderContent();
+        };
+    }
+
+    function openSmsForwarderModal() {
+        const wUrl = ((state.data.telegramNotifyConfig && state.data.telegramNotifyConfig.webhookUrl) || 'https://YOUR-WORKER.workers.dev').replace(/\/+$/, '');
+        openModal(`
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-extrabold"><i class="fa-solid fa-mobile-screen-button text-sky-600 mr-1.5"></i> bKash / Nagad SMS Auto-Verify Setup</h3>
+                <button type="button" onclick="window.DevBoxAdmin.closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="space-y-3 text-xs text-slate-600 leading-relaxed">
+                <p>Use free Android app <b>MacroDroid</b> or <b>SMS Forwarder</b> on the phone receiving bKash/Nagad SMS:</p>
+                <ol class="list-decimal pl-5 space-y-1.5">
+                    <li>Trigger: <b>SMS Received</b> (from <code>bKash</code> or <code>NAGAD</code> or <code>16216</code>).</li>
+                    <li>Action: <b>HTTP POST Request</b> to:<br><code class="block mt-1 p-2 rounded-lg bg-slate-900 text-emerald-400 select-all">${wUrl}/sms-webhook</code></li>
+                    <li>JSON Body:<pre class="mt-1 p-2.5 rounded-lg bg-slate-900 text-slate-100 overflow-x-auto">{ "secret": "devbox_sms_secret_2026", "text": "[sms_message]" }</pre></li>
+                </ol>
+                <p class="p-3 rounded-xl bg-amber-50 text-amber-800 border border-amber-200"><b>How it matches:</b> Worker extracts <code>TrxID</code> &amp; <code>Tk Amount</code>, finds the matching pending order, verifies BDT >= expected USD×Rate, auto-approves the order, credits referral commission, and sends Telegram + Email confirmation!</p>
+            </div>
+        `);
     }
 
     // 9. SETTINGS, FIREBASE PRODUCTION DB, SEO, BRANDING & HYBRID GITHUB SYNC
@@ -4928,6 +5255,41 @@
             await Store.toggleUserPro(u, !active, 30, state.data);
             showSaveBanner(`${!active ? 'Granted 30d Pro' : 'Revoked Pro'} for @${u.username}`, true);
             toast(!active ? 'Monthly Pro Granted!' : 'Pro Pass Revoked');
+            renderContent();
+        },
+        creditUserWalletAdmin: async (uIdx) => {
+            const u = (state.data.users || [])[uIdx];
+            if (!u) return;
+            const raw = prompt(`Current wallet balance for @${u.username}: $${Number(u.walletBalance || 0).toFixed(2)}\nEnter amount to add (or negative e.g. -5 to deduct):`, '10');
+            if (raw === null) return;
+            const delta = Number(raw);
+            if (!Number.isFinite(delta) || delta === 0) return toast('Enter a valid non-zero amount.', true);
+            const nextBal = await Store.creditUserWallet(u, delta, state.data);
+            toast(`Wallet updated: $${nextBal.toFixed(2)}`);
+            renderContent();
+        },
+        openBundleModal,
+        deleteBundle: async (idx) => {
+            if (!confirm('Delete this bundle pack?')) return;
+            state.data.bundles.splice(idx, 1);
+            await persist('Bundle deleted.');
+            renderContent();
+        },
+        openSmsForwarderModal,
+        sendBroadcastAlert: async () => {
+            const title = document.getElementById('bn-title')?.value.trim();
+            const text = document.getElementById('bn-text')?.value.trim();
+            const url = document.getElementById('bn-url')?.value.trim() || 'scripts.html';
+            const type = document.getElementById('bn-type')?.value || 'announcement';
+            if (!title || !text) return toast('Enter both notification title and message.', true);
+            state.data.broadcastNotifications = state.data.broadcastNotifications || [];
+            state.data.broadcastNotifications.unshift({
+                id: 'bn-' + Date.now(),
+                title, text, url, type,
+                date: Store.formatDate(new Date()),
+                active: true
+            });
+            await persist('Notification pushed to all users\' Bell!');
             renderContent();
         },
         createNewPage: async () => {

@@ -1,9 +1,11 @@
-const CACHE_NAME = 'devbox-pwa-v2';
+const CACHE_NAME = 'devbox-pwa-v3';
 const SHELL_ASSETS = [
   './',
   './index.html',
   './scripts.html',
   './script.html',
+  './bundles.html',
+  './tools.html',
   './events.html',
   './checkout.html',
   './task.html',

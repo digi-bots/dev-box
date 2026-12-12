@@ -5,7 +5,7 @@
     const {
         escapeHtml, getCurrentUser, logout,
         captureReferralFromUrl, getNotifications, markNotificationSeen, markAllNotificationsSeen,
-        consumeShowWelcomeModal
+        consumeShowWelcomeModal, getCurrency, setCurrency, formatPrice, getActiveFlashSale
     } = window.DevBoxStore;
 
     const DEFAULT_LOGO = 'assets/uploads/branding/dev-box-logo.png';
@@ -207,9 +207,20 @@
 
         lastLoadedData = data;
         applySecurityShield(data);
+        const featCfg = (data && data.featuresConfig) || {};
+        if (featCfg.telegramMiniApp?.enabled !== false && window.Telegram && window.Telegram.WebApp) {
+            try { window.Telegram.WebApp.ready(); window.Telegram.WebApp.expand(); } catch {}
+        }
         const branding = data.branding || {};
         const logoSrc = branding.logoUrl || DEFAULT_LOGO;
-        const headerMenus = (data.menus && data.menus.header) || [];
+        const baseHeaderMenus = (data.menus && data.menus.header) || [];
+        const headerMenus = baseHeaderMenus.slice();
+        if (featCfg.bundles?.enabled !== false && !headerMenus.some(m => String(m.url || '').includes('bundles.html'))) {
+            headerMenus.push({ label: 'Bundles', url: 'bundles.html', icon: 'fa-solid fa-boxes-stacked', visible: true });
+        }
+        if (featCfg.devTools?.enabled !== false && !headerMenus.some(m => String(m.url || '').includes('tools.html'))) {
+            headerMenus.push({ label: 'Dev Tools', url: 'tools.html', icon: 'fa-solid fa-screwdriver-wrench', visible: true });
+        }
         const user = getCurrentUser();
         const dark = isPublicDark();
         const notifs = getNotifications ? getNotifications(data) : [];
@@ -312,6 +323,14 @@
             </div>
         `;
 
+        const curCode = getCurrency ? getCurrency(data) : 'USD';
+        const currencyToggleBtn = (featCfg.currency?.enabled !== false && setCurrency) ? `
+            <button type="button" onclick="window.DevBoxLayout.toggleCurrency()" title="Switch Currency (USD / BDT)"
+                class="px-2.5 h-9 rounded-full bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 text-xs font-extrabold flex items-center gap-1 transition border border-slate-200">
+                <span>${curCode === 'BDT' ? '৳ BDT' : '$ USD'}</span>
+            </button>
+        ` : '';
+
         const themeToggleBtn = `
             <button type="button" onclick="window.DevBoxLayout.togglePublicTheme()" title="Toggle Dark Mode"
                 class="w-9 h-9 md:w-10 md:h-10 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-600 transition" aria-label="Toggle dark mode">
@@ -327,6 +346,7 @@
             const isPro = !isVip && window.DevBoxStore && window.DevBoxStore.isActivePro && window.DevBoxStore.isActivePro(user);
             const hasPass = isVip || isPro;
             userActionsHtml = `
+                ${currencyToggleBtn}
                 ${themeToggleBtn}
                 ${notifBellHtml}
                 <a href="chat.html" title="Support Chat" class="relative w-9 h-9 md:w-10 md:h-10 rounded-full hover:bg-indigo-50 flex items-center justify-center text-indigo-600 transition">
@@ -385,6 +405,7 @@
             `;
         } else {
             userActionsHtml = `
+                ${currencyToggleBtn}
                 ${themeToggleBtn}
                 ${notifBellHtml}
                 <a href="login.html" class="hidden md:block text-sm font-semibold text-slate-600 hover:text-indigo-600 transition">Log in</a>
@@ -453,14 +474,23 @@
             amber: 'bg-amber-500 text-slate-950',
             rose: 'bg-gradient-to-r from-rose-600 to-pink-600 text-white'
         };
-        const topBarHtml = (ann.topBarEnabled && ann.topBarText) ? `
+        const flashSale = getActiveFlashSale ? getActiveFlashSale(data) : null;
+        const flashBarHtml = flashSale ? `
+            <div class="w-full px-4 py-1.5 text-center text-xs font-extrabold bg-gradient-to-r from-rose-600 via-orange-500 to-amber-500 text-white flex flex-wrap items-center justify-center gap-2">
+                <span class="px-2 py-0.5 rounded-full bg-white/20 text-[10px] uppercase tracking-wider"><i class="fa-solid fa-bolt mr-1"></i>${escapeHtml(flashSale.badgeText)}</span>
+                <a href="scripts.html" class="hover:underline">${escapeHtml(flashSale.title)}</a>
+                ${flashSale.endsAt ? `<span id="flash-sale-countdown" class="font-mono px-2 py-0.5 rounded bg-slate-950/30 text-[11px]">--:--:--</span>` : ''}
+            </div>
+        ` : '';
+
+        const topBarHtml = flashBarHtml + ((ann.topBarEnabled && ann.topBarText) ? `
             <div class="w-full px-4 py-2 text-center text-xs font-bold ${bgColors[ann.topBarBg] || bgColors.indigo} flex items-center justify-center gap-2">
                 <i class="fa-solid fa-bullhorn"></i>
                 ${ann.topBarUrl
                     ? `<a href="${escapeHtml(ann.topBarUrl)}" class="underline-offset-2 hover:underline">${escapeHtml(ann.topBarText)}</a>`
                     : `<span>${escapeHtml(ann.topBarText)}</span>`}
             </div>
-        ` : '';
+        ` : '');
 
         el.className = 'sticky top-0 z-[9999] bg-white border-b border-slate-200 shadow-sm isolate';
         el.innerHTML = `
@@ -973,6 +1003,30 @@
         }, { passive: false });
     })();
 
+    function toggleCurrency() {
+        if (!setCurrency || !getCurrency) return;
+        const next = getCurrency(lastLoadedData) === 'BDT' ? 'USD' : 'BDT';
+        setCurrency(next);
+        window.location.reload();
+    }
+
+    (function startFlashSaleTicker() {
+        setInterval(() => {
+            const el = document.getElementById('flash-sale-countdown');
+            if (!el || !lastLoadedData) return;
+            const fs = getActiveFlashSale ? getActiveFlashSale(lastLoadedData) : null;
+            if (!fs || !fs.endsAt) return;
+            const diff = Math.max(0, new Date(fs.endsAt).getTime() - Date.now());
+            if (diff <= 0) { el.textContent = 'ENDED'; return; }
+            const d = Math.floor(diff / 86400000);
+            const h = Math.floor((diff % 86400000) / 3600000);
+            const m = Math.floor((diff % 3600000) / 60000);
+            const s = Math.floor((diff % 60000) / 1000);
+            const pad = n => String(n).padStart(2, '0');
+            el.textContent = (d > 0 ? `${d}d ` : '') + `${pad(h)}:${pad(m)}:${pad(s)}`;
+        }, 1000);
+    })();
+
     window.showToast = showToast;
     window.copyText = copyText;
     window.DevBoxLayout = {
@@ -981,6 +1035,7 @@
         renderFooter,
         showToast,
         copyText,
+        toggleCurrency,
         toggleProfileDropdown,
         toggleMobileDrawer,
         handleLogout,

@@ -416,7 +416,7 @@
 
     async function submitOrderRequest({ slug, scriptTitle = '', type = 'Task', method = 'Free Task', amount = 0, transactionId = '', proofs = [], autoApprove = true, extra = {} }, data) {
         const user = getCurrentUser();
-        const isReviewType = ['VIP Access', 'Pro Monthly', 'Sponsor Request', 'Script Submission', 'TG Seller App', 'Request Bounty', 'TG Seller Activity'].includes(type);
+        const isReviewType = ['VIP Access', 'Pro Monthly', 'Sponsor Request', 'Script Submission', 'TG Seller App', 'Request Bounty', 'TG Seller Activity', 'Wallet Top-up', 'Bundle Pack'].includes(type);
         const script = (!isReviewType && slug) ? (data.scripts || []).find(s => s.slug === slug) : null;
         const scriptDl = script && script.download_url ? String(script.download_url).trim() : '';
         const hasDownloadLink = !!(scriptDl && scriptDl !== '#');
@@ -553,11 +553,44 @@
             order.deliveryNote = String(extra.deliveryNote || '').trim();
         }
 
-        const isSpecialType = ['VIP Access', 'Pro Monthly', 'Sponsor Request', 'Script Submission', 'TG Seller App', 'Request Bounty', 'TG Seller Activity'].includes(order.type);
+        const isSpecialType = ['VIP Access', 'Pro Monthly', 'Sponsor Request', 'Script Submission', 'TG Seller App', 'Request Bounty', 'TG Seller Activity', 'Wallet Top-up', 'Bundle Pack'].includes(order.type);
         const script = !isSpecialType ? (data.scripts || []).find(s => s.slug === order.scriptSlug) : null;
 
         if (newStatus === 'approved') {
-            if (order.type === 'VIP Access') {
+            if (order.type === 'Wallet Top-up') {
+                const topAmt = Number(order.amount || 0);
+                const targetUser = (data.users || []).find(u => (order.uid && u.uid === order.uid) || (u.username || '').toLowerCase() === (order.username || '').toLowerCase());
+                const curBal = Number((targetUser && targetUser.walletBalance) || 0);
+                const nextBal = Number((curBal + topAmt).toFixed(2));
+                if (targetUser) targetUser.walletBalance = nextBal;
+                const cur = getCurrentUser();
+                if (cur && ((cur.uid && cur.uid === order.uid) || (cur.username || '').toLowerCase() === (order.username || '').toLowerCase())) {
+                    cur.walletBalance = Number((Number(cur.walletBalance || 0) + topAmt).toFixed(2));
+                    setCurrentUser(cur);
+                }
+                if (isFirebaseMode() && order.uid && window.DevBoxFirebase.updateUserFields) {
+                    await window.DevBoxFirebase.updateUserFields(order.uid, { walletBalance: nextBal });
+                }
+                if (!order.deliveryNote) order.deliveryNote = `$${topAmt.toFixed(2)} added to your Dev-Box Wallet!`;
+            } else if (order.type === 'Bundle Pack') {
+                const bSlugs = Array.isArray(order.bundleSlugs) ? order.bundleSlugs : [];
+                const targetUser = (data.users || []).find(u => (order.uid && u.uid === order.uid) || (u.username || '').toLowerCase() === (order.username || '').toLowerCase());
+                if (targetUser) {
+                    const prev = Array.isArray(targetUser.unlockedScripts) ? targetUser.unlockedScripts : [];
+                    targetUser.unlockedScripts = Array.from(new Set([...prev, ...bSlugs]));
+                }
+                const cur = getCurrentUser();
+                if (cur && ((cur.uid && cur.uid === order.uid) || (cur.username || '').toLowerCase() === (order.username || '').toLowerCase())) {
+                    const list = getUnlockedSlugs();
+                    bSlugs.forEach(sl => { if (!list.includes(sl)) list.push(sl); });
+                    localStorage.setItem(UNLOCKS_KEY, JSON.stringify(list));
+                }
+                if (isFirebaseMode() && order.uid && window.DevBoxFirebase.grantUserUnlockedScriptsBatch && bSlugs.length) {
+                    await window.DevBoxFirebase.grantUserUnlockedScriptsBatch(order.uid, bSlugs);
+                }
+                if (!order.deliveryNote) order.deliveryNote = `Bundle Pack unlocked! All ${bSlugs.length} included scripts are now ready for instant download.`;
+                order.deliveryUrl = order.deliveryUrl || 'dashboard.html';
+            } else if (order.type === 'VIP Access') {
                 const targetUser = (data.users || []).find(u => (order.uid && u.uid === order.uid) || (u.username || '').toLowerCase() === (order.username || '').toLowerCase());
                 if (targetUser) {
                     await toggleUserVip(targetUser, true, data);
@@ -658,6 +691,30 @@
             }
             if (order.deliveryUrl && order.deliveryUrl !== '#') {
                 order.manualDelivery = false;
+            }
+            // Award Referral Commission on approved paid orders (excluding Wallet Balance spends to prevent double-credit)
+            const refCfg = (data.featuresConfig && data.featuresConfig.referrals) || {};
+            if (refCfg.enabled !== false && Number(order.amount || 0) > 0 && order.method !== 'Wallet Balance' && !order.referralCredited) {
+                const buyer = (data.users || []).find(u => (order.uid && u.uid === order.uid) || (u.username || '').toLowerCase() === (order.username || '').toLowerCase());
+                const refUsername = (buyer && buyer.referredBy) || order.referredBy || '';
+                if (refUsername && refUsername.toLowerCase() !== (order.username || '').toLowerCase()) {
+                    const referrer = (data.users || []).find(u => (u.username || '').toLowerCase() === refUsername.toLowerCase());
+                    const pct = Number(refCfg.commissionPct || 15);
+                    const comm = Number(((Number(order.amount || 0) * pct) / 100).toFixed(2));
+                    if (referrer && comm > 0) {
+                        referrer.walletBalance = Number((Number(referrer.walletBalance || 0) + comm).toFixed(2));
+                        referrer.referralEarnings = Number((Number(referrer.referralEarnings || 0) + comm).toFixed(2));
+                        referrer.referralCount = Number(referrer.referralCount || 0) + 1;
+                        order.referralCredited = true;
+                        if (isFirebaseMode() && referrer.uid && window.DevBoxFirebase.updateUserFields) {
+                            await window.DevBoxFirebase.updateUserFields(referrer.uid, {
+                                walletBalance: referrer.walletBalance,
+                                referralEarnings: referrer.referralEarnings,
+                                referralCount: referrer.referralCount
+                            });
+                        }
+                    }
+                }
             }
         }
         if (isFirebaseMode()) {
@@ -1240,6 +1297,166 @@
         return items;
     }
 
+    // --- Pro Features: Multi-Currency, Flash Sale, Wallet, Bundles, Signed Downloads ---
+    const CURRENCY_KEY = 'devbox_currency';
+
+    function getFeaturesConfig(data) {
+        return (data && data.featuresConfig) || {};
+    }
+
+    function getCurrency(data) {
+        const cfg = getFeaturesConfig(data).currency || {};
+        if (cfg.enabled === false) return 'USD';
+        const saved = localStorage.getItem(CURRENCY_KEY);
+        if (saved === 'BDT' || saved === 'USD') return saved;
+        return cfg.defaultCurrency === 'BDT' ? 'BDT' : 'USD';
+    }
+
+    function setCurrency(code) {
+        localStorage.setItem(CURRENCY_KEY, code === 'BDT' ? 'BDT' : 'USD');
+    }
+
+    function convertUsdToBdt(usdAmount, data) {
+        const rate = Number(((getFeaturesConfig(data).currency || {}).bdtRate) || 120);
+        return Math.round(Number(usdAmount || 0) * rate);
+    }
+
+    function formatPrice(usdAmount, data, forceCurrency = null) {
+        const num = Number(usdAmount || 0);
+        const cur = forceCurrency || getCurrency(data);
+        if (cur === 'BDT') {
+            return '৳' + convertUsdToBdt(num, data).toLocaleString('en-US');
+        }
+        return '$' + num.toFixed(2);
+    }
+
+    function getActiveFlashSale(data) {
+        const fs = getFeaturesConfig(data).flashSale || {};
+        if (!fs.enabled) return null;
+        const pct = Number(fs.discountPct || 0);
+        if (pct <= 0) return null;
+        if (fs.endsAt) {
+            const endMs = new Date(fs.endsAt).getTime();
+            if (Number.isFinite(endMs) && endMs <= Date.now()) return null;
+        }
+        return {
+            title: fs.title || `Flash Sale — ${pct}% OFF!`,
+            badgeText: fs.badgeText || 'FLASH SALE',
+            discountPct: Math.min(90, pct),
+            endsAt: fs.endsAt || ''
+        };
+    }
+
+    function getDiscountedPrice(usdAmount, data) {
+        const base = Number(usdAmount || 0);
+        const fs = getActiveFlashSale(data);
+        if (!fs || base <= 0) return { original: base, final: base, discountPct: 0, onSale: false };
+        const final = Math.max(0.5, Number((base * (1 - fs.discountPct / 100)).toFixed(2)));
+        return { original: base, final, discountPct: fs.discountPct, onSale: true, badgeText: fs.badgeText };
+    }
+
+    function getUserWalletBalance(user) {
+        return Number((user && user.walletBalance) || 0);
+    }
+
+    async function creditUserWallet(targetUser, amountDelta, data) {
+        if (!targetUser) return 0;
+        const nextBal = Math.max(0, Number((Number(targetUser.walletBalance || 0) + Number(amountDelta || 0)).toFixed(2)));
+        targetUser.walletBalance = nextBal;
+        const cur = getCurrentUser();
+        if (cur && ((cur.uid && cur.uid === targetUser.uid) || (cur.username || '').toLowerCase() === (targetUser.username || '').toLowerCase())) {
+            cur.walletBalance = nextBal;
+            setCurrentUser(cur);
+        }
+        if (isFirebaseMode() && targetUser.uid && window.DevBoxFirebase.updateUserFields) {
+            await window.DevBoxFirebase.updateUserFields(targetUser.uid, { walletBalance: nextBal });
+        } else if (data) {
+            await saveData(data);
+        }
+        return nextBal;
+    }
+
+    async function payWithWallet({ slug, scriptTitle = '', type = 'Donation', amount = 0, bundleSlugs = [], extra = {} }, data) {
+        const user = getCurrentUser();
+        if (!user) throw new Error('Please sign in first.');
+        const cost = Number(amount || 0);
+        if (getUserWalletBalance(user) < cost) throw new Error('Insufficient wallet balance.');
+
+        const tg = (data && data.telegramNotifyConfig) || {};
+        const webhookUrl = String(tg.webhookUrl || '').trim();
+        if (isFirebaseMode() && webhookUrl) {
+            const idToken = window.DevBoxFirebase && window.DevBoxFirebase.getIdToken ? await window.DevBoxFirebase.getIdToken() : '';
+            if (idToken) {
+                const res = await fetch(webhookUrl.replace(/\/+$/, '') + '/wallet-pay', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ idToken, slug, scriptTitle, type, amount: cost, bundleSlugs, extra })
+                });
+                const json = await res.json().catch(() => ({}));
+                if (res.ok && json.ok) {
+                    user.walletBalance = Number(json.newBalance);
+                    if (type === 'Bundle Pack' && bundleSlugs.length) {
+                        const list = getUnlockedSlugs();
+                        bundleSlugs.forEach(s => { if (!list.includes(s)) list.push(s); });
+                        localStorage.setItem(UNLOCKS_KEY, JSON.stringify(list));
+                    } else if (slug && !['VIP Access', 'Pro Monthly'].includes(type)) {
+                        const list = getUnlockedSlugs();
+                        if (!list.includes(slug)) { list.push(slug); localStorage.setItem(UNLOCKS_KEY, JSON.stringify(list)); }
+                    }
+                    setCurrentUser(user);
+                    return json.order;
+                }
+                if (json.error) throw new Error(json.error);
+            }
+        }
+
+        // Hybrid JSON direct deduction or pending wallet-pay fallback in Firebase
+        if (!isFirebaseMode()) {
+            await creditUserWallet(user, -cost, data);
+            const entry = await submitOrderRequest({
+                slug, scriptTitle, type, method: 'Wallet Balance', amount: cost,
+                transactionId: 'WLT-' + Date.now(), autoApprove: true,
+                extra: Object.assign({ bundleSlugs }, extra || {})
+            }, data);
+            if (['Bundle Pack', 'VIP Access', 'Pro Monthly'].includes(type)) {
+                await setOrderStatus(entry.id, 'approved', data);
+            }
+            return entry;
+        }
+        return await submitOrderRequest({
+            slug, scriptTitle, type, method: 'Wallet Balance', amount: cost,
+            transactionId: 'WLT-' + Date.now(), autoApprove: false,
+            extra: Object.assign({ bundleSlugs }, extra || {})
+        }, data);
+    }
+
+    function getBundles(data) {
+        return ((data && data.bundles) || []).filter(b => b && b.enabled !== false);
+    }
+
+    function getBundleById(data, id) {
+        return getBundles(data).find(b => String(b.id) === String(id)) || null;
+    }
+
+    async function getSecureDownloadUrl(data, slug, rawUrl) {
+        const sdCfg = getFeaturesConfig(data).signedDownloads || {};
+        const webhookUrl = String((data && data.telegramNotifyConfig && data.telegramNotifyConfig.webhookUrl) || '').trim();
+        if (!sdCfg.enabled || !webhookUrl || !slug) return rawUrl;
+        try {
+            const idToken = (isFirebaseMode() && window.DevBoxFirebase && window.DevBoxFirebase.getIdToken)
+                ? await window.DevBoxFirebase.getIdToken()
+                : '';
+            const res = await fetch(webhookUrl.replace(/\/+$/, '') + '/sign-download', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ slug, idToken, rawUrl, ttlMinutes: Number(sdCfg.ttlMinutes || 10) })
+            });
+            const j = await res.json().catch(() => ({}));
+            if (res.ok && j.ok && j.signedUrl) return j.signedUrl;
+        } catch {}
+        return rawUrl;
+    }
+
     window.DevBoxStore = {
         checkHybridServer,
         loadData,
@@ -1299,6 +1516,19 @@
         getUserReferrals,
         getNotifications,
         markNotificationSeen,
-        markAllNotificationsSeen
+        markAllNotificationsSeen,
+        getFeaturesConfig,
+        getCurrency,
+        setCurrency,
+        convertUsdToBdt,
+        formatPrice,
+        getActiveFlashSale,
+        getDiscountedPrice,
+        getUserWalletBalance,
+        creditUserWallet,
+        payWithWallet,
+        getBundles,
+        getBundleById,
+        getSecureDownloadUrl
     };
 })(window);

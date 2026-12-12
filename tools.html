@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Free Developer Tools Hub — Dev-Box</title>
+    <meta name="description" content="Free online developer utilities: Live HTML/CSS/JS Playground, JSON & JWT Decoder, Hash & .env Secret Generator, OG-Image Banner Maker, robots.txt & .htaccess Generator.">
+    <meta name="theme-color" content="#6366f1">
+    <link rel="icon" href="assets/uploads/branding/dev-box-favicon.png">
+    <link rel="apple-touch-icon" href="assets/uploads/branding/dev-box-favicon.png">
+    <link rel="manifest" href="manifest.json">
+    <link rel="stylesheet" href="assets/css/tailwind.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body class="min-h-full bg-slate-50 text-slate-800 font-sans flex flex-col">
+    <header id="site-header"></header>
+
+    <main id="tools-main" class="flex-1 w-full max-w-6xl mx-auto px-4 md:px-6 pt-6 md:pt-10 pb-28 md:pb-12"></main>
+
+    <div id="site-footer"></div>
+
+    <script src="assets/js/firebase-bridge.js"></script>
+    <script src="assets/js/store.js"></script>
+    <script src="assets/js/layout.js"></script>
+    <script>
+        (async function () {
+            await window.DevBoxStore.checkHybridServer();
+            const data = await window.DevBoxStore.loadData();
+            window.DevBoxLayout.renderHeader(data);
+            window.DevBoxLayout.renderFooter(data);
+            window.DevBoxLayout.syncSeoMeta(data, `Free Developer Tools Hub — ${data.branding?.siteName || 'Dev-Box'}`);
+
+            const main = document.getElementById('tools-main');
+            const enabled = data.featuresConfig?.devTools?.enabled !== false;
+            if (!enabled) {
+                main.innerHTML = `
+                    <div class="bg-white rounded-3xl border border-slate-200 p-10 text-center max-w-xl mx-auto">
+                        <div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-500 flex items-center justify-center text-2xl mx-auto mb-3"><i class="fa-solid fa-screwdriver-wrench"></i></div>
+                        <h1 class="text-xl font-extrabold text-slate-900">Developer Tools Currently Disabled</h1>
+                        <p class="text-sm text-slate-500 mt-1 mb-5">Admin has temporarily disabled the Developer Tools Hub.</p>
+                        <a href="scripts.html" class="inline-flex px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-bold">Browse Scripts</a>
+                    </div>
+                `;
+                return;
+            }
+
+            main.innerHTML = `
+                <div class="mb-8 flex flex-col md:flex-row md:items-end justify-between gap-4">
+                    <div>
+                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-100 text-indigo-700 text-xs font-extrabold uppercase tracking-wider mb-2">
+                            <i class="fa-solid fa-screwdriver-wrench"></i> 100% Free Client-Side Utilities
+                        </span>
+                        <h1 class="text-3xl md:text-4xl font-extrabold text-slate-900">Developer Free Tools Hub</h1>
+                        <p class="text-slate-500 mt-1">Instant browser-based tools for builders — zero tracking, instant copy &amp; PNG download.</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2" id="tool-tabs">
+                        <button type="button" data-tool="playground" class="tool-tab-btn px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold shadow-sm"><i class="fa-solid fa-code mr-1.5"></i>Code Playground</button>
+                        <button type="button" data-tool="crypto" class="tool-tab-btn px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold"><i class="fa-solid fa-key mr-1.5"></i>JSON / JWT / .env</button>
+                        <button type="button" data-tool="og" class="tool-tab-btn px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold"><i class="fa-solid fa-image mr-1.5"></i>OG &amp; Favicon Maker</button>
+                        <button type="button" data-tool="seo" class="tool-tab-btn px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold"><i class="fa-solid fa-file-shield mr-1.5"></i>robots / .htaccess / Legal</button>
+                    </div>
+                </div>
+
+                <!-- Tool 1: Live Code Playground -->
+                <section id="panel-playground" class="tool-panel space-y-4">
+                    <div class="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm">
+                        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                            <h2 class="font-extrabold text-slate-900 flex items-center gap-2"><i class="fa-solid fa-laptop-code text-indigo-600"></i> Live HTML / CSS / JS Playground</h2>
+                            <div class="flex items-center gap-2">
+                                <button type="button" id="pg-mob-btn" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold text-slate-600"><i class="fa-solid fa-mobile-screen mr-1"></i>Mobile</button>
+                                <button type="button" id="pg-desk-btn" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold"><i class="fa-solid fa-desktop mr-1"></i>Desktop</button>
+                                <button type="button" id="pg-run-btn" class="px-4 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700"><i class="fa-solid fa-play mr-1"></i>Run Preview</button>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                            <div class="space-y-3">
+                                <div>
+                                    <label class="text-[11px] font-bold uppercase text-slate-500">HTML</label>
+                                    <textarea id="pg-html" rows="5" class="w-full mt-1 p-3 rounded-xl border border-slate-200 font-mono text-xs bg-slate-50 outline-none focus:border-indigo-500"><div class="card">
+  <h2>Hello Dev-Box!</h2>
+  <p>Edit HTML, CSS &amp; JS on the left to preview live.</p>
+  <button onclick="sayHi()">Click Me</button>
+</div></textarea>
+                                </div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="text-[11px] font-bold uppercase text-slate-500">CSS</label>
+                                        <textarea id="pg-css" rows="5" class="w-full mt-1 p-3 rounded-xl border border-slate-200 font-mono text-xs bg-slate-50 outline-none focus:border-indigo-500">body { font-family: system-ui; padding: 24px; background: #f8fafc; }
+.card { background: #fff; padding: 20px; border-radius: 16px; border: 1px solid #e2e8f0; }
+button { background: #4f46e5; color: #fff; border: 0; padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 700; }</textarea>
+                                    </div>
+                                    <div>
+                                        <label class="text-[11px] font-bold uppercase text-slate-500">JavaScript</label>
+                                        <textarea id="pg-js" rows="5" class="w-full mt-1 p-3 rounded-xl border border-slate-200 font-mono text-xs bg-slate-50 outline-none focus:border-indigo-500">function sayHi() {
+  alert('Dev-Box Playground works!');
+}</textarea>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="bg-slate-100 rounded-2xl p-3 flex items-center justify-center border border-slate-200 min-h-[340px]">
+                                <iframe id="pg-frame" sandbox="allow-scripts allow-modals" class="w-full h-[320px] bg-white rounded-xl border border-slate-200 transition-all"></iframe>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Tool 2: JSON / Base64 / JWT / .env / SHA-256 -->
+                <section id="panel-crypto" class="tool-panel hidden space-y-5">
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                        <div class="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm space-y-3">
+                            <h2 class="font-extrabold text-slate-900 flex items-center gap-2"><i class="fa-solid fa-brackets-curly text-indigo-600"></i> JSON / Base64 / JWT Toolkit</h2>
+                            <textarea id="tk-input" rows="7" placeholder="Paste JSON, plain text, Base64, or JWT token here..." class="w-full p-3 rounded-xl border border-slate-200 font-mono text-xs bg-slate-50 outline-none focus:border-indigo-500"></textarea>
+                            <div class="flex flex-wrap gap-2">
+                                <button type="button" onclick="window.DevToolsApp.jsonFmt(true)" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-bold">Format JSON</button>
+                                <button type="button" onclick="window.DevToolsApp.jsonFmt(false)" class="px-3 py-1.5 rounded-lg bg-slate-800 text-white text-xs font-bold">Minify JSON</button>
+                                <button type="button" onclick="window.DevToolsApp.b64(true)" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">Base64 Encode</button>
+                                <button type="button" onclick="window.DevToolsApp.b64(false)" class="px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-bold">Base64 Decode</button>
+                                <button type="button" onclick="window.DevToolsApp.decodeJwt()" class="px-3 py-1.5 rounded-lg bg-purple-600 text-white text-xs font-bold">Decode JWT</button>
+                                <button type="button" onclick="window.DevToolsApp.sha256()" class="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-bold">SHA-256 Hash</button>
+                            </div>
+                            <textarea id="tk-output" rows="6" readonly placeholder="Output appears here..." class="w-full p-3 rounded-xl border border-slate-200 font-mono text-xs bg-slate-50 outline-none"></textarea>
+                            <button type="button" onclick="window.copyText(document.getElementById('tk-output').value, 'Output')" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200"><i class="fa-regular fa-copy mr-1"></i> Copy Output</button>
+                        </div>
+
+                        <div class="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm space-y-4">
+                            <h2 class="font-extrabold text-slate-900 flex items-center gap-2"><i class="fa-solid fa-shield-halved text-emerald-600"></i> Strong .env &amp; API Key Generator</h2>
+                            <p class="text-xs text-slate-500">Generate cryptographically random secrets (<code>crypto.getRandomValues</code>) for JWT_SECRET, APP_KEY, Webhook Secrets, and Passwords.</p>
+                            <div class="flex gap-2">
+                                <button type="button" onclick="window.DevToolsApp.genEnvSecrets()" class="px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700"><i class="fa-solid fa-rotate mr-1.5"></i>Generate Fresh .env Secrets</button>
+                                <button type="button" onclick="window.copyText(document.getElementById('env-output').value, '.env Secrets')" class="px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold">Copy All</button>
+                            </div>
+                            <textarea id="env-output" rows="10" readonly class="w-full p-3 rounded-xl border border-slate-200 font-mono text-xs bg-slate-950 text-emerald-400 outline-none"></textarea>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Tool 3: OG-Image & Favicon Maker -->
+                <section id="panel-og" class="tool-panel hidden">
+                    <div class="bg-white rounded-3xl border border-slate-200 p-5 md:p-6 shadow-sm grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+                        <div class="space-y-4">
+                            <h2 class="font-extrabold text-slate-900 flex items-center gap-2"><i class="fa-solid fa-wand-magic-sparkles text-indigo-600"></i> OG-Image (1200x630) &amp; Favicon (512x512) Maker</h2>
+                            <div><label class="text-xs font-bold uppercase text-slate-500">Project Title</label><input type="text" id="og-title" value="Dev-Box SaaS Starter" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none"></div>
+                            <div><label class="text-xs font-bold uppercase text-slate-500">Subtitle / Tagline</label><input type="text" id="og-sub" value="Production Ready Full-Stack Source Code" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none"></div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div><label class="text-xs font-bold uppercase text-slate-500">Badge Text</label><input type="text" id="og-badge" value="OPEN SOURCE" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none"></div>
+                                <div><label class="text-xs font-bold uppercase text-slate-500">Theme</label>
+                                    <select id="og-theme" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none">
+                                        <option value="indigo">Indigo / Purple</option>
+                                        <option value="emerald">Emerald / Teal</option>
+                                        <option value="amber">Gold / Orange</option>
+                                        <option value="dark">Midnight Dark</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap gap-2">
+                                <button type="button" onclick="window.DevToolsApp.renderOgCanvas('og')" class="px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">Preview OG Banner</button>
+                                <button type="button" onclick="window.DevToolsApp.renderOgCanvas('icon')" class="px-4 py-2.5 rounded-xl bg-slate-800 text-white text-xs font-bold">Preview Favicon</button>
+                                <button type="button" onclick="window.DevToolsApp.downloadOgCanvas()" class="px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold"><i class="fa-solid fa-download mr-1"></i> Download PNG</button>
+                            </div>
+                        </div>
+                        <div class="bg-slate-100 rounded-2xl p-4 border border-slate-200 flex items-center justify-center">
+                            <canvas id="og-canvas" width="1200" height="630" class="w-full h-auto rounded-xl shadow-md bg-white"></canvas>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Tool 4: robots.txt / .htaccess / Privacy Policy -->
+                <section id="panel-seo" class="tool-panel hidden">
+                    <div class="bg-white rounded-3xl border border-slate-200 p-5 md:p-6 shadow-sm space-y-4">
+                        <h2 class="font-extrabold text-slate-900 flex items-center gap-2"><i class="fa-solid fa-file-code text-indigo-600"></i> robots.txt, .htaccess &amp; Privacy Policy Generator</h2>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                            <div><label class="text-xs font-bold uppercase text-slate-500">Site Name</label><input type="text" id="seo-site" value="My Dev Project" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 text-sm"></div>
+                            <div><label class="text-xs font-bold uppercase text-slate-500">Domain URL</label><input type="text" id="seo-url" value="https://example.com" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 text-sm"></div>
+                            <div><label class="text-xs font-bold uppercase text-slate-500">Contact Email</label><input type="text" id="seo-email" value="support@example.com" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 text-sm"></div>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" onclick="window.DevToolsApp.genFile('robots')" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">Generate robots.txt</button>
+                            <button type="button" onclick="window.DevToolsApp.genFile('htaccess')" class="px-4 py-2 rounded-xl bg-slate-800 text-white text-xs font-bold">Generate .htaccess (HTTPS + Gzip)</button>
+                            <button type="button" onclick="window.DevToolsApp.genFile('privacy')" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Generate Privacy Policy</button>
+                            <button type="button" onclick="window.copyText(document.getElementById('seo-out').value, 'Generated File')" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Copy Code</button>
+                        </div>
+                        <textarea id="seo-out" rows="12" readonly class="w-full p-4 rounded-2xl border border-slate-200 font-mono text-xs bg-slate-50 outline-none"></textarea>
+                    </div>
+                </section>
+            `;
+
+            // Tab switching
+            document.querySelectorAll('.tool-tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const target = btn.getAttribute('data-tool');
+                    document.querySelectorAll('.tool-tab-btn').forEach(b => {
+                        b.className = b === btn
+                            ? 'tool-tab-btn px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold shadow-sm'
+                            : 'tool-tab-btn px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold';
+                    });
+                    document.querySelectorAll('.tool-panel').forEach(p => p.classList.add('hidden'));
+                    document.getElementById('panel-' + target)?.classList.remove('hidden');
+                });
+            });
+
+            function runPlayground() {
+                const frame = document.getElementById('pg-frame');
+                const h = document.getElementById('pg-html').value;
+                const c = document.getElementById('pg-css').value;
+                const j = document.getElementById('pg-js').value;
+                frame.srcdoc = `<!DOCTYPE html><html><head><style>${c}</style></head><body>${h}<script>${j}<\/script></body></html>`;
+            }
+            document.getElementById('pg-run-btn').addEventListener('click', runPlayground);
+            document.getElementById('pg-mob-btn').addEventListener('click', () => { document.getElementById('pg-frame').style.maxWidth = '375px'; });
+            document.getElementById('pg-desk-btn').addEventListener('click', () => { document.getElementById('pg-frame').style.maxWidth = '100%'; });
+            runPlayground();
+
+            let lastCanvasMode = 'og';
+            window.DevToolsApp = {
+                jsonFmt(pretty) {
+                    const inp = document.getElementById('tk-input').value;
+                    const out = document.getElementById('tk-output');
+                    try { out.value = JSON.stringify(JSON.parse(inp), null, pretty ? 2 : 0); }
+                    catch (e) { out.value = 'Invalid JSON: ' + e.message; }
+                },
+                b64(enc) {
+                    const inp = document.getElementById('tk-input').value;
+                    const out = document.getElementById('tk-output');
+                    try {
+                        out.value = enc
+                            ? btoa(unescape(encodeURIComponent(inp)))
+                            : decodeURIComponent(escape(atob(inp.trim())));
+                    } catch (e) { out.value = 'Base64 Error: ' + e.message; }
+                },
+                decodeJwt() {
+                    const inp = document.getElementById('tk-input').value.trim();
+                    const out = document.getElementById('tk-output');
+                    try {
+                        const parts = inp.split('.');
+                        if (parts.length < 2) throw new Error('Expected header.payload.signature');
+                        const dec = s => JSON.parse(atob(s.replace(/-/g, '+').replace(/_/g, '/')));
+                        out.value = JSON.stringify({ header: dec(parts[0]), payload: dec(parts[1]) }, null, 2);
+                    } catch (e) { out.value = 'JWT Error: ' + e.message; }
+                },
+                async sha256() {
+                    const inp = document.getElementById('tk-input').value;
+                    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(inp));
+                    document.getElementById('tk-output').value = Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+                },
+                genEnvSecrets() {
+                    const hex = n => Array.from(crypto.getRandomValues(new Uint8Array(n))).map(b => b.toString(16).padStart(2, '0')).join('');
+                    document.getElementById('env-output').value = [
+                        `APP_KEY=base64:${btoa(hex(24))}`,
+                        `JWT_SECRET=${hex(32)}`,
+                        `WEBHOOK_SECRET=whsec_${hex(20)}`,
+                        `API_TOKEN=dbx_live_${hex(24)}`,
+                        `ENCRYPTION_KEY=${hex(16)}`,
+                        `ADMIN_PASSWORD=${hex(6).toUpperCase()}#${hex(4)}`
+                    ].join('\n');
+                },
+                renderOgCanvas(mode = 'og') {
+                    lastCanvasMode = mode;
+                    const cv = document.getElementById('og-canvas');
+                    const ctx = cv.getContext('2d');
+                    const title = document.getElementById('og-title').value || 'Dev-Box';
+                    const sub = document.getElementById('og-sub').value || '';
+                    const badge = document.getElementById('og-badge').value || '';
+                    const theme = document.getElementById('og-theme').value;
+                    const grads = {
+                        indigo: ['#312e81', '#4f46e5', '#7c3aed'],
+                        emerald: ['#064e3b', '#059669', '#0d9488'],
+                        amber: ['#78350f', '#d97706', '#ea580c'],
+                        dark: ['#020617', '#0f172a', '#1e293b']
+                    }[theme];
+
+                    if (mode === 'icon') {
+                        cv.width = 512; cv.height = 512;
+                        const g = ctx.createLinearGradient(0, 0, 512, 512);
+                        g.addColorStop(0, grads[0]); g.addColorStop(1, grads[2]);
+                        ctx.fillStyle = g;
+                        ctx.beginPath(); ctx.roundRect(0, 0, 512, 512, 110); ctx.fill();
+                        ctx.fillStyle = '#ffffff';
+                        ctx.font = '800 220px Inter, sans-serif';
+                        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                        ctx.fillText((title.trim().slice(0, 2) || 'DB').toUpperCase(), 256, 268);
+                        return;
+                    }
+                    cv.width = 1200; cv.height = 630;
+                    const g = ctx.createLinearGradient(0, 0, 1200, 630);
+                    g.addColorStop(0, grads[0]); g.addColorStop(0.5, grads[1]); g.addColorStop(1, grads[2]);
+                    ctx.fillStyle = g; ctx.fillRect(0, 0, 1200, 630);
+                    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+                    ctx.beginPath(); ctx.arc(1050, 120, 220, 0, Math.PI * 2); ctx.fill();
+                    if (badge) {
+                        ctx.fillStyle = 'rgba(255,255,255,0.2)';
+                        ctx.beginPath(); ctx.roundRect(80, 120, 240, 46, 23); ctx.fill();
+                        ctx.fillStyle = '#fde68a'; ctx.font = '800 20px Inter, sans-serif';
+                        ctx.textAlign = 'left'; ctx.fillText(badge.toUpperCase().slice(0, 22), 104, 150);
+                    }
+                    ctx.fillStyle = '#ffffff'; ctx.font = '800 66px Inter, sans-serif';
+                    ctx.fillText(title.slice(0, 32), 80, 275);
+                    ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.font = '500 32px Inter, sans-serif';
+                    ctx.fillText(sub.slice(0, 58), 80, 345);
+                },
+                downloadOgCanvas() {
+                    const a = document.createElement('a');
+                    a.download = lastCanvasMode === 'icon' ? 'favicon-512.png' : 'og-banner-1200x630.png';
+                    a.href = document.getElementById('og-canvas').toDataURL('image/png');
+                    a.click();
+                },
+                genFile(kind) {
+                    const name = document.getElementById('seo-site').value || 'My Site';
+                    const url = (document.getElementById('seo-url').value || 'https://example.com').replace(/\/+$/, '');
+                    const email = document.getElementById('seo-email').value || 'support@example.com';
+                    const out = document.getElementById('seo-out');
+                    if (kind === 'robots') {
+                        out.value = `User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\n\nSitemap: ${url}/sitemap.xml`;
+                    } else if (kind === 'htaccess') {
+                        out.value = `RewriteEngine On\nRewriteCond %{HTTPS} off\nRewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]\n\n<IfModule mod_deflate.c>\n  AddOutputFilterByType DEFLATE text/html text/css application/javascript application/json\n</IfModule>`;
+                    } else {
+                        out.value = `Privacy Policy for ${name}\nEffective Date: ${new Date().toISOString().slice(0, 10)}\n\n1. Information We Collect\n${name} (${url}) collects only essential account details (username, email) and order metadata required to deliver digital products.\n\n2. Cookies & Local Storage\nWe use browser storage for session continuity, currency preferences, and saved items.\n\n3. Contact\nFor data requests, email ${email}.`;
+                    }
+                }
+            };
+            window.DevToolsApp.genEnvSecrets();
+            window.DevToolsApp.renderOgCanvas('og');
+            window.DevToolsApp.genFile('robots');
+        })();
+    </script>
+</body>
+</html>
