@@ -65,9 +65,9 @@
         <div id="sidebar-backdrop" onclick="window.DevBoxAdmin.toggleSidebar(false)" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 hidden lg:hidden"></div>
 
         <!-- Sidebar -->
-        <aside id="admin-sidebar" class="fixed lg:sticky top-0 left-0 z-50 w-72 h-[100dvh] lg:h-screen bg-slate-900 text-slate-200 flex flex-col overflow-hidden transform -translate-x-full lg:translate-x-0 transition-all duration-200 flex-shrink-0">
-            <div class="h-16 px-4 border-b border-slate-800 flex items-center justify-between gap-2">
-                <a href="index.html" class="flex items-center gap-2.5 min-w-0">
+        <aside id="admin-sidebar" class="fixed lg:sticky top-0 left-0 z-50 w-72 h-[100dvh] lg:h-screen bg-slate-900 border-r border-slate-800 text-slate-200 flex flex-col overflow-hidden transform -translate-x-full lg:translate-x-0 transition-all duration-200 flex-shrink-0">
+            <div id="sidebar-header-row" class="h-16 px-4 border-b border-slate-800 flex items-center justify-between gap-2 flex-shrink-0">
+                <a id="sidebar-brand-link" href="index.html" class="flex items-center gap-2.5 min-w-0">
                     <div class="w-9 h-9 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-500 flex items-center justify-center text-white font-extrabold shadow-md flex-shrink-0">
                         <i class="fa-solid fa-bolt"></i>
                     </div>
@@ -76,22 +76,22 @@
                         <p class="text-[10px] font-semibold text-indigo-400 uppercase tracking-wider truncate">Hybrid CMS</p>
                     </div>
                 </a>
-                <button type="button" id="sidebar-fold-btn" onclick="window.DevBoxAdmin.toggleSidebarCollapse()" title="Fold / Expand Menu"
-                    class="hidden lg:flex w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 items-center justify-center flex-shrink-0 transition">
+                <button type="button" id="sidebar-fold-btn" onclick="window.DevBoxAdmin.toggleSidebarCollapse()" title="Expand / Collapse Menu"
+                    class="hidden lg:flex w-9 h-9 rounded-xl bg-slate-800 hover:bg-indigo-600 text-slate-200 items-center justify-center flex-shrink-0 transition">
                     <i id="sidebar-fold-icon" class="fa-solid fa-angles-left text-xs"></i>
                 </button>
-                <button type="button" onclick="window.DevBoxAdmin.toggleSidebar(false)" class="lg:hidden w-8 h-8 rounded-lg bg-slate-800 text-slate-400 flex items-center justify-center flex-shrink-0">
+                <button type="button" onclick="window.DevBoxAdmin.toggleSidebar(false)" aria-label="Close Menu" class="lg:hidden w-9 h-9 rounded-xl bg-slate-800 text-slate-300 flex items-center justify-center flex-shrink-0">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
 
             <nav id="admin-nav" class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 space-y-1 text-sm"></nav>
 
-            <div id="sidebar-footer-actions" class="p-3 border-t border-slate-800 space-y-2">
-                <a href="index.html" target="_blank" title="View Live Site" class="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs transition">
+            <div id="sidebar-footer-actions" class="p-3 border-t border-slate-800 space-y-2 flex-shrink-0">
+                <a href="index.html" target="_blank" title="View Live Site" class="admin-footer-btn flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs transition">
                     <i class="fa-solid fa-arrow-up-right-from-square"></i> <span class="admin-side-label">View Live Site</span>
                 </a>
-                <button type="button" onclick="window.DevBoxAdmin.adminLogout()" title="Sign Out" class="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 font-semibold text-xs transition">
+                <button type="button" onclick="window.DevBoxAdmin.adminLogout()" title="Sign Out" class="admin-footer-btn flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 font-semibold text-xs transition">
                     <i class="fa-solid fa-right-from-bracket"></i> <span class="admin-side-label">Sign Out</span>
                 </button>
             </div>
@@ -102,11 +102,11 @@
             <!-- Top Bar -->
             <header class="sticky top-0 z-30 h-16 admin-card bg-white border-b border-slate-200 px-3 sm:px-4 md:px-6 flex items-center justify-between gap-2 sm:gap-3">
                 <div class="flex items-center gap-2 sm:gap-3 min-w-0">
-                    <button type="button" onclick="window.DevBoxAdmin.toggleSidebar(true)" aria-label="Open Menu" class="lg:hidden w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center flex-shrink-0">
-                        <i class="fa-solid fa-bars"></i>
+                    <button type="button" onclick="window.DevBoxAdmin.toggleSidebar(true)" aria-label="Open Menu" class="lg:hidden inline-flex items-center gap-1.5 px-3 h-9 rounded-xl bg-slate-100 admin-surface text-slate-700 text-xs font-bold flex-shrink-0">
+                        <i class="fa-solid fa-bars"></i> <span>Menu</span>
                     </button>
-                    <button type="button" onclick="window.DevBoxAdmin.toggleSidebarCollapse()" title="Toggle Menu Width (Full View)" class="hidden lg:flex w-9 h-9 rounded-xl border border-slate-200 admin-surface text-slate-600 hover:text-indigo-600 items-center justify-center flex-shrink-0 transition">
-                        <i class="fa-solid fa-bars-staggered text-sm"></i>
+                    <button type="button" id="topbar-menu-btn" onclick="window.DevBoxAdmin.toggleSidebarCollapse()" title="Toggle Menu Width" class="hidden lg:inline-flex items-center gap-2 px-3 h-9 rounded-xl border border-slate-200 admin-surface text-slate-600 hover:text-indigo-600 text-xs font-bold flex-shrink-0 transition">
+                        <i class="fa-solid fa-bars text-sm"></i> <span id="topbar-menu-label">Menu</span>
                     </button>
                     <h2 id="admin-page-title" class="text-sm sm:text-base md:text-lg font-extrabold truncate">Dashboard Overview</h2>
                 </div>

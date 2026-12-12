@@ -133,16 +133,26 @@
 
     function applySidebarCollapse() {
         const sb = document.getElementById('admin-sidebar');
+        const headerRow = document.getElementById('sidebar-header-row');
+        const brandLink = document.getElementById('sidebar-brand-link');
         const brandText = document.getElementById('sidebar-brand-text');
         const foldIcon = document.getElementById('sidebar-fold-icon');
+        const topMenuLbl = document.getElementById('topbar-menu-label');
         const content = document.getElementById('admin-content');
         if (!sb) return;
         const collapsed = !!state.sidebarCollapsed;
         sb.classList.toggle('lg:w-20', collapsed);
         sb.classList.toggle('w-72', !collapsed);
+        if (headerRow) {
+            headerRow.classList.toggle('lg:justify-center', collapsed);
+            headerRow.classList.toggle('justify-between', !collapsed);
+        }
+        if (brandLink) brandLink.classList.toggle('lg:hidden', collapsed);
         if (brandText) brandText.classList.toggle('lg:hidden', collapsed);
         if (foldIcon) foldIcon.className = collapsed ? 'fa-solid fa-angles-right text-xs' : 'fa-solid fa-angles-left text-xs';
+        if (topMenuLbl) topMenuLbl.textContent = collapsed ? 'Expand Menu' : 'Menu';
         document.querySelectorAll('.admin-side-label').forEach(el => el.classList.toggle('lg:hidden', collapsed));
+        document.querySelectorAll('.admin-footer-btn').forEach(el => el.classList.toggle('lg:gap-0', collapsed));
         if (content) {
             content.classList.toggle('max-w-full', collapsed);
             content.classList.toggle('max-w-7xl', !collapsed);
@@ -222,7 +232,7 @@
             const heldCount = item.id === 'importer' ? ((state.data && state.data.importedDrafts) || []).length : 0;
             return `
                 <button type="button" onclick="window.DevBoxAdmin.switchTab('${item.id}')" title="${item.label}"
-                    class="w-full flex items-center ${c ? 'lg:justify-center px-3 lg:px-0' : 'gap-3 px-3.5'} gap-3 py-2.5 rounded-xl font-semibold transition ${active ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}">
+                    class="w-full flex items-center ${c ? 'lg:justify-center lg:gap-0 px-3 lg:px-0' : 'gap-3 px-3.5'} py-2.5 rounded-xl font-semibold transition ${active ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}">
                     <i class="${item.icon} w-5 text-center flex-shrink-0"></i>
                     <span class="truncate flex-1 text-left ${c ? 'lg:hidden' : ''}">${item.label}</span>
                     ${heldCount > 0 && !c ? `<span class="px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold">${heldCount}</span>` : ''}
