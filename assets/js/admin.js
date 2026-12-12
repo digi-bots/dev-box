@@ -3926,22 +3926,33 @@
                         </div>
                     </div>
 
-                    <div class="pt-3 border-t border-slate-100 space-y-2">
-                        <h4 class="font-extrabold text-xs uppercase text-sky-600 flex items-center gap-1.5"><i class="fa-brands fa-telegram"></i> Instant Admin Telegram Bot Alerts</h4>
+                    <div class="pt-3 border-t border-slate-100 space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h4 class="font-extrabold text-xs uppercase text-sky-600 flex items-center gap-1.5"><i class="fa-brands fa-telegram"></i> Instant Admin Telegram Bot Alerts</h4>
+                            <button type="button" onclick="window.DevBoxAdmin.openTelegramWorkerModal()" class="px-2.5 py-1 rounded-lg bg-sky-100 text-sky-700 text-[11px] font-bold hover:bg-sky-200 transition">
+                                <i class="fa-solid fa-book-open mr-1"></i> Worker Setup Guide &amp; Code
+                            </button>
+                        </div>
                         <label class="flex items-center gap-2 text-xs font-bold"><input type="checkbox" id="tg-en" ${(state.data.telegramNotifyConfig?.enabled) ? 'checked' : ''}> Enable Instant Telegram Notifications</label>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                            <div class="sm:col-span-2">
-                                <label class="block text-[10px] font-bold uppercase mb-1">Relay Webhook URL (Cloudflare Worker / Server — keeps Bot Token 100% hidden)</label>
-                                <input type="text" id="tg-webhook" value="${escapeHtml(state.data.telegramNotifyConfig?.webhookUrl || '')}" placeholder="https://your-worker.workers.dev (or leave blank on Node server)" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none">
-                            </div>
+                        <div class="space-y-2 text-xs">
                             <div>
-                                <label class="block text-[10px] font-bold uppercase mb-1">Bot Token (Admin-Private / Hybrid Server)</label>
-                                <input type="password" id="tg-token" value="${escapeHtml(state.data.telegramNotifyConfig?.botToken || '')}" placeholder="123456:ABC-DEF..." class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none">
+                                <label class="block text-[10px] font-bold uppercase mb-1">Cloudflare Worker Webhook URL (Keeps Bot Token &amp; Chat ID 100% Hidden)</label>
+                                <input type="url" id="tg-webhook" value="${escapeHtml(state.data.telegramNotifyConfig?.webhookUrl || '')}" placeholder="https://devbox-alerts.yourname.workers.dev" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none font-mono">
+                                <p class="text-[10px] admin-muted text-slate-400 mt-1">Paste your deployed Cloudflare Worker URL here. Click <strong>Worker Setup Guide &amp; Code</strong> above for 1-minute setup.</p>
                             </div>
-                            <div>
-                                <label class="block text-[10px] font-bold uppercase mb-1">Admin Chat ID</label>
-                                <input type="text" id="tg-chat" value="${escapeHtml(state.data.telegramNotifyConfig?.chatId || '')}" placeholder="e.g. 581294021" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none">
-                            </div>
+                            <details class="rounded-xl border border-slate-200 admin-surface p-2.5">
+                                <summary class="cursor-pointer text-[11px] font-bold text-slate-500">Optional: Node.js Hybrid Server Fallback (leave blank if using Worker URL)</summary>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
+                                    <div>
+                                        <label class="block text-[10px] font-bold uppercase mb-1">Bot Token (Node Server Only)</label>
+                                        <input type="password" id="tg-token" value="${escapeHtml(state.data.telegramNotifyConfig?.botToken || '')}" placeholder="123456:ABC-DEF..." class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] font-bold uppercase mb-1">Admin Chat ID (Node Server Only)</label>
+                                        <input type="text" id="tg-chat" value="${escapeHtml(state.data.telegramNotifyConfig?.chatId || '')}" placeholder="e.g. 581294021" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none">
+                                    </div>
+                                </div>
+                            </details>
                         </div>
                         <div class="flex flex-wrap gap-3 text-xs pt-1">
                             <label class="flex items-center gap-1.5 font-semibold"><input type="checkbox" id="tg-ord" ${(state.data.telegramNotifyConfig?.onOrder !== false) ? 'checked' : ''}> Orders/VIP</label>
@@ -3949,9 +3960,11 @@
                             <label class="flex items-center gap-1.5 font-semibold"><input type="checkbox" id="tg-brk" ${(state.data.telegramNotifyConfig?.onBrokenLink !== false) ? 'checked' : ''}> Broken Links</label>
                             <label class="flex items-center gap-1.5 font-semibold"><input type="checkbox" id="tg-sub" ${(state.data.telegramNotifyConfig?.onScriptSubmit !== false) ? 'checked' : ''}> User Scripts</label>
                         </div>
-                        <button type="button" onclick="window.DevBoxAdmin.testTelegramAlert()" class="px-3.5 py-2 rounded-xl bg-sky-50 border border-sky-200 text-sky-700 text-xs font-bold hover:bg-sky-100">
-                            <i class="fa-brands fa-telegram mr-1"></i> Send Test Telegram Alert
-                        </button>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" onclick="window.DevBoxAdmin.testTelegramAlert()" class="px-3.5 py-2 rounded-xl bg-sky-50 border border-sky-200 text-sky-700 text-xs font-bold hover:bg-sky-100">
+                                <i class="fa-brands fa-telegram mr-1"></i> Send Test Telegram Alert
+                            </button>
+                        </div>
                     </div>
 
                     <div class="pt-3 border-t border-slate-100 space-y-2">
@@ -4376,6 +4389,59 @@
             });
             toast(found ? `Parsed ${found} Firebase fields!` : 'Could not find Firebase keys in snippet.');
         },
+        openTelegramWorkerModal: () => {
+            const workerCode = `export default {
+  async fetch(request) {
+    if (request.method === 'OPTIONS') {
+      return new Response(null, {
+        headers: {
+          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Allow-Methods': 'POST, OPTIONS',
+          'Access-Control-Allow-Headers': 'Content-Type'
+        }
+      });
+    }
+    if (request.method !== 'POST') return new Response('Dev-Box Telegram Relay OK');
+    const { text } = await request.json();
+    const BOT_TOKEN = 'PASTE_YOUR_BOT_TOKEN_HERE';
+    const CHAT_ID = 'PASTE_YOUR_ADMIN_CHAT_ID_HERE';
+
+    const tg = await fetch(\`https://api.telegram.org/bot\${BOT_TOKEN}/sendMessage\`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: CHAT_ID,
+        text: String(text || 'Dev-Box Alert').slice(0, 3800),
+        parse_mode: 'HTML',
+        disable_web_page_preview: true
+      })
+    });
+    const out = await tg.json().catch(() => ({}));
+    return new Response(JSON.stringify({ ok: !!out.ok }), {
+      status: tg.ok ? 200 : 502,
+      headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
+    });
+  }
+};`;
+            openModal(`
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-lg font-extrabold flex items-center gap-2"><i class="fa-brands fa-telegram text-sky-500"></i> Free Cloudflare Worker Setup</h3>
+                    <button type="button" onclick="window.DevBoxAdmin.closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <ol class="text-xs text-slate-600 space-y-1.5 list-decimal pl-4 mb-3">
+                    <li>Telegram-এ <strong>@BotFather</strong> থেকে Bot Token নিন (পুরোনো বটও চলবে) এবং আপনার বটে একবার <strong>/start</strong> দিন।</li>
+                    <li><strong>@userinfobot</strong>-এ <code>/start</code> পাঠিয়ে আপনার সংখ্যার <strong>Admin Chat ID</strong> নিন।</li>
+                    <li><a href="https://dash.cloudflare.com" target="_blank" rel="noopener" class="text-indigo-600 font-bold underline">dash.cloudflare.com</a> → <strong>Workers &amp; Pages → Create Worker</strong>-এ গিয়ে নিচের কোডটি পেস্ট করুন।</li>
+                    <li>কোডের ভেতরে আপনার <code>BOT_TOKEN</code> এবং <code>CHAT_ID</code> বসিয়ে <strong>Deploy</strong> দিন।</li>
+                    <li>Worker-এর পাওয়া <code>https://....workers.dev</code> লিংকটি Admin-এর <strong>Cloudflare Worker Webhook URL</strong> বক্সে বসিয়ে <strong>Save</strong> করুন ও <strong>Send Test Telegram Alert</strong> চাপুন!</li>
+                </ol>
+                <pre id="tg-worker-code-pre" class="p-3 rounded-xl bg-slate-900 text-sky-300 text-[11px] font-mono overflow-x-auto max-h-64">${Store.escapeHtml(workerCode)}</pre>
+                <div class="flex justify-end gap-2 mt-4">
+                    <button type="button" onclick="window.DevBoxAdmin.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold">Close</button>
+                    <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('tg-worker-code-pre').textContent); window.DevBoxAdmin.closeModal();" class="px-4 py-2 rounded-xl bg-sky-600 text-white text-xs font-bold">Copy Worker Code</button>
+                </div>
+            `);
+        },
         openFirestoreRulesModal: async () => {
             let rulesText = '';
             try {
@@ -4695,18 +4761,34 @@
             }
         },
         testTelegramAlert: async () => {
-            const tgCfg = Object.assign({}, state.data.telegramNotifyConfig || {}, {
-                enabled: true,
-                webhookUrl: document.getElementById('tg-webhook')?.value.trim() || state.data.telegramNotifyConfig?.webhookUrl || '',
-                botToken: document.getElementById('tg-token')?.value.trim() || state.data.telegramNotifyConfig?.botToken || '',
-                chatId: document.getElementById('tg-chat')?.value.trim() || state.data.telegramNotifyConfig?.chatId || ''
-            });
-            const tempData = Object.assign({}, state.data, { telegramNotifyConfig: tgCfg });
-            const ok = await Store.sendTelegramAlert(tempData, null, 'Admin Test Alert', [
-                'Status: Connected successfully!',
-                `Time: ${new Date().toLocaleString()}`
-            ]);
-            toast(ok ? 'Test Telegram alert sent!' : 'Could not send: configure Webhook URL or run on Node Hybrid server.', !ok);
+            const webhookUrl = (document.getElementById('tg-webhook')?.value || state.data.telegramNotifyConfig?.webhookUrl || '').trim();
+            const botToken = (document.getElementById('tg-token')?.value || state.data.telegramNotifyConfig?.botToken || '').trim();
+            const chatId = (document.getElementById('tg-chat')?.value || state.data.telegramNotifyConfig?.chatId || '').trim();
+            const text = `<b>[Dev-Box] Admin Test Alert</b>\nStatus: Connected successfully!\nTime: ${new Date().toLocaleString()}`;
+            if (webhookUrl) {
+                try {
+                    const res = await fetch(webhookUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ text, title: 'Admin Test Alert', eventKey: 'test' })
+                    });
+                    const out = await res.json().catch(() => ({}));
+                    if (res.ok && out.ok !== false) {
+                        toast('Test Telegram alert sent via Cloudflare Worker!');
+                    } else {
+                        toast('Worker returned an error. Verify BOT_TOKEN & CHAT_ID inside your Worker.', true);
+                    }
+                } catch (e) {
+                    toast('Failed to reach Worker URL: ' + e.message, true);
+                }
+                return;
+            }
+            if (Store.isHybridServer()) {
+                const ok = await Store.sendTelegramAlert(Object.assign({}, state.data, { telegramNotifyConfig: { enabled: true, botToken, chatId } }), null, 'Admin Test Alert', ['Status: Connected via Node server!']);
+                toast(ok ? 'Test Telegram alert sent!' : 'Server alert failed: check Bot Token & Chat ID.', !ok);
+                return;
+            }
+            toast('Paste your Cloudflare Worker Webhook URL first (click "Worker Setup Guide & Code").', true);
         },
         rebuildSeoFiles: async () => {
             const base = (document.getElementById('seo-base')?.value.trim() || state.data.seoConfig?.canonicalBaseUrl || 'https://dev.adbox.pro.bd').replace(/\/+$/, '');
