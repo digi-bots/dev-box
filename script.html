@@ -8,7 +8,7 @@
     <link rel="icon" href="assets/uploads/branding/dev-box-favicon.png">
     <link rel="apple-touch-icon" href="assets/uploads/branding/dev-box-favicon.png">
     <link rel="manifest" href="manifest.json">
-    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="assets/css/tailwind.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/app.css">
@@ -61,6 +61,45 @@
             }
             if (lbl) lbl.textContent = res.saved ? 'Saved' : 'Save';
             window.showToast(res.saved ? 'Added to Saved Scripts!' : 'Removed from Saved Scripts');
+        }
+
+        function openBrokenReportModal() {
+            const { escapeHtml, getCurrentUser } = window.DevBoxStore;
+            if (!getCurrentUser()) {
+                openLoginPromptModal(`script.html?slug=${currentScript.slug}`, 'Login to Report Broken Link', 'Please sign in so we can notify you once the download link is fixed.');
+                return;
+            }
+            const modal = document.getElementById('action-modal');
+            const body = document.getElementById('action-modal-body');
+            modal.classList.remove('hidden');
+            body.innerHTML = `
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-lg font-extrabold text-slate-900"><i class="fa-solid fa-link-slash text-rose-500 mr-1.5"></i> Report Broken Link</h3>
+                    <button type="button" onclick="closeActionModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <form id="broken-report-form" class="space-y-4">
+                    <p class="text-xs text-slate-500">Reporting issue for <strong class="text-slate-800">${escapeHtml(currentScript.title)}</strong>. Admin will be alerted immediately.</p>
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-slate-600 mb-1">What happened?</label>
+                        <textarea id="br-note" rows="3" required placeholder="e.g. Google Drive / Mega link expired, 404 error, wrong ZIP password..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-indigo-500"></textarea>
+                    </div>
+                    <button type="submit" class="w-full py-3 rounded-xl bg-rose-600 text-white font-bold text-sm hover:bg-rose-700 transition">Send Report to Admin</button>
+                </form>
+            `;
+            document.getElementById('broken-report-form').onsubmit = async (e) => {
+                e.preventDefault();
+                try {
+                    await window.DevBoxStore.submitBrokenReport(currentData, {
+                        scriptSlug: currentScript.slug,
+                        scriptTitle: currentScript.title,
+                        note: document.getElementById('br-note').value.trim()
+                    });
+                    closeActionModal();
+                    window.showToast('Broken link report sent to Admin! Thank you.');
+                } catch (err) {
+                    window.showToast(err.message || 'Failed to submit report.');
+                }
+            };
         }
 
         function openLoginPromptModal(targetRedirect, customTitle, customDesc) {
@@ -267,6 +306,9 @@
                 `;
                 return;
             }
+            if (window.DevBoxStore.ensureScriptSecret) {
+                await window.DevBoxStore.ensureScriptSecret(currentData, currentScript);
+            }
             const licenseKey = entry.licenseKey || ('DB-' + Math.random().toString(36).substring(2, 6).toUpperCase() + '-' + Math.random().toString(36).substring(2, 6).toUpperCase());
             const zipPass = entry.zipPassword || currentScript.zip_password || 'dev-box-open-source';
             const dlUrl = (entry.deliveryUrl && entry.deliveryUrl !== '#' ? entry.deliveryUrl : null) || (currentScript.download_url && currentScript.download_url !== '#' ? currentScript.download_url : null);
@@ -339,9 +381,40 @@
             const proCfg = evCfg.proMonthly || {};
             const hasApproved = orderStatus && (orderStatus.status === 'approved' || !orderStatus.status);
             const hasPending = orderStatus && orderStatus.status === 'pending';
+            if ((hasApproved || isVipUser) && window.DevBoxStore.ensureScriptSecret) {
+                await window.DevBoxStore.ensureScriptSecret(currentData, currentScript);
+            }
             const dlUrl = (orderStatus && orderStatus.deliveryUrl && orderStatus.deliveryUrl !== '#' ? orderStatus.deliveryUrl : null) || (currentScript.download_url && currentScript.download_url !== '#' ? currentScript.download_url : null);
             const zipPass = (orderStatus && orderStatus.zipPassword) || currentScript.zip_password || 'dev-box-open-source';
             const licenseKey = (orderStatus && orderStatus.licenseKey) || '';
+
+            // Dynamic JSON-LD Schema for Google SEO
+            const seoCfg = currentData.seoConfig || {};
+            const engCfg = currentData.engagementConfig || {};
+            const ratingSum = window.DevBoxStore.getScriptRatingSummary(currentData, currentScript.slug);
+            if (seoCfg.enableJsonLd !== false) {
+                const ld = {
+                    '@context': 'https://schema.org',
+                    '@type': 'SoftwareApplication',
+                    name: currentScript.title,
+                    applicationCategory: currentScript.category_name || 'DeveloperApplication',
+                    operatingSystem: 'Web, Cross-Platform',
+                    description: (currentScript.description || '').slice(0, 260),
+                    image: currentScript.thumbnail,
+                    offers: {
+                        '@type': 'Offer',
+                        price: String(Number(currentScript.min_donation || 1).toFixed(2)),
+                        priceCurrency: 'USD'
+                    }
+                };
+                if (ratingSum.count > 0) {
+                    ld.aggregateRating = { '@type': 'AggregateRating', ratingValue: String(ratingSum.avg), reviewCount: String(ratingSum.count) };
+                }
+                const ldEl = document.createElement('script');
+                ldEl.type = 'application/ld+json';
+                ldEl.textContent = JSON.stringify(ld);
+                document.head.appendChild(ldEl);
+            }
 
             const related = scripts
                 .filter(s => s.slug !== currentScript.slug && s.status !== 'draft')
@@ -668,11 +741,24 @@
                                 <span class="inline-flex items-center gap-2 px-5 py-2.5 bg-slate-50 text-slate-600 rounded-xl border border-slate-200 font-semibold text-sm shadow-sm">
                                     <i class="fa-regular fa-clock text-slate-400"></i> Updated ${escapeHtml(currentScript.updated_at)}
                                 </span>
+                                ${ratingSum.count > 0 ? `
+                                    <a href="#reviews-section" class="inline-flex items-center gap-1.5 px-4 py-2.5 bg-amber-50 text-amber-800 rounded-xl border border-amber-200 font-bold text-sm shadow-sm">
+                                        <i class="fa-solid fa-star text-amber-500"></i> ${ratingSum.avg} <span class="text-xs font-medium text-amber-700">(${ratingSum.count})</span>
+                                    </a>
+                                ` : ''}
+                                ${engCfg.enableWishlist !== false ? `
                                 <button type="button" id="wishlist-toggle-btn" onclick="handleToggleWishlist()"
                                     class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border font-bold text-sm shadow-sm transition ${window.DevBoxStore.isWishlisted(currentScript.slug) ? 'bg-rose-50 text-rose-600 border-rose-200' : 'bg-white text-slate-600 border-slate-200 hover:border-rose-300 hover:text-rose-600'}">
                                     <i class="${window.DevBoxStore.isWishlisted(currentScript.slug) ? 'fa-solid fa-heart text-rose-500' : 'fa-regular fa-heart'}"></i>
                                     <span id="wishlist-toggle-label">${window.DevBoxStore.isWishlisted(currentScript.slug) ? 'Saved' : 'Save'}</span>
                                 </button>
+                                ` : ''}
+                                ${engCfg.enableBrokenLinkReport !== false ? `
+                                <button type="button" onclick="openBrokenReportModal()"
+                                    class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-500 hover:text-rose-600 hover:border-rose-200 font-semibold text-xs sm:text-sm shadow-sm transition">
+                                    <i class="fa-solid fa-link-slash"></i> Report Broken Link
+                                </button>
+                                ` : ''}
                             </div>
                         </div>
 
@@ -696,6 +782,58 @@
                                 </ul>
                             </div>
                         </div>
+
+                        ${engCfg.enableReviews !== false ? `
+                        <!-- Verified Ratings & Reviews -->
+                        <div id="reviews-section" class="bg-white rounded-3xl p-6 md:p-8 border border-slate-200 shadow-sm space-y-5">
+                            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                                <div>
+                                    <h2 class="text-xl font-bold text-slate-900 flex items-center gap-2">
+                                        <i class="fa-solid fa-star text-amber-500"></i> Ratings &amp; Reviews
+                                    </h2>
+                                    <p class="text-xs text-slate-500 mt-0.5">${ratingSum.count ? `Average ${ratingSum.avg} / 5.0 from ${ratingSum.count} review(s)` : 'Be the first developer to review this script!'}</p>
+                                </div>
+                                ${ratingSum.count ? `<div class="px-3.5 py-1.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 font-extrabold text-sm"><i class="fa-solid fa-star text-amber-500 mr-1"></i> ${ratingSum.avg}</div>` : ''}
+                            </div>
+
+                            <form id="review-form" class="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-3">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <span class="text-xs font-bold uppercase text-slate-600">Your Rating</span>
+                                    <select id="rev-rating" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-amber-600 outline-none">
+                                        <option value="5">★★★★★ (5/5 Excellent)</option>
+                                        <option value="4">★★★★☆ (4/5 Good)</option>
+                                        <option value="3">★★★☆☆ (3/5 Average)</option>
+                                        <option value="2">★★☆☆☆ (2/5 Fair)</option>
+                                        <option value="1">★☆☆☆☆ (1/5 Poor)</option>
+                                    </select>
+                                </div>
+                                <textarea id="rev-comment" rows="2" required placeholder="Share your experience with setup, code quality, or support..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm outline-none focus:border-indigo-500"></textarea>
+                                <div class="flex justify-end">
+                                    <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 transition">Post Review</button>
+                                </div>
+                            </form>
+
+                            <div id="reviews-list" class="space-y-3">
+                                ${(() => {
+                                    const revs = window.DevBoxStore.getScriptReviews(currentData, currentScript.slug);
+                                    if (!revs.length) return '<p class="text-xs text-slate-400 text-center py-4">No reviews yet.</p>';
+                                    return revs.map(r => `
+                                        <div class="p-4 rounded-2xl border border-slate-100 bg-slate-50/70 space-y-1.5">
+                                            <div class="flex items-center justify-between gap-2">
+                                                <div class="flex items-center gap-2">
+                                                    <span class="w-7 h-7 rounded-full bg-indigo-100 text-indigo-700 text-xs font-extrabold flex items-center justify-center uppercase">${escapeHtml((r.username || 'U')[0])}</span>
+                                                    <span class="text-sm font-bold text-slate-800">${escapeHtml(r.username || 'User')}</span>
+                                                </div>
+                                                <span class="text-xs font-bold text-amber-500">${'★'.repeat(Number(r.rating || 5))}${'☆'.repeat(5 - Number(r.rating || 5))}</span>
+                                            </div>
+                                            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">${escapeHtml(r.comment || '')}</p>
+                                            <p class="text-[10px] text-slate-400">${escapeHtml(r.date || '')}</p>
+                                        </div>
+                                    `).join('');
+                                })()}
+                            </div>
+                        </div>
+                        ` : ''}
                     </div>
 
                     <!-- Right Column -->
@@ -742,6 +880,28 @@
 
                 ${mobileBottomBar}
             `;
+
+            const revForm = document.getElementById('review-form');
+            if (revForm) {
+                revForm.onsubmit = async (e) => {
+                    e.preventDefault();
+                    if (!window.DevBoxStore.getCurrentUser()) {
+                        openLoginPromptModal(`script.html?slug=${currentScript.slug}`, 'Login to Post Review', 'Please log in to leave a verified rating and review.');
+                        return;
+                    }
+                    try {
+                        const rev = await window.DevBoxStore.submitReview(currentData, {
+                            scriptSlug: currentScript.slug,
+                            rating: document.getElementById('rev-rating').value,
+                            comment: document.getElementById('rev-comment').value
+                        });
+                        window.showToast(rev.status === 'pending' ? 'Review submitted for Admin approval!' : 'Thank you! Your review is live.');
+                        setTimeout(() => window.location.reload(), 600);
+                    } catch (err) {
+                        window.showToast(err.message || 'Could not post review.');
+                    }
+                };
+            }
         })();
     </script>
 </body>

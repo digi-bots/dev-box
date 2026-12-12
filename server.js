@@ -22,7 +22,9 @@ const MIME = {
     '.jpeg': 'image/jpeg',
     '.webp': 'image/webp',
     '.svg': 'image/svg+xml',
-    '.ico': 'image/x-icon'
+    '.ico': 'image/x-icon',
+    '.xml': 'application/xml; charset=utf-8',
+    '.txt': 'text/plain; charset=utf-8'
 };
 
 const server = http.createServer((req, res) => {
@@ -137,6 +139,83 @@ const server = http.createServer((req, res) => {
                 fs.writeFileSync(DATA_FILE, JSON.stringify(parsed, null, 2), 'utf8');
                 res.writeHead(200, { 'Content-Type': 'application/json' });
                 res.end(JSON.stringify({ ok: true }));
+            } catch (e) {
+                res.writeHead(400, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ error: e.message }));
+            }
+        });
+        return;
+    }
+
+    if (pathname === '/api/tg-notify' && req.method === 'POST') {
+        let body = '';
+        req.on('data', chunk => {
+            body += chunk;
+            if (body.length > 256 * 1024) req.destroy();
+        });
+        req.on('end', async () => {
+            try {
+                const payload = JSON.parse(body || '{}');
+                let siteCfg = {};
+                try { siteCfg = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); } catch {}
+                const tg = siteCfg.telegramNotifyConfig || {};
+                const botToken = process.env.TG_BOT_TOKEN || payload.botToken || tg.botToken || '';
+                const chatId = process.env.TG_CHAT_ID || payload.chatId || tg.chatId || '';
+                if (!botToken || !chatId) {
+                    res.writeHead(400, { 'Content-Type': 'application/json' });
+                    return res.end(JSON.stringify({ error: 'Telegram botToken and chatId are not configured.' }));
+                }
+                const text = String(payload.text || 'Dev-Box Alert').slice(0, 3800);
+                const tgRes = await fetch(`https://api.telegram.org/bot${encodeURIComponent(botToken)}/sendMessage`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ chat_id: chatId, text, parse_mode: 'HTML', disable_web_page_preview: true })
+                });
+                const out = await tgRes.json().catch(() => ({}));
+                res.writeHead(tgRes.ok ? 200 : 502, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ ok: !!out.ok, result: out }));
+            } catch (e) {
+                res.writeHead(500, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ error: e.message }));
+            }
+        });
+        return;
+    }
+
+    if (pathname === '/api/seo-build' && req.method === 'POST') {
+        let body = '';
+        req.on('data', chunk => {
+            body += chunk;
+            if (body.length > 2 * 1024 * 1024) req.destroy();
+        });
+        req.on('end', () => {
+            try {
+                const payload = JSON.parse(body || '{}');
+                let siteCfg = {};
+                try { siteCfg = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); } catch {}
+                const base = String(payload.baseUrl || siteCfg.seoConfig?.canonicalBaseUrl || 'https://dev.adbox.pro.bd').replace(/\/+$/, '');
+                const robots = `User-agent: *\nAllow: /\nDisallow: /admin.html\nDisallow: /login.html\nDisallow: /register.html\nDisallow: /dashboard.html\nDisallow: /orders.html\nDisallow: /profile.html\nDisallow: /chat.html\n\nSitemap: ${base}/sitemap.xml\n`;
+                fs.writeFileSync(path.join(ROOT, 'robots.txt'), robots, 'utf8');
+                const today = new Date().toISOString().slice(0, 10);
+                const urls = [
+                    { loc: `${base}/`, priority: '1.0', freq: 'daily' },
+                    { loc: `${base}/scripts.html`, priority: '0.9', freq: 'daily' },
+                    { loc: `${base}/events.html`, priority: '0.85', freq: 'weekly' },
+                    { loc: `${base}/requests.html`, priority: '0.8', freq: 'weekly' },
+                    { loc: `${base}/submit-script.html`, priority: '0.7', freq: 'monthly' }
+                ];
+                (siteCfg.scripts || []).filter(s => s.status !== 'draft').forEach(s => {
+                    urls.push({ loc: `${base}/script.html?slug=${encodeURIComponent(s.slug)}`, priority: '0.85', freq: 'weekly' });
+                });
+                Object.keys(siteCfg.pages || {}).forEach(slug => {
+                    urls.push({ loc: `${base}/page.html?slug=${encodeURIComponent(slug)}`, priority: '0.5', freq: 'monthly' });
+                });
+                const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
+                    urls.map(u => `  <url><loc>${u.loc.replace(/&/g, '&amp;')}</loc><lastmod>${today}</lastmod><changefreq>${u.freq}</changefreq><priority>${u.priority}</priority></url>`).join('\n') +
+                    `\n</urlset>\n`;
+                fs.writeFileSync(path.join(ROOT, 'sitemap.xml'), xml, 'utf8');
+                res.writeHead(200, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ ok: true, count: urls.length }));
             } catch (e) {
                 res.writeHead(400, { 'Content-Type': 'application/json' });
                 res.end(JSON.stringify({ error: e.message }));

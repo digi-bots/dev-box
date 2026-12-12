@@ -8,7 +8,7 @@
     <link rel="icon" href="assets/uploads/branding/dev-box-favicon.png">
     <link rel="apple-touch-icon" href="assets/uploads/branding/dev-box-favicon.png">
     <link rel="manifest" href="manifest.json">
-    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="assets/css/tailwind.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/app.css">
@@ -211,6 +211,15 @@
                                             <label class="block text-xs font-bold uppercase mb-1">Transaction / Reference ID *</label>
                                             <input type="text" id="vip-tx" required placeholder="Paste payment TX ID" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white outline-none text-xs">
                                         </div>
+                                        ${(data.engagementConfig?.enableCoupons !== false) ? `
+                                        <div class="space-y-1">
+                                            <div class="flex gap-2">
+                                                <input type="text" id="vip-coupon-code" placeholder="Promo Code (optional)" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-mono uppercase outline-none">
+                                                <button type="button" onclick="window.applyVipCoupon()" class="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-indigo-600 transition">Apply</button>
+                                            </div>
+                                            <p id="vip-coupon-msg" class="text-[11px] font-semibold hidden"></p>
+                                        </div>
+                                        ` : ''}
                                         <button type="submit" id="vip-submit-btn" class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold text-sm shadow-lg hover:opacity-95 transition">
                                             <i class="fa-solid fa-crown mr-1.5"></i> Pay $${Number(vip.price || 29.99).toFixed(2)} &amp; Request VIP Crown
                                         </button>
@@ -496,17 +505,47 @@
             window.updateGwChoice('vip', selectedVipMethod);
             window.updateGwChoice('sp', selectedSpMethod);
 
-            window.selectPassPlan = function (plan) {
-                selectedPassPlan = plan;
+            let vipAppliedCoupon = null;
+            function updateVipBtnLabel() {
                 const btn = document.getElementById('vip-submit-btn');
                 if (!btn) return;
-                if (plan === 'pro') {
-                    btn.innerHTML = `<i class="fa-solid fa-bolt mr-1.5"></i> Pay $${Number(pro.price || 6.99).toFixed(2)} &amp; Request Monthly Pro`;
+                const isProPlan = selectedPassPlan === 'pro' && pro.enabled !== false && !isPro;
+                const base = isProPlan ? Number(pro.price || 6.99) : Number(vip.price || 29.99);
+                let finalAmt = base;
+                if (vipAppliedCoupon) {
+                    const chk = window.DevBoxStore.validateCoupon(data, vipAppliedCoupon.code, base, isProPlan ? 'pro' : 'vip');
+                    if (chk.ok) finalAmt = chk.finalAmount;
+                }
+                if (isProPlan) {
+                    btn.innerHTML = `<i class="fa-solid fa-bolt mr-1.5"></i> Pay $${finalAmt.toFixed(2)} &amp; Request Monthly Pro`;
                     btn.className = 'w-full py-3 rounded-xl bg-indigo-600 text-white font-bold text-sm shadow-lg hover:bg-indigo-700 transition';
                 } else {
-                    btn.innerHTML = `<i class="fa-solid fa-crown mr-1.5"></i> Pay $${Number(vip.price || 29.99).toFixed(2)} &amp; Request VIP Crown`;
+                    btn.innerHTML = `<i class="fa-solid fa-crown mr-1.5"></i> Pay $${finalAmt.toFixed(2)} &amp; Request VIP Crown`;
                     btn.className = 'w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold text-sm shadow-lg hover:opacity-95 transition';
                 }
+            }
+            window.selectPassPlan = function (plan) {
+                selectedPassPlan = plan;
+                updateVipBtnLabel();
+            };
+            window.applyVipCoupon = function () {
+                const inp = document.getElementById('vip-coupon-code');
+                const msg = document.getElementById('vip-coupon-msg');
+                if (!inp || !msg) return;
+                const isProPlan = selectedPassPlan === 'pro' && pro.enabled !== false && !isPro;
+                const base = isProPlan ? Number(pro.price || 6.99) : Number(vip.price || 29.99);
+                const res = window.DevBoxStore.validateCoupon(data, inp.value, base, isProPlan ? 'pro' : 'vip');
+                msg.classList.remove('hidden');
+                if (res.ok) {
+                    vipAppliedCoupon = res.coupon;
+                    msg.className = 'text-[11px] font-semibold text-emerald-600';
+                    msg.textContent = `Applied ${res.coupon.code} (-$${res.discount.toFixed(2)})`;
+                } else {
+                    vipAppliedCoupon = null;
+                    msg.className = 'text-[11px] font-semibold text-red-600';
+                    msg.textContent = res.error;
+                }
+                updateVipBtnLabel();
             };
 
             const vipForm = document.getElementById('vip-request-form');
@@ -515,14 +554,18 @@
                     e.preventDefault();
                     const tx = document.getElementById('vip-tx').value.trim();
                     const isProPlan = selectedPassPlan === 'pro' && pro.enabled !== false && !isPro;
+                    const base = isProPlan ? Number(pro.price || 6.99) : Number(vip.price || 29.99);
+                    const chk = vipAppliedCoupon ? window.DevBoxStore.validateCoupon(data, vipAppliedCoupon.code, base, isProPlan ? 'pro' : 'vip') : null;
+                    const amt = (chk && chk.ok) ? chk.finalAmount : base;
                     await submitOrderRequest({
                         slug: isProPlan ? 'monthly-pro-pass' : 'vip-crown-lifetime',
                         scriptTitle: isProPlan ? (pro.title || 'Monthly Pro Pass (30 Days)') : (vip.title || 'VIP Crown Lifetime Access'),
                         type: isProPlan ? 'Pro Monthly' : 'VIP Access',
-                        method: selectedVipMethod,
-                        amount: isProPlan ? Number(pro.price || 6.99) : Number(vip.price || 29.99),
+                        method: selectedVipMethod + (chk && chk.ok ? ` [${chk.coupon.code}]` : ''),
+                        amount: amt,
                         transactionId: tx,
-                        autoApprove: false
+                        autoApprove: false,
+                        extra: (chk && chk.ok) ? { couponCode: chk.coupon.code, discountAmount: chk.discount } : {}
                     }, data);
                     window.showToast(`${isProPlan ? 'Monthly Pro' : 'VIP Crown'} request submitted! Check My Activity for updates.`);
                     setTimeout(() => window.location.reload(), 900);

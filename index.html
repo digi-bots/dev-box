@@ -10,7 +10,7 @@
     <link rel="icon" href="assets/uploads/branding/dev-box-favicon.png">
     <link rel="apple-touch-icon" href="assets/uploads/branding/dev-box-favicon.png">
     <link rel="manifest" href="manifest.json">
-    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="assets/css/tailwind.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/app.css">
@@ -603,6 +603,25 @@
                 updatePosition();
                 startAuto();
             })();
+
+            if (data.seoConfig?.enableJsonLd !== false) {
+                const base = (data.seoConfig?.canonicalBaseUrl || window.location.origin).replace(/\/+$/, '');
+                const ldEl = document.createElement('script');
+                ldEl.type = 'application/ld+json';
+                ldEl.textContent = JSON.stringify({
+                    '@context': 'https://schema.org',
+                    '@type': 'WebSite',
+                    name: data.branding?.siteName || 'Dev-Box',
+                    url: base,
+                    description: data.branding?.metaDescription || '',
+                    potentialAction: {
+                        '@type': 'SearchAction',
+                        target: `${base}/scripts.html?q={search_term_string}`,
+                        'query-input': 'required name=search_term_string'
+                    }
+                });
+                document.head.appendChild(ldEl);
+            }
         })();
     </script>
 </body>

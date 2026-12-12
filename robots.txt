@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /admin.html
+Disallow: /login.html
+Disallow: /register.html
+Disallow: /dashboard.html
+Disallow: /orders.html
+Disallow: /profile.html
+Disallow: /chat.html
+
+Sitemap: https://dev.adbox.pro.bd/sitemap.xml

@@ -15,18 +15,31 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == uid;
     }
 
-    // Public marketplace config (branding, hero, menus, gateways, tasks, pages, events, security)
+    function hasScriptAccess(slug) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        (
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.vip == true ||
+          (
+            get(/databases/$(database)/documents/users/$(request.auth.uid)).data.proExpiresAtMs is number &&
+            get(/databases/$(database)/documents/users/$(request.auth.uid)).data.proExpiresAtMs > request.time.toMillis()
+          ) ||
+          (slug in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('unlockedScripts', []))
+        );
+    }
+
+    // Public marketplace config (branding, hero, menus, gateways, tasks, pages, events, security, coupons, seo, engagement)
     match /config/site {
       allow read: if true;
       allow write: if isAdmin();
     }
 
-    // Admin-only config (GitHub sync metadata)
+    // Admin-only config (GitHub sync metadata, private Telegram Bot Token/Chat ID)
     match /config/admin {
       allow read, write: if isAdmin();
     }
 
-    // Scripts catalog: public read, admin write; signed-in users can only increment downloads by 1
+    // Scripts catalog: public read (secrets stripped when vault enabled), admin write; signed-in users can +1 downloads
     match /scripts/{slug} {
       allow read: if true;
       allow create, delete: if isAdmin();
@@ -36,6 +49,32 @@ service cloud.firestore {
         request.resource.data.downloads is number &&
         request.resource.data.downloads <= resource.data.downloads + 1
       );
+    }
+
+    // Private Script Secrets Vault (download_url, zip_password): ONLY Admin, VIP, Active Pro, or Unlocked Buyers
+    match /script_secrets/{slug} {
+      allow read: if isAdmin() || hasScriptAccess(slug);
+      allow write: if isAdmin();
+    }
+
+    // Script Reviews & Star Ratings: public read (approved/own), signed-in create, admin moderate
+    match /reviews/{revId} {
+      allow read: if true;
+      allow create: if isSignedIn() &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.rating is number &&
+        request.resource.data.rating >= 1 &&
+        request.resource.data.rating <= 5;
+      allow update, delete: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+    }
+
+    // Broken Link Reports: owner or admin read; signed-in create with status 'open'; admin update/delete
+    match /broken_reports/{repId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isSignedIn() &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.status == 'open';
+      allow update, delete: if isAdmin();
     }
 
     // Community requests: public read, signed-in users can create or vote, admin can moderate
@@ -51,19 +90,20 @@ service cloud.firestore {
       );
     }
 
-    // User profiles: block unauthenticated full-list dumps & block privilege/VIP/seller self-escalation
+    // User profiles: block unauthenticated full-list dumps & block privilege/VIP/seller/unlock self-escalation
     match /users/{uid} {
       allow get: if isAdmin() || isOwner(uid);
       allow list: if isAdmin() || isSignedIn() || (request.query.limit != null && request.query.limit <= 1);
       allow create: if isOwner(uid) &&
         request.resource.data.role == 'user' &&
         !(request.resource.data.vip == true) &&
-        !(request.resource.data.tgSeller == true);
+        !(request.resource.data.tgSeller == true) &&
+        !(request.resource.data.keys().hasAny(['unlockedScripts', 'proExpiresAtMs']));
       allow update: if isAdmin() || (
         isOwner(uid) &&
         !request.resource.data.diff(resource.data).affectedKeys().hasAny([
-          'role', 'status', 'vip', 'vipSince', 'proExpiresAt',
-          'tgSeller', 'tgUsername', 'tgSalesCount', 'tgSalesVolume'
+          'role', 'status', 'vip', 'vipSince', 'proExpiresAt', 'proExpiresAtMs',
+          'unlockedScripts', 'tgSeller', 'tgUsername', 'tgSalesCount', 'tgSalesVolume'
         ])
       );
       allow delete: if isAdmin();

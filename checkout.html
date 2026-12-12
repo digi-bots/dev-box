@@ -8,7 +8,7 @@
     <link rel="icon" href="assets/uploads/branding/dev-box-favicon.png">
     <link rel="apple-touch-icon" href="assets/uploads/branding/dev-box-favicon.png">
     <link rel="manifest" href="manifest.json">
-    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="assets/css/tailwind.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/app.css">
@@ -190,6 +190,18 @@
                         </div>
                     </label>
 
+                    ${(data.engagementConfig?.enableCoupons !== false) ? `
+                    <!-- Promo / Coupon Code -->
+                    <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-2">
+                        <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-500">Have a Promo / Coupon Code?</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="coupon-code-input" placeholder="e.g. WELCOME20" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-mono uppercase outline-none focus:border-indigo-500">
+                            <button type="button" id="apply-coupon-btn" class="px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-indigo-600 transition">Apply</button>
+                        </div>
+                        <p id="coupon-msg" class="text-xs font-semibold hidden"></p>
+                    </div>
+                    ` : ''}
+
                     <!-- Step 1 -->
                     <div>
                         <div class="flex items-center gap-2 mb-4 border-b border-slate-200 pb-2">
@@ -265,12 +277,43 @@
             `;
 
             let selectedMethodName = '';
+            let appliedCoupon = null;
             const setupCb = document.getElementById('setup-service-cb');
             const totalEl = document.getElementById('checkout-total-amount');
-            if (setupCb && totalEl) {
-                setupCb.addEventListener('change', () => {
-                    const tot = baseAmount + (setupCb.checked ? setupPrice : 0);
-                    totalEl.textContent = '$' + tot.toFixed(2);
+            const couponInput = document.getElementById('coupon-code-input');
+            const applyCouponBtn = document.getElementById('apply-coupon-btn');
+            const couponMsg = document.getElementById('coupon-msg');
+
+            function recalcTotal() {
+                const raw = baseAmount + (setupCb && setupCb.checked ? setupPrice : 0);
+                if (appliedCoupon) {
+                    const check = window.DevBoxStore.validateCoupon(data, appliedCoupon.code, raw, 'donation');
+                    if (check.ok) {
+                        if (totalEl) totalEl.innerHTML = `<span class="line-through text-xs text-slate-400 mr-1">$${raw.toFixed(2)}</span>$${check.finalAmount.toFixed(2)}`;
+                        return check.finalAmount;
+                    }
+                    appliedCoupon = null;
+                }
+                if (totalEl) totalEl.textContent = '$' + raw.toFixed(2);
+                return raw;
+            }
+            if (setupCb) setupCb.addEventListener('change', recalcTotal);
+            if (applyCouponBtn && couponInput && couponMsg) {
+                applyCouponBtn.addEventListener('click', () => {
+                    const raw = baseAmount + (setupCb && setupCb.checked ? setupPrice : 0);
+                    const res = window.DevBoxStore.validateCoupon(data, couponInput.value, raw, 'donation');
+                    couponMsg.classList.remove('hidden');
+                    if (res.ok) {
+                        appliedCoupon = res.coupon;
+                        couponMsg.className = 'text-xs font-semibold text-emerald-600';
+                        couponMsg.textContent = `Applied ${res.coupon.code}! You save $${res.discount.toFixed(2)}.`;
+                        recalcTotal();
+                    } else {
+                        appliedCoupon = null;
+                        couponMsg.className = 'text-xs font-semibold text-red-600';
+                        couponMsg.textContent = res.error;
+                        recalcTotal();
+                    }
                 });
             }
             document.querySelectorAll('input[name="payment_method_id"]').forEach((radio, idx) => {
@@ -334,16 +377,28 @@
                 submitBtn.disabled = true;
                 submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i> Submitting...';
                 const wantsSetup = !!(setupCb && setupCb.checked);
-                const finalAmount = baseAmount + (wantsSetup ? setupPrice : 0);
+                const rawAmount = baseAmount + (wantsSetup ? setupPrice : 0);
+                const couponCheck = appliedCoupon ? window.DevBoxStore.validateCoupon(data, appliedCoupon.code, rawAmount, 'donation') : null;
+                const finalAmount = (couponCheck && couponCheck.ok) ? couponCheck.finalAmount : rawAmount;
+                const extraOrder = {};
+                if (wantsSetup) {
+                    extraOrder.setupService = true;
+                    extraOrder.setupServicePrice = setupPrice;
+                    extraOrder.setupServiceLabel = setupLabel;
+                }
+                if (couponCheck && couponCheck.ok) {
+                    extraOrder.couponCode = couponCheck.coupon.code;
+                    extraOrder.discountAmount = couponCheck.discount;
+                }
                 const entry = await submitOrderRequest({
                     slug: script.slug,
                     type: 'Donation',
-                    method: `Donation (${selectedMethodName})${wantsSetup ? ' + Setup' : ''}`,
+                    method: `Donation (${selectedMethodName})${wantsSetup ? ' + Setup' : ''}${extraOrder.couponCode ? ` [${extraOrder.couponCode}]` : ''}`,
                     amount: finalAmount,
                     transactionId: txId,
                     proofs: [{ step: 'Payment Screenshot', file: tempInput.value, previewDataUrl: compressedProofUrl }],
                     autoApprove: wantsSetup ? false : autoApprove,
-                    extra: wantsSetup ? { setupService: true, setupServicePrice: setupPrice, setupServiceLabel: setupLabel } : {}
+                    extra: extraOrder
                 }, data);
                 const isApprovedNow = entry && entry.status === 'approved';
                 window.showToast(isApprovedNow

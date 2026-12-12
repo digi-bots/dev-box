@@ -14,6 +14,7 @@
         scriptCat: '',
         scriptStatus: 'all',
         scriptPage: 1,
+        scriptSubTab: 'scripts',
         menuSubTab: 'header',
         reqFilter: 'all',
         userSubTab: 'users',
@@ -464,9 +465,102 @@
         `;
     }
 
-    // 2. SCRIPTS MANAGER
+    // 2. SCRIPTS MANAGER (+ REVIEWS & BROKEN LINK REPORTS)
     function renderScriptsTab() {
         const { escapeHtml } = Store;
+        const reviews = state.data.reviews || [];
+        const brokenReports = state.data.brokenReports || [];
+        const pendingRevCount = reviews.filter(r => r.status === 'pending').length;
+        const openBrokenCount = brokenReports.filter(b => b.status === 'open').length;
+
+        const subTabBar = `
+            <div class="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
+                <button type="button" onclick="window.DevBoxAdmin.setScriptSubTab('scripts')" class="px-4 py-2 rounded-xl text-xs font-extrabold transition ${state.scriptSubTab === 'scripts' ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-200 text-slate-600'}">
+                    <i class="fa-solid fa-code mr-1"></i> All Scripts (${(state.data.scripts || []).length})
+                </button>
+                <button type="button" onclick="window.DevBoxAdmin.setScriptSubTab('reviews')" class="px-4 py-2 rounded-xl text-xs font-extrabold transition ${state.scriptSubTab === 'reviews' ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-200 text-slate-600'}">
+                    <i class="fa-solid fa-star text-amber-400 mr-1"></i> Reviews (${reviews.length})${pendingRevCount ? ` <span class="ml-1 px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-900 text-[10px]">${pendingRevCount}</span>` : ''}
+                </button>
+                <button type="button" onclick="window.DevBoxAdmin.setScriptSubTab('broken')" class="px-4 py-2 rounded-xl text-xs font-extrabold transition ${state.scriptSubTab === 'broken' ? 'bg-rose-600 text-white' : 'bg-white border border-slate-200 text-slate-600'}">
+                    <i class="fa-solid fa-link-slash mr-1"></i> Broken Link Reports (${brokenReports.length})${openBrokenCount ? ` <span class="ml-1 px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px]">${openBrokenCount}</span>` : ''}
+                </button>
+            </div>
+        `;
+
+        if (state.scriptSubTab === 'reviews') {
+            return `
+                <div class="space-y-5">
+                    ${subTabBar}
+                    <div class="admin-card bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <h3 class="font-extrabold text-base">User Ratings &amp; Reviews Moderation</h3>
+                            <span class="text-xs text-slate-500">Approve, hide, or delete script reviews.</span>
+                        </div>
+                        ${!reviews.length ? `<p class="text-xs text-slate-400 py-8 text-center">No script reviews submitted yet.</p>` : `
+                            <div class="space-y-2.5">
+                                ${reviews.map(r => `
+                                    <div class="p-4 rounded-2xl border border-slate-200 admin-surface flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                        <div class="min-w-0 flex-1 space-y-1">
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                <span class="font-extrabold text-sm">${escapeHtml(r.username || 'User')}</span>
+                                                <span class="text-xs text-amber-500 font-bold">${'★'.repeat(Number(r.rating || 5))}</span>
+                                                <span class="text-[11px] text-indigo-600 font-semibold">${escapeHtml(r.scriptSlug)}</span>
+                                                <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase ${r.status === 'approved' ? 'bg-emerald-100 text-emerald-700' : (r.status === 'rejected' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700')}">${escapeHtml(r.status || 'approved')}</span>
+                                            </div>
+                                            <p class="text-xs text-slate-600">${escapeHtml(r.comment || '')}</p>
+                                            <p class="text-[10px] text-slate-400">${escapeHtml(r.date || '')}</p>
+                                        </div>
+                                        <div class="flex items-center gap-1.5 flex-shrink-0">
+                                            ${r.status !== 'approved' ? `<button type="button" onclick="window.DevBoxAdmin.moderateReview(${r.id}, 'approved')" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">Approve</button>` : ''}
+                                            ${r.status !== 'rejected' ? `<button type="button" onclick="window.DevBoxAdmin.moderateReview(${r.id}, 'rejected')" class="px-3 py-1.5 rounded-lg bg-amber-100 text-amber-800 text-xs font-bold">Hide</button>` : ''}
+                                            <button type="button" onclick="window.DevBoxAdmin.deleteReviewAdmin(${r.id})" class="px-3 py-1.5 rounded-lg bg-red-50 text-red-600 text-xs font-bold">Delete</button>
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        `}
+                    </div>
+                </div>
+            `;
+        }
+
+        if (state.scriptSubTab === 'broken') {
+            return `
+                <div class="space-y-5">
+                    ${subTabBar}
+                    <div class="admin-card bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <h3 class="font-extrabold text-base">Broken / Expired Download Link Reports</h3>
+                            <span class="text-xs text-slate-500">Fix broken download URLs &amp; mark resolved.</span>
+                        </div>
+                        ${!brokenReports.length ? `<p class="text-xs text-slate-400 py-8 text-center">No broken link reports! All links healthy.</p>` : `
+                            <div class="space-y-2.5">
+                                ${brokenReports.map(b => {
+                                    const targetScript = (state.data.scripts || []).find(s => s.slug === b.scriptSlug);
+                                    return `
+                                    <div class="p-4 rounded-2xl border border-slate-200 admin-surface flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                        <div class="min-w-0 flex-1 space-y-1">
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                <span class="font-extrabold text-sm">${escapeHtml(b.scriptTitle || b.scriptSlug)}</span>
+                                                <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase ${b.status === 'fixed' ? 'bg-emerald-100 text-emerald-700' : (b.status === 'dismissed' ? 'bg-slate-200 text-slate-600' : 'bg-rose-100 text-rose-700')}">${escapeHtml(b.status || 'open')}</span>
+                                            </div>
+                                            <p class="text-xs text-slate-600">${escapeHtml(b.note || '')}</p>
+                                            <p class="text-[10px] text-slate-400">Reported by ${escapeHtml(b.username || 'User')} • ${escapeHtml(b.date || '')}</p>
+                                        </div>
+                                        <div class="flex flex-wrap items-center gap-1.5 flex-shrink-0">
+                                            ${targetScript ? `<button type="button" onclick="window.DevBoxAdmin.openScriptModal(${targetScript.id})" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-bold">Edit Link</button>` : ''}
+                                            ${b.status !== 'fixed' ? `<button type="button" onclick="window.DevBoxAdmin.setBrokenStatus(${b.id}, 'fixed')" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">Mark Fixed</button>` : ''}
+                                            <button type="button" onclick="window.DevBoxAdmin.deleteBrokenAdmin(${b.id})" class="px-3 py-1.5 rounded-lg bg-red-50 text-red-600 text-xs font-bold">Delete</button>
+                                        </div>
+                                    </div>
+                                `; }).join('')}
+                            </div>
+                        `}
+                    </div>
+                </div>
+            `;
+        }
+
         const cats = state.data.categories || [];
         const q = state.scriptSearch.trim().toLowerCase();
         const filtered = (state.data.scripts || []).filter(s => {
@@ -487,6 +581,7 @@
 
         return `
             <div class="space-y-5">
+                ${subTabBar}
                 <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
                     <div class="flex flex-wrap items-center gap-2 flex-1">
                         <div class="relative flex-1 min-w-[200px]">
@@ -3103,6 +3198,37 @@
                         </div>
                     `}
                 </div>
+
+                <!-- Promo / Coupon Codes Manager -->
+                <div class="admin-card bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="font-extrabold text-base flex items-center gap-2"><i class="fa-solid fa-ticket text-emerald-600"></i> Promo &amp; Discount Coupon Codes</h3>
+                            <p class="text-xs admin-muted text-slate-500">Create percentage or fixed discounts for Donations, VIP Crown &amp; Monthly Pro Pass.</p>
+                        </div>
+                        <button type="button" onclick="window.DevBoxAdmin.openCouponModal()" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700"><i class="fa-solid fa-plus mr-1"></i> Add Coupon</button>
+                    </div>
+                    ${(!(state.data.coupons || []).length) ? `<p class="text-xs admin-muted text-slate-400">No promo coupons created yet.</p>` : `
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            ${(state.data.coupons || []).map((cp, idx) => `
+                                <div class="p-4 rounded-2xl border border-slate-200 admin-surface flex items-center justify-between gap-3">
+                                    <div class="min-w-0">
+                                        <div class="flex items-center gap-2">
+                                            <code class="px-2.5 py-0.5 rounded-lg bg-slate-900 text-white text-xs font-extrabold">${escapeHtml(cp.code)}</code>
+                                            <span class="text-xs font-bold text-emerald-600">${cp.type === 'fixed' ? `$${Number(cp.value).toFixed(2)} OFF` : `${Number(cp.value)}% OFF`}</span>
+                                            ${cp.enabled === false ? `<span class="text-[10px] bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded">Paused</span>` : ''}
+                                        </div>
+                                        <p class="text-[11px] admin-muted text-slate-500 mt-1">Scope: ${escapeHtml(cp.appliesTo || 'all')} • Min $${Number(cp.minAmount || 0).toFixed(2)} • Uses ${Number(cp.usedCount || 0)}/${Number(cp.maxUses || 0) || '∞'}</p>
+                                    </div>
+                                    <div class="flex items-center gap-1">
+                                        <button type="button" onclick="window.DevBoxAdmin.openCouponModal(${idx})" class="p-2 text-slate-400 hover:text-indigo-600"><i class="fa-solid fa-pen"></i></button>
+                                        <button type="button" onclick="window.DevBoxAdmin.deleteCoupon(${idx})" class="p-2 text-slate-400 hover:text-red-600"><i class="fa-solid fa-trash"></i></button>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    `}
+                </div>
             </div>
         `;
     }
@@ -3131,6 +3257,7 @@
             ef.onsubmit = async (e) => {
                 e.preventDefault();
                 state.data.eventsConfig = {
+                    customEvents: (state.data.eventsConfig && state.data.eventsConfig.customEvents) || [],
                     telegramChannelUrl: document.getElementById('ev-tg-chan').value.trim(),
                     telegramGroupUrl: document.getElementById('ev-tg-grp').value.trim(),
                     userSubmissionEnabled: document.getElementById('ev-usersub').checked,
@@ -3249,6 +3376,70 @@
             else state.data.sponsors.unshift(item);
             closeModal();
             await persist('Sponsor / Useful site saved!');
+            renderContent();
+        };
+    }
+
+    function openCouponModal(idx = null) {
+        const { escapeHtml } = Store;
+        state.data.coupons = state.data.coupons || [];
+        const existing = idx !== null ? state.data.coupons[idx] : null;
+        const cp = existing || { id: '', code: '', type: 'percent', value: 20, minAmount: 1, maxUses: 100, usedCount: 0, appliesTo: 'all', expiresAt: '', enabled: true };
+        openModal(`
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-extrabold">${existing ? 'Edit Promo Coupon' : 'Create Promo Coupon'}</h3>
+                <button type="button" onclick="window.DevBoxAdmin.closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="cp-form" class="space-y-4 text-sm">
+                <div class="grid grid-cols-2 gap-3">
+                    <div><label class="block text-xs font-bold uppercase mb-1">Coupon Code *</label><input type="text" id="cp-code" required value="${escapeHtml(cp.code)}" placeholder="e.g. SAVE25" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input uppercase font-mono outline-none"></div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase mb-1">Applies To</label>
+                        <select id="cp-scope" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                            <option value="all" ${cp.appliesTo === 'all' ? 'selected' : ''}>All Orders</option>
+                            <option value="donation" ${cp.appliesTo === 'donation' ? 'selected' : ''}>Script Donations</option>
+                            <option value="vip" ${cp.appliesTo === 'vip' ? 'selected' : ''}>VIP Crown</option>
+                            <option value="pro" ${cp.appliesTo === 'pro' ? 'selected' : ''}>Monthly Pro Pass</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold uppercase mb-1">Discount Type</label>
+                        <select id="cp-type" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none">
+                            <option value="percent" ${cp.type === 'percent' ? 'selected' : ''}>Percentage (%)</option>
+                            <option value="fixed" ${cp.type === 'fixed' ? 'selected' : ''}>Fixed USD ($)</option>
+                        </select>
+                    </div>
+                    <div><label class="block text-xs font-bold uppercase mb-1">Discount Value *</label><input type="number" step="0.5" min="0.5" id="cp-val" required value="${Number(cp.value || 20)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 admin-input outline-none"></div>
+                </div>
+                <div class="grid grid-cols-3 gap-3">
+                    <div><label class="block text-xs font-bold uppercase mb-1">Min Order ($)</label><input type="number" step="0.5" min="0" id="cp-min" value="${Number(cp.minAmount || 0)}" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none"></div>
+                    <div><label class="block text-xs font-bold uppercase mb-1">Max Uses (0=∞)</label><input type="number" min="0" id="cp-max" value="${Number(cp.maxUses || 0)}" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none"></div>
+                    <div><label class="block text-xs font-bold uppercase mb-1">Expires (opt.)</label><input type="date" id="cp-exp" value="${escapeHtml((cp.expiresAt || '').slice(0, 10))}" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none"></div>
+                </div>
+                <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="cp-en" ${cp.enabled !== false ? 'checked' : ''}> Coupon Active</label>
+                <div class="flex justify-end gap-2"><button type="button" onclick="window.DevBoxAdmin.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 font-bold">Cancel</button><button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 text-white font-bold">Save Coupon</button></div>
+            </form>
+        `);
+        document.getElementById('cp-form').onsubmit = async (e) => {
+            e.preventDefault();
+            const item = {
+                id: existing?.id || ('cp-' + Date.now()),
+                code: document.getElementById('cp-code').value.trim().toUpperCase(),
+                appliesTo: document.getElementById('cp-scope').value,
+                type: document.getElementById('cp-type').value,
+                value: parseFloat(document.getElementById('cp-val').value || '10'),
+                minAmount: parseFloat(document.getElementById('cp-min').value || '0'),
+                maxUses: parseInt(document.getElementById('cp-max').value || '0', 10),
+                usedCount: existing?.usedCount || 0,
+                expiresAt: document.getElementById('cp-exp').value ? new Date(document.getElementById('cp-exp').value + 'T23:59:59Z').toISOString() : '',
+                enabled: document.getElementById('cp-en').checked
+            };
+            if (existing) state.data.coupons[idx] = item;
+            else state.data.coupons.unshift(item);
+            await persist('Promo coupon saved!', e.target);
+            closeModal();
             renderContent();
         };
     }
@@ -3699,12 +3890,74 @@
                             <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="sec-dev" ${(state.data.securityConfig?.blockDevToolsKeys !== false) ? 'checked' : ''}> Block DevTools / View-Source Keys</label>
                             <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="sec-drag" ${(state.data.securityConfig?.disableImageDrag !== false) ? 'checked' : ''}> Disable Image &amp; Link Dragging</label>
                             <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="sec-tamper" ${(state.data.securityConfig?.antiTamperGuard !== false) ? 'checked' : ''}> Anti-Tamper &amp; Frame Protection</label>
+                            <label class="flex items-center gap-2 font-semibold text-indigo-700"><input type="checkbox" id="sec-vault" ${(state.data.securityConfig?.protectScriptSecrets !== false) ? 'checked' : ''}> Hide Links &amp; ZIP Passwords in Vault</label>
                             <div class="flex items-center gap-2">
                                 <span class="font-semibold">Max Login Tries:</span>
                                 <input type="number" min="3" max="15" id="sec-tries" value="${Number(state.data.securityConfig?.adminMaxAttempts || 5)}" class="w-16 px-2 py-1 rounded-lg border border-slate-200 admin-input text-xs">
                             </div>
                         </div>
+                        <button type="button" onclick="window.DevBoxAdmin.migrateSecretsToVault()" class="px-3.5 py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold hover:bg-rose-100">
+                            <i class="fa-solid fa-vault mr-1"></i> Migrate All Script Secrets to Firestore Vault Now
+                        </button>
                     </div>
+
+                    <div class="pt-3 border-t border-slate-100 space-y-2">
+                        <h4 class="font-extrabold text-xs uppercase text-indigo-600 flex items-center gap-1.5"><i class="fa-solid fa-sliders"></i> Conversion &amp; Engagement Controls</h4>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                            <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="eng-coupons" ${(state.data.engagementConfig?.enableCoupons !== false) ? 'checked' : ''}> Enable Promo Coupons on Checkout</label>
+                            <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="eng-reviews" ${(state.data.engagementConfig?.enableReviews !== false) ? 'checked' : ''}> Enable Ratings &amp; Reviews</label>
+                            <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="eng-auto-rev" ${(state.data.engagementConfig?.autoApproveReviews !== false) ? 'checked' : ''}> Auto-Approve Submitted Reviews</label>
+                            <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="eng-buy-rev" ${(state.data.engagementConfig?.requireApprovedOrderForReview) ? 'checked' : ''}> Only Verified Buyers Can Review</label>
+                            <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="eng-broken" ${(state.data.engagementConfig?.enableBrokenLinkReport !== false) ? 'checked' : ''}> Enable Broken Link Reporting</label>
+                            <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="eng-wish" ${(state.data.engagementConfig?.enableWishlist !== false) ? 'checked' : ''}> Enable Wishlist / Bookmarks</label>
+                        </div>
+                    </div>
+
+                    <div class="pt-3 border-t border-slate-100 space-y-2">
+                        <h4 class="font-extrabold text-xs uppercase text-sky-600 flex items-center gap-1.5"><i class="fa-brands fa-telegram"></i> Instant Admin Telegram Bot Alerts</h4>
+                        <label class="flex items-center gap-2 text-xs font-bold"><input type="checkbox" id="tg-en" ${(state.data.telegramNotifyConfig?.enabled) ? 'checked' : ''}> Enable Instant Telegram Notifications</label>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                            <div class="sm:col-span-2">
+                                <label class="block text-[10px] font-bold uppercase mb-1">Relay Webhook URL (Cloudflare Worker / Server — keeps Bot Token 100% hidden)</label>
+                                <input type="text" id="tg-webhook" value="${escapeHtml(state.data.telegramNotifyConfig?.webhookUrl || '')}" placeholder="https://your-worker.workers.dev (or leave blank on Node server)" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold uppercase mb-1">Bot Token (Admin-Private / Hybrid Server)</label>
+                                <input type="password" id="tg-token" value="${escapeHtml(state.data.telegramNotifyConfig?.botToken || '')}" placeholder="123456:ABC-DEF..." class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold uppercase mb-1">Admin Chat ID</label>
+                                <input type="text" id="tg-chat" value="${escapeHtml(state.data.telegramNotifyConfig?.chatId || '')}" placeholder="e.g. 581294021" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none">
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap gap-3 text-xs pt-1">
+                            <label class="flex items-center gap-1.5 font-semibold"><input type="checkbox" id="tg-ord" ${(state.data.telegramNotifyConfig?.onOrder !== false) ? 'checked' : ''}> Orders/VIP</label>
+                            <label class="flex items-center gap-1.5 font-semibold"><input type="checkbox" id="tg-chat-ev" ${(state.data.telegramNotifyConfig?.onChat !== false) ? 'checked' : ''}> Support Chat</label>
+                            <label class="flex items-center gap-1.5 font-semibold"><input type="checkbox" id="tg-brk" ${(state.data.telegramNotifyConfig?.onBrokenLink !== false) ? 'checked' : ''}> Broken Links</label>
+                            <label class="flex items-center gap-1.5 font-semibold"><input type="checkbox" id="tg-sub" ${(state.data.telegramNotifyConfig?.onScriptSubmit !== false) ? 'checked' : ''}> User Scripts</label>
+                        </div>
+                        <button type="button" onclick="window.DevBoxAdmin.testTelegramAlert()" class="px-3.5 py-2 rounded-xl bg-sky-50 border border-sky-200 text-sky-700 text-xs font-bold hover:bg-sky-100">
+                            <i class="fa-brands fa-telegram mr-1"></i> Send Test Telegram Alert
+                        </button>
+                    </div>
+
+                    <div class="pt-3 border-t border-slate-100 space-y-2">
+                        <h4 class="font-extrabold text-xs uppercase text-emerald-600 flex items-center gap-1.5"><i class="fa-solid fa-sitemap"></i> Google SEO, JSON-LD &amp; Sitemap / Robots Control</h4>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                            <div>
+                                <label class="block text-[10px] font-bold uppercase mb-1">Canonical Base URL</label>
+                                <input type="url" id="seo-base" value="${escapeHtml(state.data.seoConfig?.canonicalBaseUrl || 'https://dev.adbox.pro.bd')}" class="w-full px-3 py-2 rounded-xl border border-slate-200 admin-input outline-none">
+                            </div>
+                            <div class="flex flex-col justify-end gap-1.5">
+                                <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="seo-jsonld" ${(state.data.seoConfig?.enableJsonLd !== false) ? 'checked' : ''}> Enable Google Schema Markup (JSON-LD)</label>
+                                <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="seo-pwa" ${(state.data.seoConfig?.pwaEnabled !== false) ? 'checked' : ''}> Enable Offline PWA Cache</label>
+                            </div>
+                        </div>
+                        <button type="button" onclick="window.DevBoxAdmin.rebuildSeoFiles()" class="px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold hover:bg-emerald-100">
+                            <i class="fa-solid fa-arrows-rotate mr-1"></i> Regenerate &amp; Push sitemap.xml + robots.txt
+                        </button>
+                    </div>
+
                     <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700">Save SEO, Branding &amp; Security</button>
                 </form>
                 </div>
@@ -3809,10 +4062,37 @@
                     blockDevToolsKeys: document.getElementById('sec-dev')?.checked !== false,
                     disableImageDrag: document.getElementById('sec-drag')?.checked !== false,
                     antiTamperGuard: document.getElementById('sec-tamper')?.checked !== false,
+                    protectScriptSecrets: document.getElementById('sec-vault')?.checked !== false,
                     adminMaxAttempts: Math.max(3, parseInt(document.getElementById('sec-tries')?.value || '5', 10) || 5)
                 };
+                state.data.engagementConfig = {
+                    enableCoupons: document.getElementById('eng-coupons')?.checked !== false,
+                    enableReviews: document.getElementById('eng-reviews')?.checked !== false,
+                    autoApproveReviews: document.getElementById('eng-auto-rev')?.checked !== false,
+                    requireApprovedOrderForReview: !!document.getElementById('eng-buy-rev')?.checked,
+                    enableBrokenLinkReport: document.getElementById('eng-broken')?.checked !== false,
+                    enableWishlist: document.getElementById('eng-wish')?.checked !== false
+                };
+                state.data.telegramNotifyConfig = {
+                    enabled: !!document.getElementById('tg-en')?.checked,
+                    webhookUrl: document.getElementById('tg-webhook')?.value.trim() || '',
+                    botToken: document.getElementById('tg-token')?.value.trim() || '',
+                    chatId: document.getElementById('tg-chat')?.value.trim() || '',
+                    onOrder: document.getElementById('tg-ord')?.checked !== false,
+                    onChat: document.getElementById('tg-chat-ev')?.checked !== false,
+                    onBrokenLink: document.getElementById('tg-brk')?.checked !== false,
+                    onScriptSubmit: document.getElementById('tg-sub')?.checked !== false,
+                    onNewUser: false
+                };
+                state.data.seoConfig = {
+                    canonicalBaseUrl: (document.getElementById('seo-base')?.value.trim() || 'https://dev.adbox.pro.bd').replace(/\/+$/, ''),
+                    enableJsonLd: document.getElementById('seo-jsonld')?.checked !== false,
+                    robotsPolicy: 'index,follow',
+                    ogImageFallback: 'assets/uploads/branding/dev-box-logo.png',
+                    pwaEnabled: document.getElementById('seo-pwa')?.checked !== false
+                };
                 document.getElementById('sidebar-brand-name').textContent = state.data.branding.siteName;
-                await persist('SEO, branding & hard security settings saved!', bForm);
+                await persist('SEO, Engagement, Telegram Alerts & Security saved!', bForm);
             };
         }
     }
@@ -4335,6 +4615,126 @@
         selectPage: (sl) => { state.selectedPageSlug = sl; renderContent(); },
         openSponsorModal,
         openCustomEventModal,
+        openCouponModal,
+        deleteCoupon: async (idx) => {
+            if (!confirm('Delete this promo coupon?')) return;
+            state.data.coupons.splice(idx, 1);
+            await persist('Coupon deleted!');
+            renderContent();
+        },
+        setScriptSubTab: (t) => { state.scriptSubTab = t; renderContent(); },
+        moderateReview: async (revId, status) => {
+            const rev = (state.data.reviews || []).find(r => Number(r.id) === Number(revId));
+            if (!rev) return;
+            rev.status = status;
+            if (Store.isFirebaseMode() && window.DevBoxFirebase?.updateReview) {
+                await window.DevBoxFirebase.updateReview(rev.id, { status });
+            } else {
+                await persist(`Review marked as ${status}!`);
+            }
+            toast(`Review ${status}!`);
+            renderContent();
+        },
+        deleteReviewAdmin: async (revId) => {
+            if (!confirm('Delete this review permanently?')) return;
+            state.data.reviews = (state.data.reviews || []).filter(r => Number(r.id) !== Number(revId));
+            if (Store.isFirebaseMode() && window.DevBoxFirebase?.deleteReview) {
+                await window.DevBoxFirebase.deleteReview(revId);
+            } else {
+                await persist('Review deleted!');
+            }
+            toast('Review deleted.');
+            renderContent();
+        },
+        setBrokenStatus: async (repId, status) => {
+            const rep = (state.data.brokenReports || []).find(b => Number(b.id) === Number(repId));
+            if (!rep) return;
+            rep.status = status;
+            if (Store.isFirebaseMode() && window.DevBoxFirebase?.updateBrokenReport) {
+                await window.DevBoxFirebase.updateBrokenReport(rep.id, { status });
+            } else {
+                await persist(`Report marked as ${status}!`);
+            }
+            toast(`Report marked ${status}!`);
+            renderContent();
+        },
+        deleteBrokenAdmin: async (repId) => {
+            if (!confirm('Delete this broken link report?')) return;
+            state.data.brokenReports = (state.data.brokenReports || []).filter(b => Number(b.id) !== Number(repId));
+            if (Store.isFirebaseMode() && window.DevBoxFirebase?.deleteBrokenReport) {
+                await window.DevBoxFirebase.deleteBrokenReport(repId);
+            } else {
+                await persist('Report deleted!');
+            }
+            toast('Report deleted.');
+            renderContent();
+        },
+        migrateSecretsToVault: async () => {
+            if (!Store.isFirebaseMode() || !window.DevBoxFirebase?.migrateAllScriptSecrets) {
+                return toast('Connect Firebase Production Mode first to migrate secrets.', true);
+            }
+            toast('Migrating all script download links & ZIP passwords to private vault...');
+            try {
+                const count = await window.DevBoxFirebase.migrateAllScriptSecrets(state.data.scripts || []);
+                toast(`Migrated ${count} script secrets to private script_secrets vault!`);
+            } catch (e) {
+                toast('Migration failed: ' + e.message, true);
+            }
+        },
+        testTelegramAlert: async () => {
+            const tgCfg = Object.assign({}, state.data.telegramNotifyConfig || {}, {
+                enabled: true,
+                webhookUrl: document.getElementById('tg-webhook')?.value.trim() || state.data.telegramNotifyConfig?.webhookUrl || '',
+                botToken: document.getElementById('tg-token')?.value.trim() || state.data.telegramNotifyConfig?.botToken || '',
+                chatId: document.getElementById('tg-chat')?.value.trim() || state.data.telegramNotifyConfig?.chatId || ''
+            });
+            const tempData = Object.assign({}, state.data, { telegramNotifyConfig: tgCfg });
+            const ok = await Store.sendTelegramAlert(tempData, null, 'Admin Test Alert', [
+                'Status: Connected successfully!',
+                `Time: ${new Date().toLocaleString()}`
+            ]);
+            toast(ok ? 'Test Telegram alert sent!' : 'Could not send: configure Webhook URL or run on Node Hybrid server.', !ok);
+        },
+        rebuildSeoFiles: async () => {
+            const base = (document.getElementById('seo-base')?.value.trim() || state.data.seoConfig?.canonicalBaseUrl || 'https://dev.adbox.pro.bd').replace(/\/+$/, '');
+            const today = new Date().toISOString().slice(0, 10);
+            const robotsTxt = `User-agent: *\nAllow: /\nDisallow: /admin.html\nDisallow: /login.html\nDisallow: /register.html\nDisallow: /dashboard.html\nDisallow: /orders.html\nDisallow: /profile.html\nDisallow: /chat.html\n\nSitemap: ${base}/sitemap.xml\n`;
+            const urls = [
+                { loc: `${base}/`, priority: '1.0', freq: 'daily' },
+                { loc: `${base}/scripts.html`, priority: '0.9', freq: 'daily' },
+                { loc: `${base}/events.html`, priority: '0.85', freq: 'weekly' },
+                { loc: `${base}/requests.html`, priority: '0.8', freq: 'weekly' },
+                { loc: `${base}/submit-script.html`, priority: '0.7', freq: 'monthly' }
+            ];
+            (state.data.scripts || []).filter(s => s.status !== 'draft').forEach(s => {
+                urls.push({ loc: `${base}/script.html?slug=${encodeURIComponent(s.slug)}`, priority: '0.85', freq: 'weekly' });
+            });
+            Object.keys(state.data.pages || {}).forEach(slug => {
+                urls.push({ loc: `${base}/page.html?slug=${encodeURIComponent(slug)}`, priority: '0.5', freq: 'monthly' });
+            });
+            const sitemapXml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
+                urls.map(u => `  <url><loc>${u.loc.replace(/&/g, '&amp;')}</loc><lastmod>${today}</lastmod><changefreq>${u.freq}</changefreq><priority>${u.priority}</priority></url>`).join('\n') +
+                `\n</urlset>\n`;
+            let pushed = 0;
+            if (Store.isHybridServer()) {
+                try {
+                    const r = await fetch('/api/seo-build', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ baseUrl: base }) });
+                    if (r.ok) pushed++;
+                } catch {}
+            }
+            const token = Store.getGitHubToken();
+            const gh = state.data.adminConfig?.github || {};
+            if (token && gh.owner && gh.repo) {
+                try {
+                    await Store.pushRawFileToGitHub({ token, owner: gh.owner, repo: gh.repo, branch: gh.branch || 'main', filePath: 'robots.txt', contentText: robotsTxt, message: 'Update robots.txt via Dev-Box Admin' });
+                    await Store.pushRawFileToGitHub({ token, owner: gh.owner, repo: gh.repo, branch: gh.branch || 'main', filePath: 'sitemap.xml', contentText: sitemapXml, message: `Update sitemap.xml (${urls.length} URLs)` });
+                    pushed++;
+                } catch (e) {
+                    toast('GitHub SEO push error: ' + e.message, true);
+                }
+            }
+            toast(pushed ? `SEO files updated (${urls.length} URLs in sitemap.xml)!` : `Generated ${urls.length} sitemap URLs (connect GitHub token or Node server to save files).`);
+        },
         deleteCustomEvent: async (idx) => {
             if (!confirm('Remove this custom event/offer?')) return;
             state.data.eventsConfig.customEvents.splice(idx, 1);

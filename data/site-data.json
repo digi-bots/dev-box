@@ -2703,7 +2703,7 @@
   ],
   "adminConfig": {
     "adminEmail": "admin@dev.adbox.pro.bd",
-    "adminPassword": "admin123",
+    "adminPassword": "",
     "requireLogin": true,
     "github": {
       "owner": "digi-bots",
@@ -2941,6 +2941,49 @@
     "blockDevToolsKeys": true,
     "disableImageDrag": true,
     "antiTamperGuard": true,
-    "adminMaxAttempts": 5
+    "adminMaxAttempts": 5,
+    "protectScriptSecrets": true
+  },
+  "coupons": [
+    {
+      "id": "cp-welcome20",
+      "code": "WELCOME20",
+      "type": "percent",
+      "value": 20,
+      "minAmount": 2,
+      "maxUses": 100,
+      "usedCount": 0,
+      "appliesTo": "all",
+      "expiresAt": "",
+      "enabled": true
+    }
+  ],
+  "reviews": [],
+  "brokenReports": [],
+  "telegramNotifyConfig": {
+    "enabled": false,
+    "webhookUrl": "",
+    "botToken": "",
+    "chatId": "",
+    "onOrder": true,
+    "onChat": true,
+    "onBrokenLink": true,
+    "onScriptSubmit": true,
+    "onNewUser": false
+  },
+  "seoConfig": {
+    "canonicalBaseUrl": "https://dev.adbox.pro.bd",
+    "enableJsonLd": true,
+    "robotsPolicy": "index,follow",
+    "ogImageFallback": "assets/uploads/branding/dev-box-logo.png",
+    "pwaEnabled": true
+  },
+  "engagementConfig": {
+    "enableCoupons": true,
+    "enableReviews": true,
+    "requireApprovedOrderForReview": false,
+    "autoApproveReviews": true,
+    "enableBrokenLinkReport": true,
+    "enableWishlist": true
   }
 }

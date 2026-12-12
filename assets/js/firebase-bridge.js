@@ -129,32 +129,58 @@
             } catch {}
         }
 
+        let reviews = fallbackData?.reviews || [];
+        try {
+            const revSnap = await fbDb.collection('reviews').get();
+            if (!revSnap.empty) {
+                reviews = revSnap.docs.map(d => d.data()).sort((a, b) => Number(b.id) - Number(a.id));
+            }
+        } catch {}
+
         const merged = Object.assign({}, fallbackData || {}, siteDoc, {
             scripts: scripts.length ? scripts : (fallbackData?.scripts || []),
             requests: requests.length ? requests : (fallbackData?.requests || []),
+            reviews,
             adminConfig: Object.assign({}, fallbackData?.adminConfig || {}, adminDoc)
         });
+        if (adminDoc.telegramSecrets && merged.telegramNotifyConfig) {
+            merged.telegramNotifyConfig = Object.assign({}, merged.telegramNotifyConfig, adminDoc.telegramSecrets);
+        }
 
-        // If signed in, also fetch user's orders & chats (or all if admin)
+        // If signed in, also fetch user's orders, chats, broken reports & script secrets
         const authUser = fbAuth && fbAuth.currentUser;
         if (authUser) {
             try {
                 if (isAdminUser) {
-                    const [ordSnap, usrSnap, chatSnap] = await Promise.all([
+                    const [ordSnap, usrSnap, chatSnap, repSnap, secSnap] = await Promise.all([
                         fbDb.collection('orders').get(),
                         fbDb.collection('users').get(),
-                        fbDb.collection('chats').get()
+                        fbDb.collection('chats').get(),
+                        fbDb.collection('broken_reports').get().catch(() => ({ docs: [] })),
+                        fbDb.collection('script_secrets').get().catch(() => ({ docs: [] }))
                     ]);
                     merged.unlockLogs = ordSnap.docs.map(d => d.data()).sort((a, b) => Number(b.id) - Number(a.id));
                     merged.users = usrSnap.docs.map(d => d.data());
                     merged.chatMessages = chatSnap.docs.map(d => d.data()).sort((a, b) => Number(a.id) - Number(b.id));
+                    merged.brokenReports = repSnap.docs.map(d => d.data()).sort((a, b) => Number(b.id) - Number(a.id));
+                    const secMap = {};
+                    secSnap.docs.forEach(d => { const x = d.data(); if (x && x.slug) secMap[x.slug] = x; });
+                    merged.scripts.forEach(s => {
+                        const sec = secMap[s.slug];
+                        if (sec) {
+                            if (sec.download_url) s.download_url = sec.download_url;
+                            if (sec.zip_password) s.zip_password = sec.zip_password;
+                        }
+                    });
                 } else {
-                    const [ordSnap, chatSnap] = await Promise.all([
+                    const [ordSnap, chatSnap, repSnap] = await Promise.all([
                         fbDb.collection('orders').where('uid', '==', authUser.uid).get(),
-                        fbDb.collection('chats').where('uid', '==', authUser.uid).get()
+                        fbDb.collection('chats').where('uid', '==', authUser.uid).get(),
+                        fbDb.collection('broken_reports').where('uid', '==', authUser.uid).get().catch(() => ({ docs: [] }))
                     ]);
                     merged.unlockLogs = ordSnap.docs.map(d => d.data()).sort((a, b) => Number(b.id) - Number(a.id));
                     merged.chatMessages = chatSnap.docs.map(d => d.data()).sort((a, b) => Number(a.id) - Number(b.id));
+                    merged.brokenReports = repSnap.docs.map(d => d.data()).sort((a, b) => Number(b.id) - Number(a.id));
                 }
             } catch (e) {
                 console.warn('Firestore private collections fetch warning:', e.message);
@@ -162,17 +188,15 @@
         } else {
             merged.unlockLogs = [];
             merged.chatMessages = [];
+            merged.brokenReports = [];
         }
 
         return merged;
     }
 
-    async function seedAllToFirestore(data) {
-        if (!fbDb) throw new Error('Firebase is not initialized.');
-        const batchWrites = [];
-
-        // 1. config/site
-        const sitePayload = {
+    function buildSitePayload(data) {
+        const tg = data.telegramNotifyConfig || {};
+        return {
             meta: data.meta || {},
             branding: data.branding || {},
             hero: data.hero || {},
@@ -193,25 +217,69 @@
             importSources: data.importSources || [],
             importSettings: data.importSettings || {},
             securityConfig: data.securityConfig || {},
+            coupons: data.coupons || [],
+            seoConfig: data.seoConfig || {},
+            engagementConfig: data.engagementConfig || {},
+            telegramNotifyConfig: {
+                enabled: !!tg.enabled,
+                webhookUrl: tg.webhookUrl || '',
+                onOrder: tg.onOrder !== false,
+                onChat: tg.onChat !== false,
+                onBrokenLink: tg.onBrokenLink !== false,
+                onScriptSubmit: tg.onScriptSubmit !== false,
+                onNewUser: !!tg.onNewUser
+            },
             broadcastNotifications: data.broadcastNotifications || [],
             firebaseConfig: data.firebaseConfig || {}
         };
-        await fbDb.collection('config').doc('site').set(sitePayload);
+    }
 
-        // 2. config/admin
+    function splitScriptForVault(script, protectSecrets = true) {
+        if (!protectSecrets) return { publicScript: script, secretDoc: null };
+        const docId = String(script.slug || script.id);
+        const secretDoc = {
+            slug: docId,
+            download_url: script.download_url || '',
+            zip_password: script.zip_password || ''
+        };
+        const publicScript = Object.assign({}, script, {
+            download_url: '',
+            zip_password: '',
+            hasSecretVault: true
+        });
+        return { publicScript, secretDoc };
+    }
+
+    async function seedAllToFirestore(data) {
+        if (!fbDb) throw new Error('Firebase is not initialized.');
+        const protectSecrets = data.securityConfig?.protectScriptSecrets !== false;
+
+        // 1. config/site
+        await fbDb.collection('config').doc('site').set(buildSitePayload(data));
+
+        // 2. config/admin (keeps GitHub metadata & private Telegram botToken/chatId out of public config/site)
         const adm = data.adminConfig || {};
+        const tg = data.telegramNotifyConfig || {};
         await fbDb.collection('config').doc('admin').set({
             adminEmail: adm.adminEmail || 'admin@dev-box.com',
-            github: adm.github || {}
+            github: adm.github || {},
+            telegramSecrets: {
+                botToken: tg.botToken || '',
+                chatId: tg.chatId || ''
+            }
         });
 
-        // 3. scripts (chunked in batches of 400)
+        // 3. scripts & script_secrets (chunked in batches of 200 pairs)
         const scripts = data.scripts || [];
-        for (let i = 0; i < scripts.length; i += 400) {
+        for (let i = 0; i < scripts.length; i += 200) {
             const batch = fbDb.batch();
-            scripts.slice(i, i + 400).forEach(s => {
+            scripts.slice(i, i + 200).forEach(s => {
                 const docId = String(s.slug || s.id);
-                batch.set(fbDb.collection('scripts').doc(docId), s);
+                const { publicScript, secretDoc } = splitScriptForVault(s, protectSecrets);
+                batch.set(fbDb.collection('scripts').doc(docId), publicScript);
+                if (secretDoc) {
+                    batch.set(fbDb.collection('script_secrets').doc(docId), secretDoc);
+                }
             });
             await batch.commit();
         }
@@ -231,36 +299,101 @@
 
     async function saveConfigAndCatalog(data) {
         if (!fbDb) return;
-        const sitePayload = {
-            meta: data.meta || {},
-            branding: data.branding || {},
-            hero: data.hero || {},
-            menus: data.menus || {},
-            categories: data.categories || [],
-            pages: data.pages || {},
-            pageCopy: data.pageCopy || {},
-            paymentMethods: data.paymentMethods || [],
-            promoTasks: data.promoTasks || [],
-            videoTaskSteps: data.videoTaskSteps || [],
-            taskSettings: data.taskSettings || {},
-            dashboardConfig: data.dashboardConfig || {},
-            announcement: data.announcement || {},
-            welcomeGuide: data.welcomeGuide || {},
-            eventsConfig: data.eventsConfig || {},
-            sponsors: data.sponsors || [],
-            importedDrafts: data.importedDrafts || [],
-            importSources: data.importSources || [],
-            importSettings: data.importSettings || {},
-            securityConfig: data.securityConfig || {},
-            broadcastNotifications: data.broadcastNotifications || [],
-            firebaseConfig: data.firebaseConfig || {}
-        };
-        await fbDb.collection('config').doc('site').set(sitePayload);
+        await fbDb.collection('config').doc('site').set(buildSitePayload(data));
+        try {
+            const adm = data.adminConfig || {};
+            const tg = data.telegramNotifyConfig || {};
+            await fbDb.collection('config').doc('admin').set({
+                adminEmail: adm.adminEmail || 'admin@dev-box.com',
+                github: adm.github || {},
+                telegramSecrets: {
+                    botToken: tg.botToken || '',
+                    chatId: tg.chatId || ''
+                }
+            });
+        } catch {}
     }
 
-    async function saveScript(script) {
+    async function saveScript(script, protectSecrets = true) {
         if (!fbDb) return;
-        await fbDb.collection('scripts').doc(String(script.slug || script.id)).set(script);
+        const docId = String(script.slug || script.id);
+        let vaultOk = false;
+        const { publicScript, secretDoc } = splitScriptForVault(script, protectSecrets);
+        if (secretDoc) {
+            try {
+                await fbDb.collection('script_secrets').doc(docId).set(secretDoc);
+                vaultOk = true;
+            } catch {
+                vaultOk = false;
+            }
+        }
+        await fbDb.collection('scripts').doc(docId).set(vaultOk ? publicScript : script);
+    }
+
+    async function migrateAllScriptSecrets(scripts = []) {
+        if (!fbDb) throw new Error('Firebase is not initialized.');
+        let count = 0;
+        for (let i = 0; i < scripts.length; i += 200) {
+            const batch = fbDb.batch();
+            scripts.slice(i, i + 200).forEach(s => {
+                const docId = String(s.slug || s.id);
+                const { publicScript, secretDoc } = splitScriptForVault(s, true);
+                batch.set(fbDb.collection('scripts').doc(docId), publicScript);
+                batch.set(fbDb.collection('script_secrets').doc(docId), secretDoc);
+                count++;
+            });
+            await batch.commit();
+        }
+        return count;
+    }
+
+    async function fetchScriptSecret(slug) {
+        if (!fbDb || !slug) return null;
+        try {
+            const snap = await fbDb.collection('script_secrets').doc(String(slug)).get();
+            return snap.exists ? snap.data() : null;
+        } catch {
+            return null;
+        }
+    }
+
+    async function grantUserUnlockedScript(uid, slug) {
+        if (!fbDb || !uid || !slug || !window.firebase?.firestore?.FieldValue) return;
+        try {
+            await fbDb.collection('users').doc(uid).update({
+                unlockedScripts: window.firebase.firestore.FieldValue.arrayUnion(String(slug))
+            });
+        } catch {}
+    }
+
+    async function saveReview(rev) {
+        if (!fbDb) return;
+        await fbDb.collection('reviews').doc(String(rev.id)).set(rev);
+    }
+
+    async function updateReview(revId, fields) {
+        if (!fbDb) return;
+        await fbDb.collection('reviews').doc(String(revId)).update(fields);
+    }
+
+    async function deleteReview(revId) {
+        if (!fbDb) return;
+        await fbDb.collection('reviews').doc(String(revId)).delete();
+    }
+
+    async function saveBrokenReport(rep) {
+        if (!fbDb) return;
+        await fbDb.collection('broken_reports').doc(String(rep.id)).set(rep);
+    }
+
+    async function updateBrokenReport(repId, fields) {
+        if (!fbDb) return;
+        await fbDb.collection('broken_reports').doc(String(repId)).update(fields);
+    }
+
+    async function deleteBrokenReport(repId) {
+        if (!fbDb) return;
+        await fbDb.collection('broken_reports').doc(String(repId)).delete();
     }
 
     async function deleteScript(slugOrId) {
@@ -451,6 +584,15 @@
         seedAllToFirestore,
         saveConfigAndCatalog,
         saveScript,
+        migrateAllScriptSecrets,
+        fetchScriptSecret,
+        grantUserUnlockedScript,
+        saveReview,
+        updateReview,
+        deleteReview,
+        saveBrokenReport,
+        updateBrokenReport,
+        deleteBrokenReport,
         deleteScript,
         saveRequest,
         deleteRequest,

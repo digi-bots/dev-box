@@ -332,7 +332,8 @@
         let fbErr = null;
         if (isFirebaseMode()) {
             try {
-                await window.DevBoxFirebase.saveScript(script);
+                const protectSecrets = data?.securityConfig?.protectScriptSecrets !== false;
+                await window.DevBoxFirebase.saveScript(script, protectSecrets);
             } catch (e) {
                 fbOk = false;
                 fbErr = e.message || 'Firestore script save error';
@@ -464,10 +465,21 @@
             await window.DevBoxFirebase.saveOrder(entry);
             if (status === 'approved' && !isReviewType && script) {
                 await window.DevBoxFirebase.incrementScriptDownloads(slug);
+                if (user && user.uid && window.DevBoxFirebase.grantUserUnlockedScript) {
+                    await window.DevBoxFirebase.grantUserUnlockedScript(user.uid, slug);
+                }
             }
         } else {
             await saveData(data);
         }
+        const alertKey = type === 'Script Submission' ? 'onScriptSubmit' : 'onOrder';
+        sendTelegramAlert(data, alertKey, `New ${type}`, [
+            `User: ${entry.username}`,
+            `Item: ${entry.scriptTitle}`,
+            `Amount: $${Number(entry.amount || 0).toFixed(2)} (${entry.method || '-'})`,
+            entry.transactionId ? `TxID: ${entry.transactionId}` : '',
+            `Status: ${entry.status}`
+        ].filter(Boolean));
         return entry;
     }
 
@@ -500,15 +512,18 @@
 
     async function toggleUserPro(targetUser, enabled, days = 30, data) {
         if (!targetUser) return;
-        const exp = enabled ? new Date(Date.now() + Number(days || 30) * 86400000).toISOString() : '';
+        const ms = enabled ? (Date.now() + Number(days || 30) * 86400000) : 0;
+        const exp = enabled ? new Date(ms).toISOString() : '';
         targetUser.proExpiresAt = exp;
+        targetUser.proExpiresAtMs = ms;
         const cur = getCurrentUser();
         if (cur && ((cur.uid && cur.uid === targetUser.uid) || cur.username === targetUser.username)) {
             cur.proExpiresAt = exp;
+            cur.proExpiresAtMs = ms;
             setCurrentUser(cur);
         }
         if (isFirebaseMode() && targetUser.uid && window.DevBoxFirebase.updateUserFields) {
-            await window.DevBoxFirebase.updateUserFields(targetUser.uid, { proExpiresAt: exp });
+            await window.DevBoxFirebase.updateUserFields(targetUser.uid, { proExpiresAt: exp, proExpiresAtMs: ms });
         } else if (data) {
             await saveData(data);
         }
@@ -547,7 +562,8 @@
                 if (targetUser) {
                     await toggleUserPro(targetUser, true, days, data);
                 } else if (isFirebaseMode() && order.uid && window.DevBoxFirebase.updateUserFields) {
-                    await window.DevBoxFirebase.updateUserFields(order.uid, { proExpiresAt: new Date(Date.now() + days * 86400000).toISOString() });
+                    const ms = Date.now() + days * 86400000;
+                    await window.DevBoxFirebase.updateUserFields(order.uid, { proExpiresAt: new Date(ms).toISOString(), proExpiresAtMs: ms });
                 }
                 if (!order.deliveryNote) order.deliveryNote = `Monthly Pro Pass activated for ${days} days! Enjoy 1-click access & priority support.`;
             } else if (order.type === 'TG Seller App') {
@@ -646,6 +662,9 @@
             });
             if (newStatus === 'approved' && script) {
                 await window.DevBoxFirebase.incrementScriptDownloads(order.scriptSlug);
+                if (order.uid && window.DevBoxFirebase.grantUserUnlockedScript) {
+                    await window.DevBoxFirebase.grantUserUnlockedScript(order.uid, order.scriptSlug);
+                }
             }
             if (extra.alsoUpdateScript && order.deliveryUrl && script) {
                 script.download_url = order.deliveryUrl;
@@ -670,7 +689,168 @@
         } else {
             await saveData(data);
         }
+        if (msg.sender !== 'admin') {
+            sendTelegramAlert(data, 'onChat', 'New Support Message', [
+                `From: ${msg.username || 'User'}`,
+                `Message: ${String(msg.text || '').slice(0, 220)}`
+            ]);
+        }
         return msg;
+    }
+
+    async function ensureScriptSecret(data, script) {
+        if (!script) return script;
+        if (script.download_url && script.download_url !== '#') return script;
+        if (isFirebaseMode() && window.DevBoxFirebase && typeof window.DevBoxFirebase.fetchScriptSecret === 'function') {
+            const sec = await window.DevBoxFirebase.fetchScriptSecret(script.slug);
+            if (sec) {
+                if (sec.download_url) script.download_url = sec.download_url;
+                if (sec.zip_password) script.zip_password = sec.zip_password;
+            }
+        }
+        return script;
+    }
+
+    function validateCoupon(data, rawCode, amount, scope = 'all') {
+        const code = String(rawCode || '').trim().toUpperCase();
+        if (!code) return { ok: false, error: 'Enter a promo code first.' };
+        const eng = data.engagementConfig || {};
+        if (eng.enableCoupons === false) return { ok: false, error: 'Promo codes are currently disabled.' };
+        const c = (data.coupons || []).find(x => String(x.code || '').toUpperCase() === code && x.enabled !== false);
+        if (!c) return { ok: false, error: 'Invalid or inactive promo code.' };
+        if (c.expiresAt && new Date(c.expiresAt).getTime() < Date.now()) {
+            return { ok: false, error: 'This promo code has expired.' };
+        }
+        if (Number(c.maxUses || 0) > 0 && Number(c.usedCount || 0) >= Number(c.maxUses)) {
+            return { ok: false, error: 'This promo code has reached its usage limit.' };
+        }
+        if (c.appliesTo && c.appliesTo !== 'all' && c.appliesTo !== scope) {
+            return { ok: false, error: `Code only valid for ${c.appliesTo} orders.` };
+        }
+        const amt = Number(amount || 0);
+        if (Number(c.minAmount || 0) > 0 && amt < Number(c.minAmount)) {
+            return { ok: false, error: `Minimum order of $${Number(c.minAmount).toFixed(2)} required.` };
+        }
+        let discount = c.type === 'fixed' ? Number(c.value || 0) : (amt * (Number(c.value || 0) / 100));
+        discount = Math.max(0, Math.min(amt, Number(discount.toFixed(2))));
+        const finalAmount = Math.max(0.5, Number((amt - discount).toFixed(2)));
+        return { ok: true, coupon: c, discount, finalAmount };
+    }
+
+    function getScriptReviews(data, slug) {
+        return (data.reviews || []).filter(r => r && r.scriptSlug === slug && r.status !== 'rejected' && r.status !== 'pending');
+    }
+
+    function getScriptRatingSummary(data, slug) {
+        const list = getScriptReviews(data, slug);
+        if (!list.length) return { count: 0, avg: 0 };
+        const sum = list.reduce((a, b) => a + Number(b.rating || 0), 0);
+        return { count: list.length, avg: Number((sum / list.length).toFixed(1)) };
+    }
+
+    async function submitReview(data, { scriptSlug, rating, comment }) {
+        const user = getCurrentUser();
+        if (!user) throw new Error('Please log in to submit a review.');
+        const eng = data.engagementConfig || {};
+        if (eng.enableReviews === false) throw new Error('Reviews are currently disabled.');
+        if (eng.requireApprovedOrderForReview) {
+            const ord = getScriptOrderStatus(data, scriptSlug);
+            const hasAccess = isProOrVip(user) || (ord && ord.status === 'approved');
+            if (!hasAccess) throw new Error('Only verified buyers/unlockers can review this script.');
+        }
+        const cleanRating = Math.max(1, Math.min(5, parseInt(rating, 10) || 5));
+        const rev = {
+            id: Date.now(),
+            scriptSlug,
+            uid: user.uid || '',
+            username: user.username || 'User',
+            rating: cleanRating,
+            comment: String(comment || '').trim().slice(0, 600),
+            date: formatDate(new Date()),
+            status: eng.autoApproveReviews === false ? 'pending' : 'approved'
+        };
+        data.reviews = data.reviews || [];
+        data.reviews.unshift(rev);
+        if (isFirebaseMode() && window.DevBoxFirebase?.saveReview) {
+            await window.DevBoxFirebase.saveReview(rev);
+        } else {
+            await saveData(data);
+        }
+        return rev;
+    }
+
+    async function submitBrokenReport(data, { scriptSlug, scriptTitle, note }) {
+        const user = getCurrentUser();
+        if (!user) throw new Error('Please log in to report a broken link.');
+        const rep = {
+            id: Date.now(),
+            scriptSlug,
+            scriptTitle: scriptTitle || scriptSlug,
+            uid: user.uid || '',
+            username: user.username || 'User',
+            note: String(note || 'Download link expired or broken').trim().slice(0, 400),
+            date: formatDate(new Date()),
+            status: 'open'
+        };
+        data.brokenReports = data.brokenReports || [];
+        data.brokenReports.unshift(rep);
+        if (isFirebaseMode() && window.DevBoxFirebase?.saveBrokenReport) {
+            await window.DevBoxFirebase.saveBrokenReport(rep);
+        } else {
+            await saveData(data);
+        }
+        sendTelegramAlert(data, 'onBrokenLink', 'Broken Link Report', [
+            `Script: ${rep.scriptTitle}`,
+            `Reporter: ${rep.username}`,
+            `Note: ${rep.note}`
+        ]);
+        return rep;
+    }
+
+    async function sendTelegramAlert(data, eventKey, title, lines = []) {
+        try {
+            const tg = (data && data.telegramNotifyConfig) || {};
+            if (!tg.enabled) return false;
+            if (eventKey && tg[eventKey] === false) return false;
+            const text = `<b>[Dev-Box] ${escapeHtml(title)}</b>\n` + lines.map(l => escapeHtml(String(l))).join('\n');
+            if (tg.webhookUrl) {
+                await fetch(tg.webhookUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text, title, eventKey })
+                }).catch(() => {});
+                return true;
+            }
+            if (isHybridServer()) {
+                await fetch('/api/tg-notify', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text, botToken: tg.botToken || '', chatId: tg.chatId || '' })
+                }).catch(() => {});
+                return true;
+            }
+        } catch {}
+        return false;
+    }
+
+    async function pushRawFileToGitHub({ token, owner, repo, branch = 'main', filePath, contentText, message = 'Update file via Dev-Box Admin' }) {
+        if (!token || !owner || !repo || !filePath) {
+            throw new Error('GitHub Owner, Repository, filePath, and Token are required.');
+        }
+        const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${filePath}`;
+        const headers = { 'Authorization': `Bearer ${token}`, 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json' };
+        let sha = null;
+        const getRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, { headers });
+        if (getRes.ok) { sha = (await getRes.json()).sha; }
+        const bytes = new TextEncoder().encode(contentText);
+        let binary = '';
+        bytes.forEach(b => { binary += String.fromCharCode(b); });
+        const body = { message, content: btoa(binary), branch };
+        if (sha) body.sha = sha;
+        const putRes = await fetch(apiUrl, { method: 'PUT', headers, body: JSON.stringify(body) });
+        const out = await putRes.json().catch(() => ({}));
+        if (!putRes.ok) throw new Error(out.message || `GitHub push failed (${putRes.status})`);
+        return out;
     }
 
     function getGitHubToken() {
@@ -1061,6 +1241,14 @@
         isProOrVip,
         getRemainingExclusiveDays,
         sendChatMessage,
+        ensureScriptSecret,
+        validateCoupon,
+        getScriptReviews,
+        getScriptRatingSummary,
+        submitReview,
+        submitBrokenReport,
+        sendTelegramAlert,
+        pushRawFileToGitHub,
         markShowWelcomeModal,
         consumeShowWelcomeModal,
         getGitHubToken,
