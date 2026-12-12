@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="h-full">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -13,7 +13,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/app.css">
 </head>
-<body class="min-h-full bg-slate-50 text-slate-800 font-sans overflow-x-hidden">
+<body class="min-h-screen bg-slate-50 text-slate-800 font-sans">
 
     <!-- Admin Login Gate -->
     <div id="admin-login-gate" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 hidden">
@@ -65,7 +65,7 @@
         <div id="sidebar-backdrop" onclick="window.DevBoxAdmin.toggleSidebar(false)" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 hidden lg:hidden"></div>
 
         <!-- Sidebar -->
-        <aside id="admin-sidebar" class="fixed lg:sticky top-0 left-0 z-50 w-72 h-screen bg-slate-900 text-slate-200 flex flex-col transform -translate-x-full lg:translate-x-0 transition-all duration-200 flex-shrink-0">
+        <aside id="admin-sidebar" class="fixed lg:sticky top-0 left-0 z-50 w-72 h-[100dvh] lg:h-screen bg-slate-900 text-slate-200 flex flex-col overflow-hidden transform -translate-x-full lg:translate-x-0 transition-all duration-200 flex-shrink-0">
             <div class="h-16 px-4 border-b border-slate-800 flex items-center justify-between gap-2">
                 <a href="index.html" class="flex items-center gap-2.5 min-w-0">
                     <div class="w-9 h-9 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-500 flex items-center justify-center text-white font-extrabold shadow-md flex-shrink-0">
@@ -85,7 +85,7 @@
                 </button>
             </div>
 
-            <nav id="admin-nav" class="flex-1 overflow-y-auto p-3 space-y-1 text-sm"></nav>
+            <nav id="admin-nav" class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 space-y-1 text-sm"></nav>
 
             <div id="sidebar-footer-actions" class="p-3 border-t border-slate-800 space-y-2">
                 <a href="index.html" target="_blank" title="View Live Site" class="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs transition">
@@ -164,9 +164,9 @@
     </div>
 
     <!-- Reusable Modal -->
-    <div id="admin-modal" class="fixed inset-0 z-[10050] hidden flex items-center justify-center p-3 sm:p-4">
-        <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onclick="window.DevBoxAdmin.closeModal()"></div>
-        <div id="admin-modal-card" class="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto admin-card bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 p-4 sm:p-6 z-10"></div>
+    <div id="admin-modal" class="fixed inset-0 z-[10050] hidden flex items-center justify-center p-3 sm:p-4 overflow-y-auto overscroll-contain">
+        <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm" onclick="window.DevBoxAdmin.closeModal()"></div>
+        <div id="admin-modal-card" class="relative w-full max-w-2xl max-h-[88dvh] overflow-y-auto overscroll-contain admin-card bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 p-4 sm:p-6 z-10"></div>
     </div>
 
     <!-- Admin Toast -->

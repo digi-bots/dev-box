@@ -9,10 +9,19 @@
 }
 
 html, body {
-    overscroll-behavior-y: contain;
+    height: auto;
+    min-height: 100%;
     overflow-x: clip;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
     touch-action: manipulation;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+#admin-nav,
+#admin-modal-card,
+#admin-content {
+    -webkit-overflow-scrolling: touch;
 }
 
 a, button, input, select, textarea, label, [role="button"] {

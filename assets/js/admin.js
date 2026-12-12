@@ -203,7 +203,9 @@
     }
 
     function openModal(html) {
-        document.getElementById('admin-modal-card').innerHTML = html;
+        const card = document.getElementById('admin-modal-card');
+        card.innerHTML = html;
+        card.scrollTop = 0;
         document.getElementById('admin-modal').classList.remove('hidden');
     }
 
@@ -236,6 +238,7 @@
         renderNav();
         toggleSidebar(false);
         renderContent();
+        try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch { window.scrollTo(0, 0); }
     }
 
     function renderContent() {
