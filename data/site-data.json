@@ -2969,7 +2969,8 @@
     "onChat": true,
     "onBrokenLink": true,
     "onScriptSubmit": true,
-    "onNewUser": false
+    "onNewUser": false,
+    "onChannelPost": true
   },
   "seoConfig": {
     "canonicalBaseUrl": "https://dev.adbox.pro.bd",

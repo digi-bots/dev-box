@@ -473,13 +473,22 @@
             await saveData(data);
         }
         const alertKey = type === 'Script Submission' ? 'onScriptSubmit' : 'onOrder';
-        sendTelegramAlert(data, alertKey, `New ${type}`, [
+        const firstProof = Array.isArray(entry.proofs) ? entry.proofs.find(p => p && p.previewDataUrl) : null;
+        sendTelegramAlert(data, alertKey, `New ${type} (#${entry.id})`, [
             `User: ${entry.username}`,
             `Item: ${entry.scriptTitle}`,
             `Amount: $${Number(entry.amount || 0).toFixed(2)} (${entry.method || '-'})`,
             entry.transactionId ? `TxID: ${entry.transactionId}` : '',
             `Status: ${entry.status}`
-        ].filter(Boolean));
+        ].filter(Boolean), {
+            kind: 'order',
+            orderId: entry.id,
+            scriptSlug: entry.scriptSlug,
+            uid: entry.uid,
+            type: entry.type,
+            status: entry.status,
+            photoDataUrl: firstProof ? firstProof.previewDataUrl : ''
+        });
         return entry;
     }
 
@@ -692,8 +701,12 @@
         if (msg.sender !== 'admin') {
             sendTelegramAlert(data, 'onChat', 'New Support Message', [
                 `From: ${msg.username || 'User'}`,
-                `Message: ${String(msg.text || '').slice(0, 220)}`
-            ]);
+                `Message: ${String(msg.text || '').slice(0, 350)}`
+            ], {
+                kind: 'chat',
+                uid: msg.uid || msg.username || 'guest',
+                username: msg.username || 'User'
+            });
         }
         return msg;
     }
@@ -807,19 +820,19 @@
         return rep;
     }
 
-    async function sendTelegramAlert(data, eventKey, title, lines = []) {
+    async function sendTelegramAlert(data, eventKey, title, lines = [], meta = {}) {
         try {
             const tg = (data && data.telegramNotifyConfig) || {};
             if (!tg.enabled) return false;
             if (eventKey && tg[eventKey] === false) return false;
             const text = `<b>[Dev-Box] ${escapeHtml(title)}</b>\n` + lines.map(l => escapeHtml(String(l))).join('\n');
             if (tg.webhookUrl) {
-                await fetch(tg.webhookUrl, {
+                const res = await fetch(tg.webhookUrl, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ text, title, eventKey })
-                }).catch(() => {});
-                return true;
+                    body: JSON.stringify({ text, title, eventKey, meta, action: meta.action || 'alert' })
+                }).catch(() => null);
+                return !!(res && res.ok);
             }
             if (isHybridServer()) {
                 await fetch('/api/tg-notify', {
@@ -831,6 +844,24 @@
             }
         } catch {}
         return false;
+    }
+
+    async function postToTelegramChannel(data, { title, category, price, freeViaTasks, description, thumbnailUrl, url }) {
+        const base = (data?.seoConfig?.canonicalBaseUrl || 'https://dev.adbox.pro.bd').replace(/\/+$/, '');
+        let thumb = thumbnailUrl || '';
+        if (thumb && !/^https?:\/\//i.test(thumb) && !thumb.startsWith('data:')) {
+            thumb = `${base}/${thumb.replace(/^\/+/, '')}`;
+        }
+        return sendTelegramAlert(data, 'onChannelPost', title, [description || ''], {
+            kind: 'channel_post',
+            title,
+            category: category || '',
+            price,
+            freeViaTasks: !!freeViaTasks,
+            description: description || '',
+            thumbnailUrl: thumb,
+            url: url || base
+        });
     }
 
     async function pushRawFileToGitHub({ token, owner, repo, branch = 'main', filePath, contentText, message = 'Update file via Dev-Box Admin' }) {
@@ -1248,6 +1279,7 @@
         submitReview,
         submitBrokenReport,
         sendTelegramAlert,
+        postToTelegramChannel,
         pushRawFileToGitHub,
         markShowWelcomeModal,
         consumeShowWelcomeModal,

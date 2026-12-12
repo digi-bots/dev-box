@@ -663,6 +663,7 @@
                                         </div>
                                     </td>
                                     <td class="px-4 py-3 text-right whitespace-nowrap">
+                                        <button type="button" onclick="window.DevBoxAdmin.postScriptToTg(${s.id})" class="p-2 text-slate-400 hover:text-sky-500" title="Post to Telegram Channel"><i class="fa-brands fa-telegram"></i></button>
                                         <a href="script.html?slug=${encodeURIComponent(s.slug)}" target="_blank" class="p-2 text-slate-400 hover:text-indigo-600" title="View"><i class="fa-solid fa-eye"></i></a>
                                         <button type="button" onclick="window.DevBoxAdmin.openScriptModal(${s.id})" class="p-2 text-slate-400 hover:text-indigo-600" title="Edit"><i class="fa-solid fa-pen-to-square"></i></button>
                                         <button type="button" onclick="window.DevBoxAdmin.deleteScript(${s.id})" class="p-2 text-slate-400 hover:text-red-600" title="Delete"><i class="fa-solid fa-trash"></i></button>
@@ -918,6 +919,17 @@
                 });
             }
             await Store.saveScriptItem(payload, state.data);
+            if (!existing && payload.status !== 'draft' && Store.postToTelegramChannel) {
+                Store.postToTelegramChannel(state.data, {
+                    title: payload.title,
+                    category: payload.category_name,
+                    price: payload.min_donation,
+                    freeViaTasks: payload.free_via_tasks,
+                    description: payload.description,
+                    thumbnailUrl: payload.thumbnail,
+                    url: `${(state.data.seoConfig?.canonicalBaseUrl || 'https://dev.adbox.pro.bd').replace(/\/+$/, '')}/script.html?slug=${encodeURIComponent(payload.slug)}`
+                });
+            }
             if (fromDraft || document.getElementById('sf-notify')?.checked) {
                 await Store.saveData(state.data);
             }
@@ -3508,6 +3520,15 @@
             if (existing) state.data.eventsConfig.customEvents[idx] = item;
             else state.data.eventsConfig.customEvents.unshift(item);
             await persist('Custom event saved across all posts & homepage!', e.target);
+            if (!existing && item.enabled && Store.postToTelegramChannel) {
+                const base = (state.data.seoConfig?.canonicalBaseUrl || 'https://dev.adbox.pro.bd').replace(/\/+$/, '');
+                Store.postToTelegramChannel(state.data, {
+                    title: `${item.badge}: ${item.title}${item.prizeText ? ` (${item.prizeText})` : ''}`,
+                    category: 'Special Event / Offer',
+                    description: item.description,
+                    url: /^https?:\/\//i.test(item.url) ? item.url : `${base}/${item.url.replace(/^\/+/, '')}`
+                });
+            }
             closeModal();
             renderContent();
         };
@@ -3955,14 +3976,21 @@
                             </details>
                         </div>
                         <div class="flex flex-wrap gap-3 text-xs pt-1">
-                            <label class="flex items-center gap-1.5 font-semibold"><input type="checkbox" id="tg-ord" ${(state.data.telegramNotifyConfig?.onOrder !== false) ? 'checked' : ''}> Orders/VIP</label>
-                            <label class="flex items-center gap-1.5 font-semibold"><input type="checkbox" id="tg-chat-ev" ${(state.data.telegramNotifyConfig?.onChat !== false) ? 'checked' : ''}> Support Chat</label>
+                            <label class="flex items-center gap-1.5 font-semibold"><input type="checkbox" id="tg-ord" ${(state.data.telegramNotifyConfig?.onOrder !== false) ? 'checked' : ''}> Orders/VIP (with Approve Buttons + Photo)</label>
+                            <label class="flex items-center gap-1.5 font-semibold"><input type="checkbox" id="tg-chat-ev" ${(state.data.telegramNotifyConfig?.onChat !== false) ? 'checked' : ''}> Support Chat (Reply Enabled)</label>
                             <label class="flex items-center gap-1.5 font-semibold"><input type="checkbox" id="tg-brk" ${(state.data.telegramNotifyConfig?.onBrokenLink !== false) ? 'checked' : ''}> Broken Links</label>
                             <label class="flex items-center gap-1.5 font-semibold"><input type="checkbox" id="tg-sub" ${(state.data.telegramNotifyConfig?.onScriptSubmit !== false) ? 'checked' : ''}> User Scripts</label>
+                            <label class="flex items-center gap-1.5 font-semibold"><input type="checkbox" id="tg-chan" ${(state.data.telegramNotifyConfig?.onChannelPost !== false) ? 'checked' : ''}> Auto-Post New Releases to Channel</label>
                         </div>
                         <div class="flex flex-wrap gap-2">
                             <button type="button" onclick="window.DevBoxAdmin.testTelegramAlert()" class="px-3.5 py-2 rounded-xl bg-sky-50 border border-sky-200 text-sky-700 text-xs font-bold hover:bg-sky-100">
-                                <i class="fa-brands fa-telegram mr-1"></i> Send Test Telegram Alert
+                                <i class="fa-brands fa-telegram mr-1"></i> Send Test Alert
+                            </button>
+                            <button type="button" onclick="window.DevBoxAdmin.activateTelegramWebhook()" class="px-3.5 py-2 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold hover:bg-indigo-100">
+                                <i class="fa-solid fa-plug-circle-check mr-1"></i> Activate Bot Webhook (1-Click)
+                            </button>
+                            <button type="button" onclick="window.DevBoxAdmin.sendDailyTelegramReport()" class="px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold hover:bg-emerald-100">
+                                <i class="fa-solid fa-chart-column mr-1"></i> Send Daily Report Now
                             </button>
                         </div>
                     </div>
@@ -4108,6 +4136,7 @@
                     onChat: document.getElementById('tg-chat-ev')?.checked !== false,
                     onBrokenLink: document.getElementById('tg-brk')?.checked !== false,
                     onScriptSubmit: document.getElementById('tg-sub')?.checked !== false,
+                    onChannelPost: document.getElementById('tg-chan')?.checked !== false,
                     onNewUser: false
                 };
                 state.data.seoConfig = {
@@ -4389,58 +4418,79 @@
             });
             toast(found ? `Parsed ${found} Firebase fields!` : 'Could not find Firebase keys in snippet.');
         },
-        openTelegramWorkerModal: () => {
-            const workerCode = `export default {
-  async fetch(request) {
-    if (request.method === 'OPTIONS') {
-      return new Response(null, {
-        headers: {
-          'Access-Control-Allow-Origin': '*',
-          'Access-Control-Allow-Methods': 'POST, OPTIONS',
-          'Access-Control-Allow-Headers': 'Content-Type'
-        }
-      });
-    }
-    if (request.method !== 'POST') return new Response('Dev-Box Telegram Relay OK');
-    const { text } = await request.json();
-    const BOT_TOKEN = 'PASTE_YOUR_BOT_TOKEN_HERE';
-    const CHAT_ID = 'PASTE_YOUR_ADMIN_CHAT_ID_HERE';
-
-    const tg = await fetch(\`https://api.telegram.org/bot\${BOT_TOKEN}/sendMessage\`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        chat_id: CHAT_ID,
-        text: String(text || 'Dev-Box Alert').slice(0, 3800),
-        parse_mode: 'HTML',
-        disable_web_page_preview: true
-      })
-    });
-    const out = await tg.json().catch(() => ({}));
-    return new Response(JSON.stringify({ ok: !!out.ok }), {
-      status: tg.ok ? 200 : 502,
-      headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
-    });
-  }
-};`;
+        openTelegramWorkerModal: async () => {
+            let workerCode = '';
+            try {
+                const res = await fetch('./cloudflare-worker/telegram-pro-worker.js?t=' + Date.now());
+                if (res.ok) workerCode = await res.text();
+            } catch {}
+            if (!workerCode) workerCode = 'See cloudflare-worker/telegram-pro-worker.js in your repository.';
             openModal(`
                 <div class="flex items-center justify-between mb-3">
-                    <h3 class="text-lg font-extrabold flex items-center gap-2"><i class="fa-brands fa-telegram text-sky-500"></i> Free Cloudflare Worker Setup</h3>
+                    <h3 class="text-lg font-extrabold flex items-center gap-2"><i class="fa-brands fa-telegram text-sky-500"></i> All-in-One Pro Telegram Worker Setup</h3>
                     <button type="button" onclick="window.DevBoxAdmin.closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
                 </div>
+                <div class="p-3 rounded-xl bg-sky-50 border border-sky-200 text-[11px] text-sky-900 mb-3 space-y-1">
+                    <p class="font-extrabold">Includes ALL 6 Pro Automations:</p>
+                    <p>✅ 1-Click Order Approve/Reject • 📸 Payment Screenshots • 💬 Direct Chat Reply • 📢 Auto Channel Post • 📊 Daily Cron Report • 🤖 /latest /vip /search Commands</p>
+                </div>
                 <ol class="text-xs text-slate-600 space-y-1.5 list-decimal pl-4 mb-3">
-                    <li>Telegram-এ <strong>@BotFather</strong> থেকে Bot Token নিন (পুরোনো বটও চলবে) এবং আপনার বটে একবার <strong>/start</strong> দিন।</li>
-                    <li><strong>@userinfobot</strong>-এ <code>/start</code> পাঠিয়ে আপনার সংখ্যার <strong>Admin Chat ID</strong> নিন।</li>
-                    <li><a href="https://dash.cloudflare.com" target="_blank" rel="noopener" class="text-indigo-600 font-bold underline">dash.cloudflare.com</a> → <strong>Workers &amp; Pages → Create Worker</strong>-এ গিয়ে নিচের কোডটি পেস্ট করুন।</li>
-                    <li>কোডের ভেতরে আপনার <code>BOT_TOKEN</code> এবং <code>CHAT_ID</code> বসিয়ে <strong>Deploy</strong> দিন।</li>
-                    <li>Worker-এর পাওয়া <code>https://....workers.dev</code> লিংকটি Admin-এর <strong>Cloudflare Worker Webhook URL</strong> বক্সে বসিয়ে <strong>Save</strong> করুন ও <strong>Send Test Telegram Alert</strong> চাপুন!</li>
+                    <li><a href="https://dash.cloudflare.com" target="_blank" rel="noopener" class="text-indigo-600 font-bold underline">dash.cloudflare.com</a> → <strong>Workers &amp; Pages → Create Worker</strong>-এ গিয়ে নিচের সম্পূর্ণ কোডটি পেস্ট করুন।</li>
+                    <li>কোডের ওপরে <code>CONFIG</code> অংশে আপনার <code>BOT_TOKEN</code>, <code>ADMIN_CHAT_ID</code>, <code>CHANNEL_ID</code> (ঐচ্ছিক), <code>FIREBASE_API_KEY</code> ও <code>ADMIN_PASSWORD</code> বসিয়ে <strong>Deploy</strong> দিন।</li>
+                    <li>Worker লিংকটি (<code>https://....workers.dev</code>) Admin-এর <strong>Cloudflare Worker Webhook URL</strong> বক্সে বসিয়ে <strong>Save</strong> দিন।</li>
+                    <li>এরপর <strong>Activate Bot Webhook (1-Click)</strong> বাটনে ক্লিক করুন—ব্যস! সব বাটন ও চ্যাট রিপ্লাই চালু হয়ে যাবে।</li>
+                    <li><em>(ডেইলি রিপোর্টের জন্য Cloudflare Worker → Triggers → Cron Triggers-এ <code>0 16 * * *</code> যোগ করুন)</em></li>
                 </ol>
                 <pre id="tg-worker-code-pre" class="p-3 rounded-xl bg-slate-900 text-sky-300 text-[11px] font-mono overflow-x-auto max-h-64">${Store.escapeHtml(workerCode)}</pre>
                 <div class="flex justify-end gap-2 mt-4">
                     <button type="button" onclick="window.DevBoxAdmin.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold">Close</button>
-                    <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('tg-worker-code-pre').textContent); window.DevBoxAdmin.closeModal();" class="px-4 py-2 rounded-xl bg-sky-600 text-white text-xs font-bold">Copy Worker Code</button>
+                    <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('tg-worker-code-pre').textContent); window.DevBoxAdmin.closeModal();" class="px-4 py-2 rounded-xl bg-sky-600 text-white text-xs font-bold">Copy Pro Worker Code</button>
                 </div>
             `);
+        },
+        activateTelegramWebhook: async () => {
+            const raw = (document.getElementById('tg-webhook')?.value || state.data.telegramNotifyConfig?.webhookUrl || '').trim().replace(/\/+$/, '');
+            if (!raw) return toast('Paste your Cloudflare Worker URL first!', true);
+            try {
+                const res = await fetch(raw + '/setup-webhook');
+                const out = await res.json().catch(() => ({}));
+                if (res.ok && out.ok) {
+                    toast('Telegram Bot Webhook activated! Approve buttons, Chat Reply & /commands are now LIVE.');
+                } else {
+                    toast('Webhook setup failed: check BOT_TOKEN in Worker.', true);
+                }
+            } catch (e) {
+                toast('Could not reach Worker /setup-webhook: ' + e.message, true);
+            }
+        },
+        sendDailyTelegramReport: async () => {
+            const raw = (document.getElementById('tg-webhook')?.value || state.data.telegramNotifyConfig?.webhookUrl || '').trim();
+            if (!raw) return toast('Paste your Cloudflare Worker URL first!', true);
+            try {
+                const res = await fetch(raw, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'daily_report' })
+                });
+                const out = await res.json().catch(() => ({}));
+                toast(res.ok && out.ok ? 'Daily summary report sent to your Telegram!' : 'Failed: check FIREBASE_API_KEY & ADMIN_PASSWORD in Worker.', !(res.ok && out.ok));
+            } catch (e) {
+                toast('Worker error: ' + e.message, true);
+            }
+        },
+        postScriptToTg: async (id) => {
+            const s = (state.data.scripts || []).find(x => Number(x.id) === Number(id));
+            if (!s) return;
+            const ok = await Store.postToTelegramChannel(state.data, {
+                title: s.title,
+                category: s.category_name,
+                price: s.min_donation,
+                freeViaTasks: s.free_via_tasks,
+                description: s.description,
+                thumbnailUrl: s.thumbnail,
+                url: `${(state.data.seoConfig?.canonicalBaseUrl || 'https://dev.adbox.pro.bd').replace(/\/+$/, '')}/script.html?slug=${encodeURIComponent(s.slug)}`
+            });
+            toast(ok ? `Posted "${s.title}" to Telegram Channel!` : 'Enable Telegram Alerts & set Worker URL first.', !ok);
         },
         openFirestoreRulesModal: async () => {
             let rulesText = '';

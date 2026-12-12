@@ -227,6 +227,7 @@
                 onChat: tg.onChat !== false,
                 onBrokenLink: tg.onBrokenLink !== false,
                 onScriptSubmit: tg.onScriptSubmit !== false,
+                onChannelPost: tg.onChannelPost !== false,
                 onNewUser: !!tg.onNewUser
             },
             broadcastNotifications: data.broadcastNotifications || [],
