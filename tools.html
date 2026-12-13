@@ -55,7 +55,7 @@
                         <h1 class="text-3xl md:text-4xl font-extrabold text-slate-900">Developer Free Tools Hub</h1>
                         <p class="text-slate-500 mt-1">Instant browser-based tools for builders — zero tracking, instant copy &amp; PNG download.</p>
                     </div>
-                    <div class="flex flex-wrap gap-2" id="tool-tabs">
+                    <div class="grid grid-cols-2 sm:flex sm:flex-wrap gap-2" id="tool-tabs">
                         <button type="button" data-tool="playground" class="tool-tab-btn px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold shadow-sm"><i class="fa-solid fa-code mr-1.5"></i>Code Playground</button>
                         <button type="button" data-tool="crypto" class="tool-tab-btn px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold"><i class="fa-solid fa-key mr-1.5"></i>JSON / JWT / .env</button>
                         <button type="button" data-tool="og" class="tool-tab-btn px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold"><i class="fa-solid fa-image mr-1.5"></i>OG &amp; Favicon Maker</button>
@@ -259,6 +259,9 @@ button { background: #4f46e5; color: #fff; border: 0; padding: 8px 14px; border-
                     lastCanvasMode = mode;
                     const cv = document.getElementById('og-canvas');
                     const ctx = cv.getContext('2d');
+                    if (typeof ctx.roundRect !== 'function') {
+                        ctx.roundRect = function (x, y, w, h) { this.rect(x, y, w, h); };
+                    }
                     const title = document.getElementById('og-title').value || 'Dev-Box';
                     const sub = document.getElementById('og-sub').value || '';
                     const badge = document.getElementById('og-badge').value || '';

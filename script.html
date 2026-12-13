@@ -189,7 +189,7 @@
                     <h3 class="text-xl font-extrabold text-slate-900">Donate & Download</h3>
                     <button type="button" onclick="closeActionModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
                 </div>
-                <p class="text-sm text-slate-500 mb-5">Support the developer with a minimum donation of <strong class="text-slate-900">$${Number(currentScript.min_donation || 1).toFixed(2)}</strong> to unlock instant source code access.</p>
+                <p class="text-sm text-slate-500 mb-5">Support the developer with a minimum donation of <strong class="text-slate-900">${window.DevBoxStore.formatPrice ? window.DevBoxStore.formatPrice(window.DevBoxStore.getDiscountedPrice(Number(currentScript.min_donation || 1), currentData).final, currentData) : ('$' + Number(currentScript.min_donation || 1).toFixed(2))}</strong> to unlock instant source code access.</p>
                 <div class="space-y-2.5 mb-6">
                     ${methods.map((m, idx) => `
                         <label class="flex items-center gap-3 p-3.5 rounded-2xl border border-slate-200 cursor-pointer hover:border-indigo-500 transition">
@@ -437,9 +437,9 @@
                             <span class="text-xs font-bold text-slate-700 truncate max-w-[200px] sm:max-w-md">${escapeHtml(currentScript.title)}</span>
                         </div>
                         <div class="flex items-center gap-2">
-                            <button type="button" onclick="document.getElementById('demo-iframe').style.maxWidth='100%'" class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold hover:bg-indigo-50"><i class="fa-solid fa-desktop"></i></button>
-                            <button type="button" onclick="document.getElementById('demo-iframe').style.maxWidth='768px'" class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold hover:bg-indigo-50"><i class="fa-solid fa-tablet-screen-button"></i></button>
-                            <button type="button" onclick="document.getElementById('demo-iframe').style.maxWidth='390px'" class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold hover:bg-indigo-50"><i class="fa-solid fa-mobile-screen"></i></button>
+                            <button type="button" onclick="document.getElementById('demo-iframe').style.maxWidth='100%'" class="hidden md:inline-flex px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold hover:bg-indigo-50"><i class="fa-solid fa-desktop"></i></button>
+                            <button type="button" onclick="document.getElementById('demo-iframe').style.maxWidth='768px'" class="hidden md:inline-flex px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold hover:bg-indigo-50"><i class="fa-solid fa-tablet-screen-button"></i></button>
+                            <button type="button" onclick="document.getElementById('demo-iframe').style.maxWidth='390px'" class="hidden md:inline-flex px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold hover:bg-indigo-50"><i class="fa-solid fa-mobile-screen"></i></button>
                             <a href="${escapeHtml(demoUrl)}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700"><i class="fa-solid fa-arrow-up-right-from-square mr-1"></i>New Tab</a>
                             <button type="button" onclick="document.getElementById('live-demo-modal').classList.add('hidden')" class="w-8 h-8 rounded-lg bg-slate-200 text-slate-700 flex items-center justify-center font-bold"><i class="fa-solid fa-xmark"></i></button>
                         </div>

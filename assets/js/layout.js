@@ -326,7 +326,13 @@
         const curCode = getCurrency ? getCurrency(data) : 'USD';
         const currencyToggleBtn = (featCfg.currency?.enabled !== false && setCurrency) ? `
             <button type="button" onclick="window.DevBoxLayout.toggleCurrency()" title="Switch Currency (USD / BDT)"
-                class="px-2.5 h-9 rounded-full bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 text-xs font-extrabold flex items-center gap-1 transition border border-slate-200">
+                class="hidden md:inline-flex px-2.5 h-9 rounded-full bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 text-xs font-extrabold items-center gap-1 transition border border-slate-200 whitespace-nowrap flex-shrink-0">
+                <span>${curCode === 'BDT' ? '৳ BDT' : '$ USD'}</span>
+            </button>
+        ` : '';
+        const mobileCurrencyBtn = (featCfg.currency?.enabled !== false && setCurrency) ? `
+            <button type="button" onclick="window.DevBoxLayout.toggleCurrency()" title="Switch Currency (USD / BDT)"
+                class="md:hidden px-3 h-10 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-extrabold flex items-center justify-center gap-1 transition border border-indigo-200 whitespace-nowrap flex-shrink-0">
                 <span>${curCode === 'BDT' ? '৳ BDT' : '$ USD'}</span>
             </button>
         ` : '';
@@ -495,24 +501,24 @@
         el.className = 'sticky top-0 z-[9999] bg-white border-b border-slate-200 shadow-sm isolate';
         el.innerHTML = `
             ${topBarHtml}
-            <div class="max-w-7xl mx-auto px-4 md:px-6 h-16 flex items-center justify-between gap-3 md:gap-4">
-                <div class="flex items-center gap-2.5">
+            <div class="max-w-7xl mx-auto px-3 sm:px-4 md:px-6 h-16 flex items-center justify-between gap-2 md:gap-4">
+                <div class="flex items-center gap-2 sm:gap-2.5 min-w-0">
                     <button type="button" onclick="window.DevBoxLayout.toggleMobileDrawer(true)"
-                        class="md:hidden w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center hover:bg-slate-200 transition" aria-label="Open menu">
+                        class="md:hidden w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center hover:bg-slate-200 transition flex-shrink-0" aria-label="Open menu">
                         <i class="fa-solid fa-bars"></i>
                     </button>
                     <a href="index.html" class="flex items-center gap-2 text-xl font-extrabold text-indigo-600 flex-shrink-0">
-                        <img src="${escapeHtml(logoSrc)}" alt="${escapeHtml(branding.siteName || 'Dev-Box')}" class="h-8 object-contain">
+                        <img src="${escapeHtml(logoSrc)}" alt="${escapeHtml(branding.siteName || 'Dev-Box')}" class="h-7 sm:h-8 max-w-[125px] sm:max-w-none object-contain">
                     </a>
                 </div>
 
                 <!-- Desktop Navigation & Search -->
-                <div class="hidden md:flex items-center flex-1 max-w-3xl px-4 lg:px-6 gap-6">
-                    <nav class="flex items-center gap-5 text-sm font-semibold text-slate-600 flex-shrink-0">
+                <div class="hidden md:flex items-center flex-1 max-w-3xl px-2 lg:px-6 gap-4 lg:gap-6 min-w-0">
+                    <nav class="flex items-center gap-3.5 lg:gap-5 text-[13px] lg:text-sm font-semibold text-slate-600 flex-shrink-0 whitespace-nowrap">
                         ${navHtml}
                     </nav>
 
-                    <div class="relative flex-1 max-w-md">
+                    <div class="relative hidden lg:block flex-1 max-w-md">
                         <div class="flex items-center w-full bg-slate-100 hover:bg-slate-50 border border-slate-200 focus-within:bg-white focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-100 rounded-full transition-all cursor-text overflow-hidden">
                             <div class="pl-4 pr-2 text-slate-400">
                                 <i class="fa-solid fa-magnifying-glass text-sm"></i>
@@ -528,23 +534,24 @@
                 </div>
 
                 <!-- User Actions -->
-                <div class="flex items-center gap-2 md:gap-3 flex-shrink-0">
+                <div class="flex items-center gap-1.5 sm:gap-2 md:gap-3 flex-shrink-0">
                     ${userActionsHtml}
                 </div>
             </div>
 
-            <!-- Mobile Search -->
-            <div class="md:hidden px-4 pb-3 relative z-50">
-                <div class="relative w-full">
-                    <div class="flex items-center w-full bg-slate-100 border border-slate-200 focus-within:bg-white focus-within:border-indigo-500 rounded-full transition-all overflow-hidden">
-                        <div class="pl-4 pr-2 text-slate-400">
+            <!-- Mobile & Tablet Search + Currency Row -->
+            <div class="lg:hidden px-3 sm:px-4 pb-3 relative z-50">
+                <div class="flex items-center gap-2 w-full">
+                    <div class="flex items-center flex-1 min-w-0 bg-slate-100 border border-slate-200 focus-within:bg-white focus-within:border-indigo-500 rounded-full transition-all overflow-hidden">
+                        <div class="pl-3.5 pr-2 text-slate-400">
                             <i class="fa-solid fa-magnifying-glass text-sm"></i>
                         </div>
                         <input type="text" id="mobile-search-input" autocomplete="off" placeholder="Search scripts..."
-                            class="w-full py-2.5 pr-4 bg-transparent border-none outline-none focus:ring-0 text-sm text-slate-700">
+                            class="w-full py-2 pr-3 bg-transparent border-none outline-none focus:ring-0 text-sm text-slate-700">
                     </div>
+                    ${mobileCurrencyBtn}
                 </div>
-                <div id="mobile-search-results" class="absolute top-full left-4 right-4 mt-2 bg-white rounded-2xl shadow-xl border border-slate-100 overflow-hidden hidden z-[10000]">
+                <div id="mobile-search-results" class="absolute top-full left-3 right-3 sm:left-4 sm:right-4 mt-2 bg-white rounded-2xl shadow-xl border border-slate-100 overflow-hidden hidden z-[10000]">
                     <div id="mobile-search-list" class="max-h-[60vh] overflow-y-auto divide-y divide-slate-50"></div>
                 </div>
             </div>
@@ -585,6 +592,12 @@
                             <i class="fa-solid fa-mobile-screen-button w-4 text-center"></i>
                             Install Dev-Box App
                         </button>
+                        ${(featCfg.currency?.enabled !== false && setCurrency) ? `
+                            <button type="button" onclick="window.DevBoxLayout.toggleCurrency()" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 mt-2 transition">
+                                <span class="flex items-center gap-2.5"><i class="fa-solid fa-coins w-4 text-center"></i>Currency</span>
+                                <span class="px-2.5 py-0.5 rounded-full bg-white text-indigo-700 text-xs font-extrabold border border-indigo-200">${curCode === 'BDT' ? '৳ BDT' : '$ USD'}</span>
+                            </button>
+                        ` : ''}
                     </div>
                     ${drawerFooterHtml}
                 </div>
@@ -634,9 +647,10 @@
                     const thumb = item.thumbnail
                         ? `<img src="${escapeHtml(item.thumbnail)}" class="w-10 h-10 rounded object-cover flex-shrink-0">`
                         : `<div class="w-10 h-10 rounded bg-slate-100 flex items-center justify-center text-slate-400 flex-shrink-0"><i class="fa-solid fa-image"></i></div>`;
+                    const priceText = formatPrice ? formatPrice(Number(item.min_donation || 1), data) : `$${Number(item.min_donation || 1).toFixed(2)}`;
                     const badge = item.free_via_tasks
                         ? `<span class="text-[9px] bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded font-bold uppercase tracking-wider ml-2 flex-shrink-0">Free</span>`
-                        : `<span class="text-[9px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-bold ml-2 flex-shrink-0">$${Number(item.min_donation || 1).toFixed(2)}</span>`;
+                        : `<span class="text-[9px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-bold ml-2 flex-shrink-0">${priceText}</span>`;
                     return `<a href="script.html?slug=${encodeURIComponent(item.slug)}" class="flex items-center gap-3 p-3 hover:bg-slate-50 transition">${thumb}<div class="flex-1 min-w-0"><p class="text-sm font-semibold text-slate-800 truncate">${escapeHtml(item.title)}</p><p class="text-xs text-slate-500">${escapeHtml(item.category_name)}</p></div>${badge}</a>`;
                 }).join('');
             }

@@ -252,8 +252,17 @@ body.dark-theme .text-purple-600 {
     color: #ddd6fe !important;
 }
 body.dark-theme .text-rose-700,
+body.dark-theme .text-rose-600,
 body.dark-theme .text-red-700 {
     color: #fecdd3 !important;
+}
+body.dark-theme .bg-rose-100,
+body.dark-theme .bg-rose-50\/30 {
+    background-color: #3b1224 !important;
+}
+body.dark-theme .border-rose-200,
+body.dark-theme .border-rose-300 {
+    border-color: #5c1f38 !important;
 }
 body.dark-theme .via-white {
     --tw-gradient-via: #111827 !important;
